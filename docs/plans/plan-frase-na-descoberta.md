@@ -1,0 +1,120 @@
+# Frase na descoberta
+
+> **Status**: Ready
+> **Roadmap**: preco-telas-e-mock #1
+> **Branch**: preco-telas-e-mock/p1-frase-descoberta
+> **PR**: —
+> **Last updated**: 2026-11-27
+
+## Goal
+
+A descoberta mostra a frase no lugar do preço indisponível.
+
+## Success Criteria
+
+| # | Criterion | Traces to |
+|---|---|---|
+| C1 | Na PDP, na prateleira, na busca e na matriz de SKU aberta pela busca, `available: false` com `reasonKey` `PRICE_REQUIRES_LOGIN` mostra `Sign in to see the price`. Qualquer outra chave, inclusive vazia, mostra `Calculating` | Roadmap fase 1 In; [tdd-frase-preco-descoberta](../tdds/tdd-frase-preco-descoberta.md) `Key Flows > Frase na oferta indisponível`; [adr-0005](../adrs/adr-0005-frase-na-descoberta.md) `Decision` |
+| C2 | Na PDP, na prateleira e na busca, o texto do preço de lista fica vazio quando `available` é `false` | Roadmap fase 1 In; [adr-0005](../adrs/adr-0005-frase-na-descoberta.md) `Decision` |
+| C3 | O botão de compra da PDP, o botão do card quando existe, o botão de adicionar da busca e a quantidade de cada variante indisponível na matriz ficam desabilitados e não adicionam o item. Fora de estoque continua o botão de estoque que já existe | Roadmap fase 1 In; [tdd-frase-preco-descoberta](../tdds/tdd-frase-preco-descoberta.md) `Key Flows > Compra desabilitada`; [adr-0005](../adrs/adr-0005-frase-na-descoberta.md) `Decision` |
+| C4 | Preço 0 com `available` diferente de `false` continua o número 0, com a compra habilitada | Roadmap fase 1 In; [adr-0002](../adrs/adr-0002-brinde-nao-e-preco-indisponivel.md) `Decision`; [adr-0005](../adrs/adr-0005-frase-na-descoberta.md) `Decision` |
+| C5 | Fora de produção, `fsPriceMock` em `missing`, `unavailable`, `gift` e `priced` grava na oferta da tela o mesmo `priceState` de `applyPriceMock`. Em produção e no servidor a oferta não muda. `useOffer` e a query estática da PDP não pedem `priceState` | Roadmap fase 1 In e Out; [tdd-frase-preco-descoberta](../tdds/tdd-frase-preco-descoberta.md) `Key Flows > Mock local da oferta`; [adr-0006](../adrs/adr-0006-frase-le-a-oferta-da-tela.md) `Decision` |
+
+## Recon
+
+| Area | Finding |
+|---|---|
+| `packages/core/src/sdk/cart/priceLine.ts` | `formatCartLinePrice` devolve a frase de login ou `Calculating` quando `available === false` e `showReason` é verdadeiro. Com `showReason` falso devolve `''`. `DEFAULT_CART_PRICE_MESSAGES` traz as duas frases |
+| `packages/core/src/components/cart/CartItem/CartItem.tsx` | O formatter chama `formatCartLinePrice` com `variant !== 'listing'` e as mensagens da seção do minicart. Esta fase não mexe nessa linha |
+| `packages/core/src/sdk/cart/priceMock.ts` | `readPriceMock` devolve `null` em produção e sem `window`. `unavailable` grava `available: false` e `PRICE_REQUIRES_LOGIN`. `missing` tira `priceState`. `gift` zera o preço com `available: true`. `priced` garante preço positivo com `available: true` |
+| `packages/core/src/components/cart/PriceMockSwitch/PriceMockSwitch.tsx` | O switch já grava `fsPriceMock` e recarrega a página. Os quatro modos desta fase já estão nele. `pdp-divergence` não entra |
+| `packages/core/src/components/ui/ProductDetails/ProductDetailsSettings.tsx` | A PDP formata `price` ou `priceWithTaxes` da primeira oferta com `useFormattedPrice`. Fora de estoque esconde o preço e mostra `NotAvailableButton`. O `BuyButton` recebe `buyProps` de `useBuyButton` |
+| `packages/components/src/molecules/BuyButton/BuyButton.tsx` | `BuyButton` repassa `disabled` para `Button` |
+| `packages/core/src/components/product/ProductCard/ProductCard.tsx` | O card formata `lowPrice` e o `listPrice` de `offers[0]`. O fragmento `ProductSummary_product` não pede `priceState`. O botão só existe quando chega `onButtonClick` |
+| `packages/components/src/molecules/ProductCard/ProductCardContent.tsx` | O preço e o botão somem quando `outOfStock`. O botão não tem `disabled`. O badge de desconto usa os números |
+| `packages/core/src/components/ui/ProductShelf/ProductShelf.tsx` | A prateleira de página não passa `onButtonClick` |
+| `packages/core/src/components/cart/CartRecommendationShelf/CartRecommendationProductCard.tsx` | O card de recomendação passa `onButtonClick`, que chama `useBuyButton` |
+| `packages/core/src/components/search/SearchProductItem/SearchProductItem.tsx` | A busca formata `lowPrice` e monta a compra com `useBuyButton`. O fragmento é o mesmo do card |
+| `packages/components/src/molecules/SearchProducts/SearchProductItemContent.tsx` | O bloco de preço não renderiza quando `value === 0` |
+| `packages/components/src/molecules/SearchProducts/SearchProductItemControl.tsx` | O botão de adicionar só aparece em estoque e sem variantes. `disabled` cobre só o estado `inProgress`. `IconButton` repassa `disabled` |
+| `packages/core/src/sdk/product/useAllVariantProducts.ts` | A matriz mapeia `offers[0].price` e não lê `priceState` |
+| `packages/components/src/organisms/SKUMatrix/SKUMatrixSidebar.tsx` | Uma função `formatter` serve todas as linhas. A quantidade desabilita só por estoque. O preço de lista não existe nessa tabela |
+| `packages/core/src/components/ui/SKUMatrix/SKUMatrixSidebar.tsx` | `buyButtonProps` inclui toda variante com `selectedCount`. O fragmento `ProductSKUMatrixSidebarFragment_product` não pede `priceState` |
+| `packages/core/src/pages/[slug]/p.tsx` | `ServerProductQuery` espalha `ProductDetailsFragment_product`. Com `enableClientOffer`, `withFreshPriceToken` conserva o array de ofertas do servidor |
+| `packages/core/src/sdk/product/useProductQuery.ts` | `ClientProductQuery` só espalha o fragmento da PDP |
+| `packages/core/src/sdk/offer/index.ts`, `packages/core/src/sdk/offer/fetcher.ts` | `useOffer` lê o Intelligent Search direto e não vê `priceState` |
+| `packages/api/src/platforms/vtex/typeDefs/offer.graphql` | `StoreOffer.priceState` já existe, com `available: Boolean!` e `reasonKey: String` |
+| `packages/core/src/sdk/cart/useBuyButton.ts` | O clique adiciona o item. O hook não conhece `priceState` |
+
+## Approach
+
+A frase sai de `formatCartLinePrice` com `DEFAULT_CART_PRICE_MESSAGES`, lendo `priceState` da oferta que a tela já usa: a primeira na PDP, `offers[0]` no card e na busca, cada variante na matriz. O preço de venda usa `showReason` verdadeiro. O preço de lista usa `variant !== 'listing'` falso e fica com texto vazio. `available` diferente de `false` devolve o número que a tela já mostrava, inclusive 0. O controle de compra recebe `disabled` e o clique retorna antes de `cartStore.addItem`. Fora de estoque segue o ramo que já existe. `presentDiscoveryOffer` aplica `applyPriceMock` na oferta antes do formatter. Em produção e no servidor `readPriceMock` devolve `null`.
+
+`priceState` entra na `ClientProductQuery`, no fragmento `ProductSummary_product` e no fragmento da matriz. A seleção pede só `available` e `reasonKey`. Colocar o campo dentro de `ProductDetailsFragment_product` mudaria a `ServerProductQuery`, e o adr-0006 proíbe mudar a query estática. A matriz não importa `formatCartLinePrice` no pacote de components: o core calcula a string e a célula renderiza essa string.
+
+## Steps
+
+- [ ] **1. Oferta da descoberta** — criar `presentDiscoveryOffer` em `packages/core/src/sdk/cart/discoveryPrice.ts`. A função recebe a oferta, o número que a tela já mostra (`spot` e `spotWithTaxes`) e o mock, com default `readPriceMock()`. Chama `applyPriceMock` numa lista de um item. Com mock `null` ou `missing`, o número devolvido é o que a tela já mostra e `missing` tira `priceState`. Com `gift` ou `priced`, o número devolvido é o da oferta depois do mock. Com `unavailable`, o número permanece e `priceState` fica `{ available: false, reasonKey: 'PRICE_REQUIRES_LOGIN' }`. `canBuy` é `priceState?.available !== false`. Exportar `spotText(priceState, formatted, showReason)` como chamada direta de `formatCartLinePrice` com `DEFAULT_CART_PRICE_MESSAGES`. Exportar `variantsForCart`, que fica só com variantes de `selectedCount > 0` e `canBuy`. Testar em `packages/core/test/sdk/cart/discoveryPrice.test.ts` os textos de C1, C2 e C4, os quatro modos, `readPriceMock()` `null` com `NODE_ENV=production` e com `window` ausente.
+  **Verify:** `pnpm --filter @faststore/core test -- test/sdk/cart/discoveryPrice.test.ts`
+  **Commit:** —
+- [ ] **2. Campo nas queries da tela** — em `packages/core/src/components/product/ProductCard/ProductCard.tsx`, no `offers.offers` de `ProductSummary_product`, pedir `priceState { available reasonKey }`. O mesmo bloco em `allVariantProducts.offers.offers` de `ProductSKUMatrixSidebarFragment_product`, em `packages/core/src/components/ui/SKUMatrix/SKUMatrixSidebar.tsx`. Em `packages/core/src/sdk/product/useProductQuery.ts`, ao lado de `...ProductDetailsFragment_product`, selecionar `offers { offers { priceState { available reasonKey } } }`. Não editar `ProductDetailsFragment_product`, `ServerProductQuery` em `packages/core/src/pages/[slug]/p.tsx`, nem `packages/core/src/sdk/offer/`. Não pedir `priceAffectingParams`. Rodar o generate do core e commitar o resultado do comando. Não editar `@generated/` à mão. O teste `packages/core/test/sdk/product/discoveryFragments.test.ts` lê esses arquivos e exige o campo nos três pontos novos, e a ausência de `priceState` na query estática, no fragmento da PDP e em `src/sdk/offer/`.
+  **Verify:** `pnpm turbo run generate --filter=@faststore/core && pnpm --filter @faststore/core test -- test/sdk/product/discoveryFragments.test.ts`
+  **Commit:** —
+- [ ] **3. PDP** — em `ProductDetailsSettings.tsx`, ler `priceState` opcional da primeira oferta, porque o tipo do fragmento estático não tem o campo. Passar a oferta por `presentDiscoveryOffer` com o `price` e o `priceWithTaxes` que a tela já usa. O `value` e o `listPrice` de `ProductPrice` usam o número devolvido, respeitando `usePriceWithTaxes` como hoje. O `formatter` chama `spotText` com `showReason` verdadeiro no spot e falso quando `variant === 'listing'`. Com `canBuy` falso, `BuyButton` recebe `disabled` e o `onClick` retorna antes de `buyProps.onClick`. O hook `useBuyButton` continua no render. O ramo `outOfStock` não muda: esconde o preço e mostra `NotAvailableButton`. O teste `packages/core/test/components/product/ProductDetailsSettings.browser.test.tsx` mocka `useOverrideComponents` com o `BuyButton` e o `ProductPrice` reais, mocka `useBuyButton`, `useUI` e `useFormattedPrice` para devolver o prefixo `R$` mais o número. Cobre frase de login, frase genérica, lista vazia (`data-testid="list-price"` sem a moeda e sem a frase), botão desabilitado sem chamada ao spy, preço 0 disponível com botão habilitado, e fora de estoque com o título de indisponível e sem a frase.
+  **Verify:** `pnpm --filter @faststore/core test -- test/components/product/ProductDetailsSettings.browser.test.tsx`
+  **Commit:** —
+- [ ] **4. Prateleira** — em `ProductCard.tsx`, aplicar `presentDiscoveryOffer` em `offers[0]`. O `value` do card continua `lowPrice` ou `lowPriceWithTaxes` quando o mock não reescreve o número. O `formatter` é o mesmo da PDP. `showDiscountBadge` fica falso quando `canBuy` é falso. Passar `buttonDisabled={!canBuy}` para o conteúdo. Em `ProductCardContent.tsx`, acrescentar `buttonDisabled?: boolean` e repassar `disabled` ao `Button`. A prateleira de página não ganha botão. `CartRecommendationProductCard` não muda: o clique deixa de disparar porque o botão nasce desabilitado. Fora de estoque continua escondendo preço e botão. O teste `packages/core/test/components/product/ProductCard.browser.test.tsx` mocka `useProductLink`, `useDeliveryPromise`, `getGlobalSettings` e `useFormattedPrice`. Cobre a frase, a lista vazia, a ausência de `data-fs-discount-badge`, o botão desabilitado sem chamar `onButtonClick`, o preço 0 disponível com botão habilitado, e o fora de estoque sem `data-testid="price"` e sem a frase.
+  **Verify:** `pnpm --filter @faststore/core test -- test/components/product/ProductCard.browser.test.tsx`
+  **Commit:** —
+- [ ] **5. Busca** — em `SearchProductItem.tsx`, aplicar `presentDiscoveryOffer` em `offers[0]` e o mesmo `formatter` da PDP. Passar `buyDisabled={!canBuy}` no `quickOrder`. Em `SearchProductItemContent.tsx`, renderizar `ProductPrice` também quando `value === 0`, para o brinde mostrar 0 e o indisponível com preço 0 mostrar a frase. Em `SearchProductItemControl.tsx`, acrescentar `buyDisabled?: boolean`. O `IconButton` fica `disabled` quando `buyDisabled` ou o estado é `inProgress`. `handleAddToCart` retorna antes do `onClick` quando `buyDisabled`. O ramo de fora de estoque, que esconde o botão e mostra o badge, não muda. O teste `packages/core/test/components/search/SearchProductItem.browser.test.tsx` usa um produto sem variantes, para o botão de adicionar existir, e mocka `useSearch`, `useUI`, `useOverrideComponents`, `useProductLink`, `useBuyButton` e `useFormattedPrice`. Cobre a frase, a lista vazia, o botão desabilitado sem chamar o spy, o preço 0 disponível visível, e o fora de estoque com o badge e sem o botão de adicionar.
+  **Verify:** `pnpm --filter @faststore/core test -- test/components/search/SearchProductItem.browser.test.tsx`
+  **Commit:** —
+- [ ] **6. Matriz de SKU** — em `discoveryPrice.ts`, exportar `toMatrixVariantPrice`. Ela chama `presentDiscoveryOffer` com o preço da oferta. Quando `canBuy` é falso, `priceLabel` é `spotText` com `showReason` verdadeiro. Quando `canBuy` é verdadeiro, `priceLabel` fica `undefined` e o número segue o formatter da célula. Em `useAllVariantProducts.ts`, gravar `price`, `priceWithTaxes`, `priceState` e `priceLabel` a partir dessa função. Em `IAllVariantProducts` (`packages/components/src/organisms/SKUMatrix/provider/SKUMatrixProvider.tsx`), acrescentar `priceLabel?: string` e `priceState` opcional. Em `SKUMatrixSidebar.tsx` do pacote components, a célula renderiza `priceLabel` quando existe e, no resto, o `Price` atual. O `QuantitySelector` também fica `disabled` quando `priceState?.available === false`. Em `packages/core/src/components/ui/SKUMatrix/SKUMatrixSidebar.tsx`, montar `buyButtonProps` com `variantsForCart`, para uma variante indisponível não entrar no clique do rodapé. O teste `packages/core/test/sdk/product/matrixPrice.test.ts` cobre `toMatrixVariantPrice` e `variantsForCart`. O teste `packages/components/test/organisms/SKUMatrix/SKUMatrixSidebar.test.tsx` renderiza a sidebar dentro de `SKUMatrix`, abre o painel com duas variantes e exige a frase com `data-fs-quantity-selector="disabled"` na indisponível, e o número com o seletor habilitado na disponível.
+  **Verify:** `pnpm --filter @faststore/core test -- test/sdk/product/matrixPrice.test.ts && pnpm --filter @faststore/components test -- test/organisms/SKUMatrix/SKUMatrixSidebar.test.tsx`
+  **Commit:** —
+
+## Verification
+
+- **C1** — `pnpm --filter @faststore/core test -- test/components/product/ProductDetailsSettings.browser.test.tsx test/components/product/ProductCard.browser.test.tsx test/components/search/SearchProductItem.browser.test.tsx test/sdk/product/matrixPrice.test.ts` e `pnpm --filter @faststore/components test -- test/organisms/SKUMatrix/SKUMatrixSidebar.test.tsx` — {result + date, filled by /ar-implement}
+- **C2** — os três testes de browser acima exigem `data-testid="list-price"` sem moeda e sem frase — {result + date, filled by /ar-implement}
+- **C3** — os três testes de browser exigem o controle desabilitado e o spy de compra em zero chamadas. O teste da matriz exige `data-fs-quantity-selector="disabled"` e `variantsForCart` deixa a variante indisponível de fora. O caso fora de estoque da PDP mostra o título de indisponível e o do card não tem `data-testid="price"` — {result + date, filled by /ar-implement}
+- **C4** — `pnpm --filter @faststore/core test -- test/sdk/cart/discoveryPrice.test.ts` mais o caso de preço 0 disponível nos três testes de browser — {result + date, filled by /ar-implement}
+- **C5** — `pnpm --filter @faststore/core test -- test/sdk/cart/discoveryPrice.test.ts test/sdk/product/discoveryFragments.test.ts` — {result + date, filled by /ar-implement}
+- **Suíte** — `pnpm --filter @faststore/core test` e `pnpm --filter @faststore/components test` — {result + date, filled by /ar-implement}
+
+## Rulings
+
+- `priceState` da PDP entra só na `ClientProductQuery`, ao lado do fragmento — `ProductDetailsFragment_product` também compõe a `ServerProductQuery`, e o adr-0006 proíbe mudar a query estática — a primeira pintura segue numérica até o cliente voltar.
+- Sem mock, card e busca continuam no `lowPrice`. Com `gift` ou `priced`, o número vem da oferta depois de `applyPriceMock` — a prateleira mostra o agregado, então o mock no `offers[0].price` sozinho não apareceria — com o mock ligado, a prateleira deixa o agregado.
+- A prateleira de página não ganha botão de compra. O card desabilita o botão quando `onButtonClick` existe — `ProductShelf` não passa esse callback; o card de recomendação passa — a prateleira sem botão segue sem controle de compra.
+- A matriz não ganha coluna de preço de lista. A frase substitui o único número, e a lista vazia fica nas telas que já usam `ProductPrice` — a matriz não mostra uma lista vazia.
+- `useBuyButton` continua no render. O botão é que fica `disabled` e o clique retorna antes de adicionar — o diagrama do TDD descreve a ação, e um hook não pode ser condicional — o hook ainda monta o item.
+- Fora de estoque na PDP e no card continua escondendo o preço e mostrando o caminho de estoque, mesmo com `available: false` — o adr-0005 separa os dois botões — um SKU sem estoque e sem preço mostra o botão de estoque.
+- A busca renderiza o preço quando o valor é 0 — o guard `value !== 0` esconderia o 0 do brinde e a frase de um indisponível zerado — um item de busca com preço 0 passa a mostrar o número.
+- O mock é lido no render, como `useCart` — o switch já recarrega a página — com o mock ligado, o HTML do servidor pode divergir do cliente. Isso fica fora de produção.
+- O badge de desconto do card não renderiza quando `canBuy` é falso — o badge compara os números e anunciaria desconto ao lado da frase — o card indisponível fica sem badge.
+
+## Risks & Open Questions
+
+Pedir `priceState` muda o hash da persisted query uma vez em `ClientProductQuery`, nas queries que usam `ProductSummary_product` e em `ClientAllVariantProductsQuery`. O adr-0005 aceita essa troca.
+
+A primeira pintura da PDP continua numérica até a `ClientProductQuery` voltar. Com `enableClientOffer`, `useOffer` conserva as ofertas do servidor e o número permanece. O mock cobre os dois caminhos na máquina. Os dois ficam fora desta fase, no adr-0006.
+
+A fase 2 lê o preço que este slot mostrou. O número que `presentDiscoveryOffer` devolve é esse preço. Esta fase não grava memória de cliente e não cria o modo `pdp-divergence`.
+
+Try again, Sign in e loading ficam fora, como no Out da fase. O minicart não é refeito. Nenhuma dependência de fase. A stream B não bloqueia esta.
+
+## References
+
+| Doc | Type | Why it matters here |
+|---|---|---|
+| [adr-0005](../adrs/adr-0005-frase-na-descoberta.md) | Binding (ADR) | Frase, lista vazia, compra desabilitada, estoque separado, preço 0 |
+| [adr-0006](../adrs/adr-0006-frase-le-a-oferta-da-tela.md) | Binding (ADR) | A oferta renderizada, o mock, `useOffer` e a query estática intactos |
+| [adr-0001](../adrs/adr-0001-contrato-do-price-state.md) | Binding (ADR) | `available` e `reasonKey` publicado como `String`. A tela não lê `priceVariations` |
+| [adr-0002](../adrs/adr-0002-brinde-nao-e-preco-indisponivel.md) | Binding (ADR) | Preço 0 com `available` diferente de `false` não é a frase |
+| [tdd-frase-preco-descoberta](../tdds/tdd-frase-preco-descoberta.md) | Reference | Slots, fragmentos, mock e compra desabilitada |
+| [tdd-frase-preco-minicart](../tdds/tdd-frase-preco-minicart.md) | Reference | `formatCartLinePrice` e os modos de `fsPriceMock` |
+| [frase-do-preco-fica-na-vitrine](../knowledge/frase-do-preco-fica-na-vitrine.md) | Reference | A frase fica na vitrine. A descoberta usa os defaults, não um rótulo da API |
+| [query-de-preco-nao-e-argumento-nativo](../knowledge/query-de-preco-nao-e-argumento-nativo.md) | Reference | Esta fase não declara quantidade nem pagamento na busca |
+| [sessão](../brainstorms/preco-externo-storefront/session.md) | Reference | Thread `Telas e mock local`. Try again e Sign in ficam de fora. `useOffer` e o HTML estático ficam no preço default |
+| [roadmap](../roadmaps/preco-telas-e-mock/roadmap.md) | Roadmap (Phase #1) | Contrato desta fase. Branch `preco-telas-e-mock/p1-frase-descoberta`. Fragmento reservado em `carryover-phase-1.md` |
