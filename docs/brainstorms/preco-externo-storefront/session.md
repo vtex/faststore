@@ -69,6 +69,10 @@ O cap não usa `discovery.config`. O sinal é o `priceState` cru do Intelligent 
 
 O cliente de Intelligent Search daqui não escreve o TTL do Janus. A chave do Janus, na fase 3, é outra coisa: a URL `product-search` que o BFF já monta. O parâmetro entra nessa URL. O teto de 10 minutos do Janus fica de fora desta entrega.
 
+### Telas e mock local — **closed**
+
+O comprador vê a frase no lugar do número indisponível na descoberta, inclusive na matriz de SKU da busca, e a compra fica desabilitada. O minicart avisa os dois preços quando o carrinho difere da PDP. O checkout não avança com uma linha indisponível e não recalcula o totalizer. O pagamento avisa o preço do produto que mudou desde o carrinho do próprio checkout. O mock local liga esses estados sem o backend. O carrinho do checkout não repete o aviso da PDP, porque não lê a memória da vitrine. Try again e Sign in ficam de fora. Fechado em 2026-11-27 no roadmap `preco-telas-e-mock`.
+
 ### Volta do parâmetro — **closed**
 
 `priceState` ganha `priceAffectingParams: String` opcional. A resposta repete a string enviada em cada oferta daquela resposta. A tela lê dali. Request sem a string omite o campo. No GraphQL esse campo é nulo. O BFF copia o texto e não lê as chaves.
