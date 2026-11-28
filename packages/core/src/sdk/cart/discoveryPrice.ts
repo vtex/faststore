@@ -64,6 +64,26 @@ export const spotText = (
     showReason
   )
 
+export const toMatrixVariantPrice = (
+  offer: DiscoveryOffer,
+  mock: PriceMockName | null = readPriceMock()
+) => {
+  const presented = presentDiscoveryOffer(
+    offer,
+    { spot: offer.price, spotWithTaxes: offer.priceWithTaxes },
+    mock
+  )
+
+  return {
+    price: presented.spot,
+    priceWithTaxes: presented.spotWithTaxes,
+    priceState: presented.priceState,
+    priceLabel: presented.canBuy
+      ? undefined
+      : spotText(presented.priceState, '', true),
+  }
+}
+
 export const variantsForCart = <
   T extends {
     selectedCount: number
