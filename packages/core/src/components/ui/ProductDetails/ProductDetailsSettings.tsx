@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { Skeleton as UISkeleton } from '@faststore/ui'
 import type { ProductDetailsFragment_ProductFragment } from '@generated/graphql'
 
+import { presentDiscoveryOffer, spotText } from 'src/sdk/cart/discoveryPrice'
 import { useBuyButton } from 'src/sdk/cart/useBuyButton'
 import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
 
@@ -111,6 +112,32 @@ function ProductDetailsSettings({
     [availability]
   )
 
+  const multiplier = unitMultiplier ?? 1
+  const presented = presentDiscoveryOffer(
+    {
+      price,
+      priceWithTaxes,
+      priceState: (
+        product.offers.offers[0] as {
+          priceState?: {
+            available: boolean
+            reasonKey?: string | null
+          } | null
+        }
+      ).priceState,
+    },
+    {
+      spot: price * multiplier,
+      spotWithTaxes: priceWithTaxes * multiplier,
+    }
+  )
+  const sellingPrice = taxesConfiguration?.usePriceWithTaxes
+    ? presented.spotWithTaxes
+    : presented.spot
+  const listingPrice =
+    (taxesConfiguration?.usePriceWithTaxes ? listPriceWithTaxes : listPrice) *
+    multiplier
+
   return (
     <>
       {!outOfStock &&
@@ -121,17 +148,15 @@ function ProductDetailsSettings({
             <div data-fs-product-details-values-wrapper>
               <ProductPrice.Component
                 data-fs-product-details-prices
-                value={
-                  (taxesConfiguration?.usePriceWithTaxes
-                    ? priceWithTaxes
-                    : price) * (unitMultiplier ?? 1)
+                value={sellingPrice}
+                listPrice={listingPrice}
+                formatter={(value, variant) =>
+                  spotText(
+                    presented.priceState,
+                    useFormattedPrice(value),
+                    variant !== 'listing'
+                  )
                 }
-                listPrice={
-                  (taxesConfiguration?.usePriceWithTaxes
-                    ? listPriceWithTaxes
-                    : listPrice) * (unitMultiplier ?? 1)
-                }
-                formatter={useFormattedPrice}
                 {...ProductPrice.props}
               />
 
@@ -203,6 +228,14 @@ function ProductDetailsSettings({
             />
           }
           {...buyProps}
+          disabled={!presented.canBuy}
+          onClick={(event) => {
+            if (!presented.canBuy) {
+              return
+            }
+
+            buyProps.onClick(event)
+          }}
         >
           {buyButtonTitle}
         </BuyButton.Component>
