@@ -1,10 +1,10 @@
 # Frase na descoberta
 
-> **Status**: In progress
+> **Status**: Built
 > **Roadmap**: preco-telas-e-mock #1
 > **Branch**: preco-telas-e-mock/p1-frase-descoberta
 > **PR**: —
-> **Last updated**: 2026-11-27
+> **Last updated**: 2026-11-28
 
 ## Goal
 
@@ -71,16 +71,16 @@ A frase sai de `formatCartLinePrice` com `DEFAULT_CART_PRICE_MESSAGES`, lendo `p
   **Commit:** ef6ef46d91dffccb7a8957e27ba44cfadcf9ad0b
 - [x] **6. Matriz de SKU** — em `discoveryPrice.ts`, exportar `toMatrixVariantPrice`. Ela chama `presentDiscoveryOffer` com o preço da oferta. Quando `canBuy` é falso, `priceLabel` é `spotText` com `showReason` verdadeiro. Quando `canBuy` é verdadeiro, `priceLabel` fica `undefined` e o número segue o formatter da célula. Em `useAllVariantProducts.ts`, gravar `price`, `priceWithTaxes`, `priceState` e `priceLabel` a partir dessa função. Em `IAllVariantProducts` (`packages/components/src/organisms/SKUMatrix/provider/SKUMatrixProvider.tsx`), acrescentar `priceLabel?: string` e `priceState` opcional. Em `SKUMatrixSidebar.tsx` do pacote components, a célula renderiza `priceLabel` quando existe e, no resto, o `Price` atual. O `QuantitySelector` também fica `disabled` quando `priceState?.available === false`. Em `packages/core/src/components/ui/SKUMatrix/SKUMatrixSidebar.tsx`, montar `buyButtonProps` com `variantsForCart`, para uma variante indisponível não entrar no clique do rodapé. O teste `packages/core/test/sdk/product/matrixPrice.test.ts` cobre `toMatrixVariantPrice` e `variantsForCart`. O teste `packages/components/test/organisms/SKUMatrix/SKUMatrixSidebar.test.tsx` renderiza a sidebar dentro de `SKUMatrix`, abre o painel com duas variantes e exige a frase com `data-fs-quantity-selector="disabled"` na indisponível, e o número com o seletor habilitado na disponível.
   **Verify:** `pnpm --filter @faststore/core test -- test/sdk/product/matrixPrice.test.ts && pnpm --filter @faststore/components test -- test/organisms/SKUMatrix/SKUMatrixSidebar.test.tsx` — passou em 2026-11-27 (4 testes no core, 1 no components)
-  **Commit:** —
+  **Commit:** 3a21d69e503caea6542c82a042767300753ce278
 
 ## Verification
 
-- **C1** — `pnpm --filter @faststore/core test -- test/components/product/ProductDetailsSettings.browser.test.tsx test/components/product/ProductCard.browser.test.tsx test/components/search/SearchProductItem.browser.test.tsx test/sdk/product/matrixPrice.test.ts` e `pnpm --filter @faststore/components test -- test/organisms/SKUMatrix/SKUMatrixSidebar.test.tsx` — {result + date, filled by /ar-implement}
-- **C2** — os três testes de browser acima exigem `data-testid="list-price"` sem moeda e sem frase — {result + date, filled by /ar-implement}
-- **C3** — os três testes de browser exigem o controle desabilitado e o spy de compra em zero chamadas. O teste da matriz exige `data-fs-quantity-selector="disabled"` e `variantsForCart` deixa a variante indisponível de fora. O caso fora de estoque da PDP mostra o título de indisponível e o do card não tem `data-testid="price"` — {result + date, filled by /ar-implement}
-- **C4** — `pnpm --filter @faststore/core test -- test/sdk/cart/discoveryPrice.test.ts` mais o caso de preço 0 disponível nos três testes de browser — {result + date, filled by /ar-implement}
-- **C5** — `pnpm --filter @faststore/core test -- test/sdk/cart/discoveryPrice.test.ts test/sdk/product/discoveryFragments.test.ts` — {result + date, filled by /ar-implement}
-- **Suíte** — `pnpm --filter @faststore/core test` e `pnpm --filter @faststore/components test` — {result + date, filled by /ar-implement}
+- **C1** — `pnpm --filter @faststore/core test -- test/components/product/ProductDetailsSettings.browser.test.tsx test/components/product/ProductCard.browser.test.tsx test/components/search/SearchProductItem.browser.test.tsx test/sdk/product/matrixPrice.test.ts` e `pnpm --filter @faststore/components test -- test/organisms/SKUMatrix/SKUMatrixSidebar.test.tsx` — passou em 2026-11-28
+- **C2** — os três testes de browser acima exigem `data-testid="list-price"` sem moeda e sem frase — passou em 2026-11-28
+- **C3** — os três testes de browser exigem o controle desabilitado e o spy de compra em zero chamadas. O teste da matriz exige `data-fs-quantity-selector="disabled"` e `variantsForCart` deixa a variante indisponível de fora. O caso fora de estoque da PDP mostra o título de indisponível e o do card não tem `data-testid="price"` — passou em 2026-11-28
+- **C4** — `pnpm --filter @faststore/core test -- test/sdk/cart/discoveryPrice.test.ts` mais o caso de preço 0 disponível nos três testes de browser — passou em 2026-11-28
+- **C5** — `pnpm --filter @faststore/core test -- test/sdk/cart/discoveryPrice.test.ts test/sdk/product/discoveryFragments.test.ts` — passou em 2026-11-28
+- **Suíte** — `pnpm --filter @faststore/core test` (157 arquivos, 1321 testes) e `pnpm --filter @faststore/components test` (7 arquivos, 72 testes) — passou em 2026-11-28
 
 ## Rulings
 
