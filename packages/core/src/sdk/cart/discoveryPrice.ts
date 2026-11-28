@@ -1,0 +1,78 @@
+import {
+  DEFAULT_CART_PRICE_MESSAGES,
+  formatCartLinePrice,
+  type CartPriceLine,
+} from './priceLine'
+import { applyPriceMock, readPriceMock, type PriceMockName } from './priceMock'
+
+export interface DiscoveryOffer {
+  price: number
+  priceWithTaxes: number
+  priceState?: CartPriceLine['priceState']
+}
+
+export interface DiscoverySpot {
+  spot: number
+  spotWithTaxes: number
+}
+
+export interface PresentedDiscoveryOffer {
+  spot: number
+  spotWithTaxes: number
+  priceState?: CartPriceLine['priceState']
+  canBuy: boolean
+}
+
+const rewritesNumber = (mock: PriceMockName | null) =>
+  mock === 'gift' || mock === 'priced'
+
+export const presentDiscoveryOffer = (
+  offer: DiscoveryOffer,
+  numbers: DiscoverySpot,
+  mock: PriceMockName | null = readPriceMock()
+): PresentedDiscoveryOffer => {
+  const [next] = applyPriceMock(
+    [
+      {
+        price: offer.price,
+        priceWithTaxes: offer.priceWithTaxes,
+        priceState: offer.priceState,
+      },
+    ],
+    mock
+  )
+
+  return {
+    spot: rewritesNumber(mock) ? next.price : numbers.spot,
+    spotWithTaxes: rewritesNumber(mock)
+      ? next.priceWithTaxes
+      : numbers.spotWithTaxes,
+    priceState: next.priceState,
+    canBuy: next.priceState?.available !== false,
+  }
+}
+
+export const spotText = (
+  priceState: CartPriceLine['priceState'],
+  formatted: string,
+  showReason: boolean
+) =>
+  formatCartLinePrice(
+    { priceState },
+    formatted,
+    DEFAULT_CART_PRICE_MESSAGES,
+    showReason
+  )
+
+export const variantsForCart = <
+  T extends {
+    selectedCount: number
+    priceState?: { available: boolean } | null
+  },
+>(
+  variants: T[]
+) =>
+  variants.filter(
+    (variant) =>
+      variant.selectedCount > 0 && variant.priceState?.available !== false
+  )
