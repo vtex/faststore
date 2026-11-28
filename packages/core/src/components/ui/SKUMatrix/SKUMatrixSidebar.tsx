@@ -6,6 +6,7 @@ import {
 } from '@faststore/ui'
 import { gql } from '@generated/gql'
 import type { ProductSummary_ProductFragment } from '@generated/graphql'
+import { variantsForCart } from 'src/sdk/cart/discoveryPrice'
 import { useBuyButton } from 'src/sdk/cart/useBuyButton'
 import { usePDP } from 'src/sdk/overrides/PageProvider'
 import { useAllVariantProducts } from 'src/sdk/product/useAllVariantProducts'
@@ -48,50 +49,42 @@ function SKUMatrixSidebar(props: SKUMatrixProps) {
     },
   } = product
 
-  const buyButtonProps = allVariantProducts
-    .filter((item) => item.selectedCount)
-    .map((item) => {
-      const {
-        offers: {
-          offers: [
-            {
-              price,
-              priceWithTaxes,
-              listPrice,
-              listPriceWithTaxes,
-              priceToken,
-            },
-          ],
-        },
-      } = item
+  const buyButtonProps = variantsForCart(allVariantProducts).map((item) => {
+    const {
+      offers: {
+        offers: [
+          { price, priceWithTaxes, listPrice, listPriceWithTaxes, priceToken },
+        ],
+      },
+    } = item
 
-      return {
-        id: item.id,
-        price,
-        priceWithTaxes,
-        listPrice,
-        listPriceWithTaxes,
-        seller,
-        priceToken,
-        quantity: item.selectedCount,
-        itemOffered: {
-          sku: item.id,
-          name: item.name,
-          gtin,
-          image: [item.image],
-          brand,
-          isVariantOf: {
-            ...isVariantOf,
-            skuVariants: {
-              ...isVariantOf.skuVariants,
-              activeVariations: item.specifications,
-            },
+    return {
+      id: item.id,
+      price,
+      priceWithTaxes,
+      listPrice,
+      listPriceWithTaxes,
+      seller,
+      priceToken,
+      quantity: item.selectedCount,
+      itemOffered: {
+        sku: item.id,
+        name: item.name,
+        gtin,
+        image: [item.image],
+        brand,
+        isVariantOf: {
+          ...isVariantOf,
+          skuVariants: {
+            ...isVariantOf.skuVariants,
+            activeVariations: item.specifications,
           },
-          additionalProperty,
-          unitMultiplier,
         },
-      }
-    })
+        additionalProperty,
+        unitMultiplier,
+      },
+    }
+  })
 
   const buyProps = useBuyButton(buyButtonProps)
 
