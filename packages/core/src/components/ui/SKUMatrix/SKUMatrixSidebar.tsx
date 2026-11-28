@@ -141,6 +141,10 @@ export const fragment = gql(`
               availability
               quantity
               priceToken
+              priceState {
+                available
+                reasonKey
+              }
             }
           }
           additionalProperty {

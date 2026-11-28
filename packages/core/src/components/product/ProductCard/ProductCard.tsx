@@ -237,6 +237,10 @@ export const fragment = gql(`
         priceWithTaxes
         quantity
         priceToken
+        priceState {
+          available
+          reasonKey
+        }
         seller {
           identifier
         }
