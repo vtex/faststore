@@ -26,6 +26,7 @@ export interface SearchProductItemContentProps {
     min?: number
     max?: number
     onChangeQuantity(value: number): void
+    buyDisabled?: boolean
     buyProps?: {
       onClick: (e: React.MouseEvent<HTMLButtonElement>) => void
       'data-testid': string
@@ -50,14 +51,12 @@ const SearchProductItemContent = forwardRef<
     return (
       <>
         <p data-fs-search-product-item-title>{title}</p>
-        {price.value !== 0 && (
-          <ProductPrice
-            data-fs-search-product-item-prices
-            listPrice={price.listPrice}
-            value={price.value}
-            formatter={price.formatter}
-          />
-        )}
+        <ProductPrice
+          data-fs-search-product-item-prices
+          listPrice={price.listPrice}
+          value={price.value}
+          formatter={price.formatter}
+        />
       </>
     )
   }, [price.formatter, price.listPrice, price.value, title])
@@ -76,6 +75,7 @@ const SearchProductItemContent = forwardRef<
           onChangeQuantity={quickOrder.onChangeQuantity}
           max={quickOrder.max}
           onValidateBlur={onValidateBlur}
+          buyDisabled={quickOrder.buyDisabled}
           {...quickOrder.buyProps}
         >
           {renderProductItemContent()}
