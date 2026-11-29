@@ -3,6 +3,37 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.12.0-dev.6](https://github.com/vtex/faststore/compare/v4.12.0-dev.5...v4.12.0-dev.6) (2026-11-27)
+
+### Bug Fixes
+
+- **core:** avoid crash on My Account when sections are missing ([ae8d731](https://github.com/vtex/faststore/commit/ae8d731dc65c571a4449d24973ad3be534fb2f4e))
+- **core:** recover My Account pages from empty page props ([881eed8](https://github.com/vtex/faststore/commit/881eed887519071cfa3bf7b3cb413e80010eb1b7))
+- **core:** use full page navigation for My Account links ([25fac83](https://github.com/vtex/faststore/commit/25fac83d2e18e5115c816e725e761be82f3333cb))
+- **core:** use globalThis in My Account empty props recovery hook ([7256af5](https://github.com/vtex/faststore/commit/7256af59c8d46c6a53f2c30e4c266f01af6ba1a8))
+
+# [4.12.0-dev.5](https://github.com/vtex/faststore/compare/v4.12.0-dev.4...v4.12.0-dev.5) (2026-11-27)
+
+### Bug Fixes
+
+- **api,core:** list personal and shared cards from separate queries (B2BTEAM-4224) ([#3611](https://github.com/vtex/faststore/issues/3611)) ([6e09972](https://github.com/vtex/faststore/commit/6e09972bdfc892b435c91ce81d6d1c4be3e916c9)), closes [#3610](https://github.com/vtex/faststore/issues/3610)
+
+# [4.12.0-dev.4](https://github.com/vtex/faststore/compare/v4.12.0-dev.3...v4.12.0-dev.4) (2026-11-27)
+
+### Bug Fixes
+
+- **core:** keep useLazyQuery execute referentially stable ([#3612](https://github.com/vtex/faststore/issues/3612)) ([50b8518](https://github.com/vtex/faststore/commit/50b85185d653662b14a068368bdac2b40556952e))
+
+# [4.12.0-dev.3](https://github.com/vtex/faststore/compare/v4.12.0-dev.2...v4.12.0-dev.3) (2026-11-26)
+
+### Bug Fixes
+
+- **core:** send page type for PDP and home page views ([71741c4](https://github.com/vtex/faststore/commit/71741c4eba7c7e292daa11f5c8b96905b9803806))
+
+# [4.12.0-dev.2](https://github.com/vtex/faststore/compare/v4.12.0-dev.1...v4.12.0-dev.2) (2026-11-24)
+
+**Note:** Version bump only for package @faststore/core
+
 # [4.12.0-dev.1](https://github.com/vtex/faststore/compare/v4.12.0-dev.0...v4.12.0-dev.1) (2026-11-19)
 
 ### Features
