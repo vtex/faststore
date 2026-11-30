@@ -114,3 +114,55 @@ Nenhuma pergunta aberta.
 | [checkout-ui-fora-do-caminho-critico](../knowledge/checkout-ui-fora-do-caminho-critico.md) | Reference | O checkout não bloqueia a vitrine |
 | [sessão](../brainstorms/preco-externo-storefront/session.md) | Reference | Thread `Telas e mock local`. O carrinho do checkout não repete o aviso. Try again e Sign in ficam de fora |
 | [roadmap](../roadmaps/preco-telas-e-mock/roadmap.md) | Roadmap (Phase #2) | Branch `preco-telas-e-mock/p2-aviso-minicart`, base `preco-telas-e-mock/p1-frase-descoberta`. Carry-over reservado em `carryover-phase-2.md` |
+
+## Smell Review
+
+O código revisto termina em `88846b7b01474ee7e47c08bc6e413ea70d33b315`. O commit que só grava esta seção fica de fora. O plano permanece Built.
+
+Complexidade ciclomática estimada: o Biome não mede esse número e `lizard` não está instalado. A conta parte de 1 e soma `if`, `for`, `catch`, `&&`, `||`, `??` e ternário. `?.` fica de fora. O teto é 10. Funções aninhadas entram na própria linha. Os dois ajustes desta rodada não acrescentam ramo.
+
+| Função | CC estimada |
+| --- | --- |
+| `rememberShownPrice` | 2 |
+| `clearShownPrices` | 1 |
+| `previousShownPrice` | 2 |
+| `priceChangeNotice` | 4 |
+| `isPriceMockName` | 1 |
+| comparação de `isPriceMockName` | 1 |
+| `readPriceMock` | 4 |
+| `applyOne` | 7 |
+| mapa das opções do mock | 1 |
+| `CartItem` (components) | 5 |
+| `CartItem` (core) | 8 |
+| formatador da frase | 2 |
+| `ProductDetailsSettings` | 13 |
+| efeito do preço lembrado | 4 |
+
+`applyOne` estava em 6 e o `if` de `pdp-divergence` leva a 7. `applyPriceMock` e os dois componentes do switch seguem com o corpo anterior.
+
+| Cheiro | Onde | Lente | Desfecho |
+| --- | --- | --- | --- |
+| O indisponível era lido duas vezes na linha, uma para o preço anterior e outra para calar a frase | `packages/core/src/components/cart/CartItem/CartItem.tsx` | DRY | Ajustado em `292603820eeea727cf45c819584e278f4dac23b5` |
+| A lista de nomes do mock estava no tipo, no guarda de `readPriceMock` e nas opções do switch | `PRICE_MOCK_NAMES` em `packages/core/src/sdk/cart/priceMock.ts` | DRY | Ajustado em `8b021ae7683db7402f7cb76ca4a5e69e96bb4bf7` |
+| Fonte e cor do aviso usavam o token global direto. A folha do CartItem mapeia fonte e cor em token local | `packages/ui/src/components/molecules/CartItem/styles.scss` | regras escritas | Ajustado em `d07ea5d62cd67a85614ce6e196d3839f25892bb8` |
+| `MockableCartItem` reescrevia o objeto `priceState` que `CartPriceLine` já define | `packages/core/src/sdk/cart/priceMock.ts` | DRY | Ajustado em `88846b7b01474ee7e47c08bc6e413ea70d33b315` |
+| `ProductDetailsSettings` está em 13 | `packages/core/src/components/ui/ProductDetails/ProductDetailsSettings.tsx` | complexidade | Aceito |
+
+### Avisos
+
+`ProductDetailsSettings` está em 13 — a PDP junta estoque, validação, imposto, quantidade, seletores e o botão — o preço lembrado ficou num efeito à parte, com CC 4 — vale repartir o componente quando um desses ramos da própria tela mudar.
+
+### Sugestões
+
+- A linha nova lê `item.priceState?.available === false`. O mesmo predicado está em `lineTotal`, `lineTotalWithTaxes`, `subtotalAmount` e `formatCartLinePrice`, em `packages/core/src/sdk/cart/priceLine.ts`. Um nome ao lado de `isGift` serviria aos dois. Essas quatro funções ficam fora deste diff: o aviso deixa de comparar, e a frase de login continua em `formatCartLinePrice`.
+- `packages/core/src/components/cart/CartItem/CartItem.tsx` passa `variant !== 'listing'` para `formatCartLinePrice`, com as mensagens da seção. `discoveryPriceText` fixa as mensagens default. Um helper único tiraria `priceMessages`.
+- `AGENTS.md` should gain a cyclomatic complexity ceiling. `biome.json` não define teto; esta revisão usou 10.
+
+Os mesmos testes passaram depois dos ajustes, em 2026-11-30. A suíte antes dos ajustes foi a mesma. O `pnpm` desta rodada rodou com `--pm-on-fail=ignore --config.verify-deps-before-run=false`.
+
+- Antes dos ajustes — `pnpm --filter @faststore/core test` — pass, 160 arquivos, 1347 testes. `pnpm --filter @faststore/components test` — pass, 8 arquivos, 74 testes
+- Depois dos tokens — `stylelint` em `CartItem/styles.scss` — pass. `vitest run test/molecules/CartItem/CartItem.test.tsx` — pass, 1 arquivo, 2 testes
+- Depois do tipo — `vitest run` em `priceMock.test.ts`, `shownPrice.test.ts` e `discoveryPrice.test.ts` — pass, 3 arquivos, 30 testes
+- Suíte — `pnpm --filter @faststore/core test` — pass, 160 arquivos, 1347 testes. `pnpm --filter @faststore/components test` — pass, 8 arquivos, 74 testes
+
+C1 a C5 estão dentro dessas suítes: `shownPrice.test.ts` (10), `ProductDetailsSettings.browser.test.tsx` (10), `CartItem.browser.test.tsx` (4), `CartItem.test.tsx` (2), `shownPriceBoundary.test.ts` (4) e `priceMock.test.ts` (7).
