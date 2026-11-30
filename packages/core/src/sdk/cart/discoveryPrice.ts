@@ -26,6 +26,9 @@ export interface PresentedDiscoveryOffer {
 const rewritesNumber = (mock: PriceMockName | null) =>
   mock === 'gift' || mock === 'priced'
 
+const canBuyOffer = (priceState: { available: boolean } | null | undefined) =>
+  priceState?.available !== false
+
 export const presentDiscoveryOffer = (
   offer: DiscoveryOffer,
   numbers: DiscoverySpot,
@@ -48,7 +51,7 @@ export const presentDiscoveryOffer = (
       ? next.priceWithTaxes
       : numbers.spotWithTaxes,
     priceState: next.priceState,
-    canBuy: next.priceState?.available !== false,
+    canBuy: canBuyOffer(next.priceState),
   }
 }
 
@@ -93,6 +96,5 @@ export const variantsForCart = <
   variants: T[]
 ) =>
   variants.filter(
-    (variant) =>
-      variant.selectedCount > 0 && variant.priceState?.available !== false
+    (variant) => variant.selectedCount > 0 && canBuyOffer(variant.priceState)
   )
