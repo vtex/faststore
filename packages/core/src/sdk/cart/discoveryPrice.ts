@@ -69,6 +69,12 @@ export const spotText = (
     showReason
   )
 
+export const discoveryPriceText = (
+  priceState: DiscoveryPriceState,
+  formatted: string,
+  variant?: string
+) => spotText(priceState, formatted, variant !== 'listing')
+
 export const toMatrixVariantPrice = (
   offer: DiscoveryOffer,
   mock: PriceMockName | null = readPriceMock()
