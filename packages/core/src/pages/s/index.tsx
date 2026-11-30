@@ -184,6 +184,8 @@ function Page({
       <SearchWrapper
         itemsPerPage={itemsPerPage}
         searchContentType={searchContentType}
+        // SearchWrapper memoizes the search page data on these two fields. A
+        // field added here must also be added to that memo's dependencies.
         serverData={{
           title: seoData.title,
           searchTerm: effectiveSearchTerm,
