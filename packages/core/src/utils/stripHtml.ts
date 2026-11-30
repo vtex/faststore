@@ -71,9 +71,11 @@ const NAMED_ENTITIES: Record<string, string> = {
   apos: "'",
 }
 
-for (const [index, name] of LATIN_1.trim().split(/\s+/).entries()) {
-  NAMED_ENTITIES[name] = String.fromCodePoint(0xa0 + index)
-}
+LATIN_1.trim()
+  .split(/\s+/)
+  .forEach((name, index) => {
+    NAMED_ENTITIES[name] = String.fromCodePoint(0xa0 + index)
+  })
 
 for (const [name, codePoint] of Object.entries(TYPOGRAPHIC)) {
   NAMED_ENTITIES[name] = String.fromCodePoint(codePoint)
