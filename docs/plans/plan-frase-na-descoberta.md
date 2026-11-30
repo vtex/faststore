@@ -1,6 +1,6 @@
 # Frase na descoberta
 
-> **Status**: Built
+> **Status**: Reviewed
 > **Roadmap**: preco-telas-e-mock #1
 > **Branch**: preco-telas-e-mock/p1-frase-descoberta
 > **PR**: —
@@ -199,3 +199,48 @@ Os mesmos testes passaram depois dos ajustes, em 2026-11-30. A suíte antes dos 
 - Depois do tipo — `vitest run` em `discoveryPrice`, `matrixPrice`, `discoveryFragments` e `ProductDetailsSettings.browser` — pass, 4 arquivos, 25 testes
 - Depois de `discoveryPriceText` — os três testes de browser mais `discoveryPrice` e `matrixPrice` — pass, 5 arquivos, 27 testes
 - Suíte — `pnpm --filter @faststore/core test` — pass, 157 arquivos, 1321 testes. `pnpm --filter @faststore/components test` — pass, 7 arquivos, 72 testes
+
+## Review
+
+> **Verdict**: Approve
+> **Date**: 2026-11-30
+> **Commit reviewed**: `6f9752ea610428cc26fef0d02456304df4f9381f`
+
+Achados bloqueantes: 0. Advisory: 0.
+
+| # | Check | Onde | Contrato | Achado | Severidade |
+| --- | --- | --- | --- | --- | --- |
+
+Os commits da fase, de `b1b0b52aa` a `6f9752ea6`, fecham os quatro checks. A revisão lê o intervalo `ebb872082..6f9752ea6`. Os commits `d9c526041`, `1380ee3ad` e `10267a9ea` estão só na ponta atual de `preco-minicart-e-vitrine/p3-price-affecting-params` e registram o log do dispatcher.
+
+Os passos 1 a 6 estão em `d76d3c485`, `a3d2fd48e`, `7607824a1`, `7d5144258`, `ef6ef46d9` e `3a21d69e5`. `b3263808b` nomeia `canBuyOffer` com a mesma condição `available !== false`. `59a2ae3b3` reusa `DiscoveryPriceState` no lugar do objeto repetido. `5bdde8d31` extrai `discoveryPriceText`, que chama `spotText` com `showReason` falso quando `variant === 'listing'`. Os três mudam estrutura. O comportamento fica o mesmo. As rulings ficam de pé.
+
+`spotText` chama `formatCartLinePrice` com `DEFAULT_CART_PRICE_MESSAGES`. `PRICE_REQUIRES_LOGIN` devolve `Sign in to see the price`. Qualquer outra chave, vazia, nula ou ausente, devolve `Calculating`. `showReason` falso devolve `''`. `available` diferente de `false` devolve o número já formatado, inclusive 0.
+
+A PDP, o card e a busca passam a oferta por `presentDiscoveryOffer` e formatam com `discoveryPriceText`. Com `canBuy` falso, a PDP e a busca desabilitam o controle e o clique retorna antes de `buyProps.onClick`. O card passa `buttonDisabled` e o `Button` nasce `disabled`. Fora de estoque, a PDP esconde o preço e mostra `NotAvailableButton`. O card esconde preço e botão. A busca mantém o badge e esconde o botão de adicionar. A prateleira de página segue sem `onButtonClick`. O badge de desconto do card fica de fora quando `canBuy` é falso.
+
+A matriz grava `priceLabel` em `toMatrixVariantPrice`. A célula renderiza essa string. O `QuantitySelector` fica `disabled` quando `priceState.available === false`. `variantsForCart` deixa a variante indisponível fora do clique do rodapé.
+
+`presentDiscoveryOffer` aplica `applyPriceMock` na oferta da tela. `missing` tira `priceState` e conserva o número. `unavailable` grava `{ available: false, reasonKey: 'PRICE_REQUIRES_LOGIN' }`. `gift` zera o preço com `available: true`. `priced` garante preço positivo com `available: true`. `readPriceMock()` devolve `null` com `NODE_ENV=production` e sem `window`. `ClientProductQuery`, `ProductSummary_product` e o fragmento da matriz pedem `available` e `reasonKey`. `ServerProductQuery`, `ProductDetailsFragment_product` e `src/sdk/offer/` ficam sem `priceState`. O documento gerado de `ServerProductQuery` também fica sem o campo. O de `ClientProductQuery` pede o campo.
+
+ADR-0001: a tela lê `available` e `reasonKey` e não pede `priceVariations`. ADR-0002: preço 0 com `available` diferente de `false` continua o número, com a compra habilitada. ADR-0005: frase no lugar do número, lista vazia, compra desabilitada e estoque no caminho que já existe. Try again, Sign in e loading ficam fora. ADR-0006: `useOffer` e a query estática seguem sem `priceState`. O mock grava na oferta antes do slot, fora de produção. Nada cruza o Out da fase.
+
+Os testes novos afirmam a frase, o texto da lista, o controle desabilitado e o spy em zero. Nenhum está skipped. O valor esperado está escrito no teste. O `readFileSync` falha se o campo sair dos três pontos novos ou entrar na query estática, no fragmento da PDP ou em `src/sdk/offer/`.
+
+C1–C5 reexecutados nesta review, em 2026-11-30, com `pnpm --filter` a partir de `faststore-telas-a`. O filtro do core rodou a suíte inteira:
+
+- C1–C3 — `ProductDetailsSettings.browser.test.tsx` (4), `ProductCard.browser.test.tsx` (3), `SearchProductItem.browser.test.tsx` (3), `matrixPrice.test.ts` (4) e `SKUMatrixSidebar.test.tsx` (1) — pass
+- C4 — `discoveryPrice.test.ts` (13) e o preço 0 nos três testes de browser — pass
+- C5 — `discoveryPrice.test.ts` (13) e `discoveryFragments.test.ts` (4) — pass
+- Suíte — `pnpm --filter @faststore/core test` — pass, 157 arquivos, 1321 testes. `pnpm --filter @faststore/components test` — pass, 7 arquivos, 72 testes
+
+## Walkthrough
+
+1. Em `faststore-telas-a`, rode `pnpm --filter @faststore/core test -- test/components/product/ProductDetailsSettings.browser.test.tsx`. Com `PRICE_REQUIRES_LOGIN` aparece `Sign in to see the price`. Com `reasonKey` vazio aparece `Calculating`. O `data-testid="list-price"` fica sem `R$` e sem as duas frases. O `buy-button` está desabilitado e o spy de compra permanece em zero depois do clique. Preço 0 com `available: true` mostra `R$ 0` e o botão habilitado chama o spy uma vez. Fora de estoque mostra `Unavailable`, sem `data-testid="price"` e sem as frases. (C1, C2, C3, C4)
+2. Rode `pnpm --filter @faststore/core test -- test/components/product/ProductCard.browser.test.tsx`. A frase de login aparece, a lista fica sem moeda e sem frase, e `data-fs-discount-badge` fica ausente. O botão `Add` está desabilitado e o spy permanece em zero. Preço 0 disponível mostra `R$ 0` com o botão habilitado. Fora de estoque fica sem `data-testid="price"`, sem a frase e sem o botão. (C1, C2, C3, C4)
+3. Rode `pnpm --filter @faststore/core test -- test/components/search/SearchProductItem.browser.test.tsx`. A frase de login aparece, a lista fica sem moeda e sem frase, e o botão `Add product to cart` está desabilitado com o spy em zero. Preço 0 disponível mostra `R$ 0` com o botão habilitado. Fora de estoque mostra o badge `Out of stock` e esconde o botão de adicionar. (C1, C2, C3, C4)
+4. Rode `pnpm --filter @faststore/core test -- test/sdk/product/matrixPrice.test.ts` e `pnpm --filter @faststore/components test -- test/organisms/SKUMatrix/SKUMatrixSidebar.test.tsx`. `toMatrixVariantPrice` devolve `Sign in to see the price` para `PRICE_REQUIRES_LOGIN` e `Calculating` para a chave vazia. A variante comprável fica com `priceLabel` indefinido. `variantsForCart` conserva a selecionada e a sem `priceState`, e deixa de fora a indisponível e a com `selectedCount` 0. Na sidebar, a indisponível mostra a frase com `data-fs-quantity-selector="disabled"`. A disponível mostra `25` com o seletor habilitado. (C1, C3)
+5. Rode `pnpm --filter @faststore/core test -- test/sdk/cart/discoveryPrice.test.ts test/sdk/product/discoveryFragments.test.ts`. Sem mock, o número da tela permanece. `missing` tira `priceState`. `unavailable` grava `available: false` e `PRICE_REQUIRES_LOGIN`. `gift` devolve 0 com `available: true`. `priced` devolve o preço da oferta, e um zero sobe para 10. Com `NODE_ENV=production` e sem `window`, a oferta permanece. Os três pontos novos pedem `priceState { available reasonKey }` e ficam sem `priceAffectingParams`. A query estática, o fragmento da PDP e `src/sdk/offer/` ficam sem `priceState`. (C4, C5)
+6. `pnpm --filter @faststore/core test` passa 157 arquivos e 1321 testes. `pnpm --filter @faststore/components test` passa 7 arquivos e 72 testes.
+
+A primeira pintura da PDP segue numérica até a `ClientProductQuery` voltar. Com `enableClientOffer`, `useOffer` conserva as ofertas do servidor e o número permanece. O mock, fora de produção, cobre esses dois caminhos na máquina. A prateleira de página continua sem botão de compra. A matriz fica sem coluna de preço de lista. A busca mostra o preço quando o valor é 0. Fora de produção, com o mock ligado, o HTML do servidor pode divergir do cliente.
