@@ -20,6 +20,7 @@ import {
   formatCartLinePrice,
 } from 'src/sdk/cart/priceLine'
 import type { CartPriceMessages } from 'src/sdk/cart/priceLine'
+import { priceChangeNotice, previousShownPrice } from 'src/sdk/cart/shownPrice'
 import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
 import { useSession } from 'src/sdk/session'
 
@@ -108,6 +109,19 @@ function CartItem({
     ? item.priceWithTaxes
     : item.price
 
+  const previous =
+    item.priceState?.available === false
+      ? undefined
+      : previousShownPrice(item.itemOffered.sku, price)
+  const formattedCurrent = formatPrice(price)
+  const formattedPrevious = formatPrice(previous ?? price)
+  const notice =
+    item.priceState?.available === false
+      ? undefined
+      : (priceChangeNotice(previous, price, (value) =>
+          value === previous ? formattedPrevious : formattedCurrent
+        ) ?? undefined)
+
   const listPrice = taxesConfiguration?.usePriceWithTaxes
     ? item.listPriceWithTaxes
     : item.listPrice
@@ -134,6 +148,7 @@ function CartItem({
       data-seller={item.seller.identifier}
       unitMultiplier={item.itemOffered.unitMultiplier}
       useUnitMultiplier={useUnitMultiplier}
+      notice={notice}
     >
       <UICartItemImage>
         <Image
