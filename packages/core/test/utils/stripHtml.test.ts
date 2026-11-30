@@ -26,6 +26,18 @@ describe('stripHtml', () => {
     ).toBe('One Two Three Four')
   })
 
+  it('removes tags with attributes and self-closing tags', () => {
+    expect(
+      stripHtml('a<br/>b<hr class="x">c<img src="/i.png" alt="i">d<p\ndata-x>e')
+    ).toBe('a b cd e')
+  })
+
+  it('keeps a long unclosed tag as text', () => {
+    const unclosed = `<a${'b'.repeat(50_000)}`
+
+    expect(stripHtml(unclosed)).toBe(unclosed)
+  })
+
   it('does not split words around inline tags', () => {
     expect(stripHtml('Ultra<b>wide</b> <a href="/x">screen</a>')).toBe(
       'Ultrawide screen'

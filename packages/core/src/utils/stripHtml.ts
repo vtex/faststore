@@ -86,7 +86,9 @@ export function stripHtml(html?: string | null) {
     html
       .replaceAll(/<!--[\s\S]*?-->/g, ' ')
       .replaceAll(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
-      .replaceAll(/<\/?([a-z][\w-]*)[^>]*>/gi, replaceTag)
+      // The tag name and its attributes can't match the same characters, so
+      // the regex can't backtrack over a long unclosed tag.
+      .replaceAll(/<\/?([a-z][\w-]*)(?:[^\w>-][^>]*)?>/gi, replaceTag)
       // Decoded in a single pass, so `&amp;lt;` becomes `&lt;`, not `<`.
       .replaceAll(/&(#\d+|#x[\da-f]+|[a-z]+);/gi, decodeEntity)
       .replaceAll(/\s+/g, ' ')
