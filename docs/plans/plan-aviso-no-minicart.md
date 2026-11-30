@@ -1,6 +1,6 @@
 # Aviso no minicart
 
-> **Status**: In progress
+> **Status**: Built
 > **Roadmap**: preco-telas-e-mock #2
 > **Branch**: preco-telas-e-mock/p2-aviso-minicart
 > **PR**: —
@@ -62,20 +62,21 @@ A PDP grava, num `Map` de módulo, o `sellingPrice` que `ProductDetailsSettings`
   **Commit:** c5e1784bcb2a931ed829890960628beb32f9144d
 - [x] **5. Checkout e payload** — `useCheckoutButton.ts`, o objeto `acceptedOffer` em `packages/core/src/sdk/cart/index.ts`, `CartSidebar.tsx`, `Gift.tsx` e `StoreOfferPriceState` em `packages/api/src/platforms/vtex/typeDefs/offer.graphql` ficam sem preço anterior. O teste `packages/core/test/sdk/cart/shownPriceBoundary.test.ts` lê esses arquivos. Exige `disabled: isValidating` em `useCheckoutButton.ts`, `{...btnProps}` em `CartSidebar.tsx`, e as chaves `price`, `listPrice`, `seller`, `quantity`, `priceToken` e `itemOffered` no retorno de `acceptedOffer`. Exige que `rememberShownPrice` apareça em `ProductDetailsSettings.tsx` e não apareça em `ProductCard.tsx`, `SearchProductItem.tsx`, `packages/core/src/components/ui/SKUMatrix/SKUMatrixSidebar.tsx` nem `Gift.tsx`. Exige que `shownPrice`, `previousShownPrice`, `rememberShownPrice` e `priceChangeNotice` não apareçam em `index.ts`, `useCheckoutButton.ts`, `CartSidebar.tsx`, `Gift.tsx` nem em `offer.graphql`.
   **Verify:** `pnpm --filter @faststore/core test -- test/sdk/cart/shownPriceBoundary.test.ts` — passou em 2026-11-30 (4 testes). O `--` do pnpm faz o Vitest 4 ignorar o filtro; `vitest run test/sdk/cart/shownPriceBoundary.test.ts` fecha em 0.
-  **Commit:** —
+  **Commit:** 9036e9953ed7597d09e835a399901447d0f15f9b
 
 ## Verification
 
-- **C1** — `pnpm --filter @faststore/core test -- test/sdk/cart/shownPrice.test.ts test/components/product/ProductDetailsSettings.browser.test.tsx` — —
-- **C2** — `pnpm --filter @faststore/core test -- test/components/cart/CartItem.browser.test.tsx` e `pnpm --filter @faststore/components test -- test/molecules/CartItem/CartItem.test.tsx` — —
-- **C3** — `pnpm --filter @faststore/core test -- test/sdk/cart/shownPriceBoundary.test.ts` — —
-- **C4** — `pnpm --filter @faststore/core test -- test/sdk/cart/shownPriceBoundary.test.ts` — —
-- **C5** — `pnpm --filter @faststore/core test -- test/sdk/cart/priceMock.test.ts test/sdk/cart/shownPrice.test.ts` — —
-- **Suíte** — `pnpm --filter @faststore/core test` e `pnpm --filter @faststore/components test` — —
+- **C1** — `pnpm --filter @faststore/core test -- test/sdk/cart/shownPrice.test.ts test/components/product/ProductDetailsSettings.browser.test.tsx` — passou em 2026-11-30 (10 e 10 testes, dentro da suíte do core)
+- **C2** — `pnpm --filter @faststore/core test -- test/components/cart/CartItem.browser.test.tsx` e `pnpm --filter @faststore/components test -- test/molecules/CartItem/CartItem.test.tsx` — passou em 2026-11-30 (4 testes no core, 2 no components)
+- **C3** — `pnpm --filter @faststore/core test -- test/sdk/cart/shownPriceBoundary.test.ts` — passou em 2026-11-30 (4 testes)
+- **C4** — `pnpm --filter @faststore/core test -- test/sdk/cart/shownPriceBoundary.test.ts` — passou em 2026-11-30 (4 testes)
+- **C5** — `pnpm --filter @faststore/core test -- test/sdk/cart/priceMock.test.ts test/sdk/cart/shownPrice.test.ts` — passou em 2026-11-30 (7 e 10 testes, dentro da suíte do core)
+- **Suíte** — `pnpm --filter @faststore/core test` e `pnpm --filter @faststore/components test` — passou em 2026-11-30 (core: 160 arquivos, 1347 testes; components: 8 arquivos, 74 testes)
 
 ## Rulings
 
-- O roadmap fica sem edição neste tick — a instrução do worker trava `roadmap.md` — o status da fase não espelha `In progress` até o sync.
+- O roadmap fica sem edição neste tick — a instrução do worker trava `roadmap.md` — o status da fase não espelha `Built` até o sync.
+- O `--` do pnpm faz o Vitest 4 ignorar o filtro de arquivo — a suíte inteira roda no lugar do arquivo — o contrato de cada Step é o `vitest run` daquele arquivo, e a suíte fechou em 0.
 - O teste de browser da linha mocka `next/image` — o `Image` do core não renderiza no jsdom sem esse mock, o mesmo caminho dos testes da busca e do card — o mock não muda a frase nem o preço.
 - A memória é um `Map` de módulo, chaveado só pelo SKU — `sessionStorage` sobrevive ao reload, e a consequência do adr-0007 é perder o preço ao recarregar a aba — um reload não mostra a frase.
 - O número gravado é o `sellingPrice` do slot, já com `unitMultiplier` e com o eixo de imposto da PDP — o adr-0006 manda ler o preço que o slot mostrou, e o minicart compara com o número que a linha já renderiza, sem multiplicar — um `unitMultiplier` diferente de 1, ou um `usePriceWithTaxes` diferente entre as seções, pode mostrar a frase sem o backend ter mudado o preço.
