@@ -6,13 +6,19 @@ type MockableCartItem = {
   priceState?: CartPriceState | null
 }
 
-export type PriceMockName = 'missing' | 'unavailable' | 'gift' | 'priced'
+export type PriceMockName =
+  | 'missing'
+  | 'unavailable'
+  | 'gift'
+  | 'priced'
+  | 'pdp-divergence'
 
 // Local validation only. In the browser console, then reload:
 // localStorage.setItem('fsPriceMock', 'missing')
 // localStorage.setItem('fsPriceMock', 'unavailable')
 // localStorage.setItem('fsPriceMock', 'gift')
 // localStorage.setItem('fsPriceMock', 'priced')
+// localStorage.setItem('fsPriceMock', 'pdp-divergence')
 // localStorage.removeItem('fsPriceMock')
 export const readPriceMock = (): PriceMockName | null => {
   if (process.env.NODE_ENV === 'production') {
@@ -29,7 +35,8 @@ export const readPriceMock = (): PriceMockName | null => {
     value === 'missing' ||
     value === 'unavailable' ||
     value === 'gift' ||
-    value === 'priced'
+    value === 'priced' ||
+    value === 'pdp-divergence'
   ) {
     return value
   }
@@ -64,6 +71,10 @@ const applyOne = <T extends MockableCartItem>(
       priceWithTaxes: 0,
       priceState: { available: true, reasonKey: null },
     }
+  }
+
+  if (mock === 'pdp-divergence') {
+    return item
   }
 
   return {

@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 import { applyPriceMock } from '../../../src/sdk/cart/priceMock'
 
 const item: {
@@ -39,5 +43,21 @@ describe('price mock', () => {
       price: 12,
       priceState: { available: true, reasonKey: null },
     })
+  })
+
+  it('leaves the cart line intact for pdp-divergence', () => {
+    expect(applyPriceMock([item], 'pdp-divergence')).toEqual([item])
+  })
+
+  it('offers pdp-divergence on the dev switch', () => {
+    const source = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../src/components/cart/PriceMockSwitch/PriceMockSwitch.tsx'
+      ),
+      'utf8'
+    )
+
+    expect(source).toContain('pdp-divergence')
   })
 })

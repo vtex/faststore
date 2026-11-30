@@ -6,6 +6,7 @@ const OPTIONS = [
   ['unavailable', 'indisponível'],
   ['gift', 'brinde 0'],
   ['priced', 'preço > 0'],
+  ['pdp-divergence', 'PDP ≠ carrinho'],
 ] as const
 
 const PriceMockSwitchDev = () => {
