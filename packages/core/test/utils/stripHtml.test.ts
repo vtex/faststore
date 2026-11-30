@@ -20,6 +20,12 @@ describe('stripHtml', () => {
     ).toBe('First bold line Second line One Two')
   })
 
+  it('matches block tags case-insensitively and removes unknown tags', () => {
+    expect(
+      stripHtml('One<DIV>Two</DIV><H2>Three</H2><my-tag>Four</my-tag>')
+    ).toBe('One Two Three Four')
+  })
+
   it('does not split words around inline tags', () => {
     expect(stripHtml('Ultra<b>wide</b> <a href="/x">screen</a>')).toBe(
       'Ultrawide screen'

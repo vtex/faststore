@@ -9,8 +9,46 @@ const NAMED_ENTITIES: Record<string, string> = {
 
 // Tags that separate words visually, so removing them must not glue the text
 // on each side together.
-const BLOCK_TAG =
-  /<\/?(?:address|article|aside|blockquote|br|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/gi
+const BLOCK_TAGS = new Set([
+  'address',
+  'article',
+  'aside',
+  'blockquote',
+  'br',
+  'dd',
+  'div',
+  'dl',
+  'dt',
+  'figcaption',
+  'figure',
+  'footer',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'header',
+  'hr',
+  'li',
+  'main',
+  'nav',
+  'ol',
+  'p',
+  'pre',
+  'section',
+  'table',
+  'tbody',
+  'td',
+  'tfoot',
+  'th',
+  'thead',
+  'tr',
+  'ul',
+])
+
+const replaceTag = (_tag: string, name: string) =>
+  BLOCK_TAGS.has(name.toLowerCase()) ? ' ' : ''
 
 const decodeEntity = (entity: string, code: string) => {
   const lower = code.toLowerCase()
@@ -48,8 +86,7 @@ export function stripHtml(html?: string | null) {
     html
       .replaceAll(/<!--[\s\S]*?-->/g, ' ')
       .replaceAll(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
-      .replaceAll(BLOCK_TAG, ' ')
-      .replaceAll(/<\/?[a-z][^>]*>/gi, '')
+      .replaceAll(/<\/?([a-z][\w-]*)[^>]*>/gi, replaceTag)
       // Decoded in a single pass, so `&amp;lt;` becomes `&lt;`, not `<`.
       .replaceAll(/&(#\d+|#x[\da-f]+|[a-z]+);/gi, decodeEntity)
       .replaceAll(/\s+/g, ' ')
