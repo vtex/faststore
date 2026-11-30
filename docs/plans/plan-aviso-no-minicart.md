@@ -1,6 +1,6 @@
 # Aviso no minicart
 
-> **Status**: Ready
+> **Status**: In progress
 > **Roadmap**: preco-telas-e-mock #2
 > **Branch**: preco-telas-e-mock/p2-aviso-minicart
 > **PR**: —
@@ -48,8 +48,8 @@ A PDP grava, num `Map` de módulo, o `sellingPrice` que `ProductDetailsSettings`
 
 ## Steps
 
-- [ ] **1. Modo `pdp-divergence`** — em `packages/core/src/sdk/cart/priceMock.ts`, acrescentar `'pdp-divergence'` a `PriceMockName` e a `readPriceMock`. Em `applyOne`, esse modo devolve o mesmo item, com o mesmo `price`, `priceWithTaxes` e `priceState`, antes do ramo que hoje trata o resto como `priced`. Em `PriceMockSwitch.tsx`, acrescentar a opção `['pdp-divergence', 'PDP ≠ carrinho']` no mesmo clique que grava `fsPriceMock` e recarrega. O teste `packages/core/test/sdk/cart/priceMock.test.ts` espera o item intacto com `applyPriceMock([item], 'pdp-divergence')`. O mesmo arquivo lê `PriceMockSwitch.tsx` e exige a string `pdp-divergence`.
-  **Verify:** `pnpm --filter @faststore/core test -- test/sdk/cart/priceMock.test.ts`
+- [x] **1. Modo `pdp-divergence`** — em `packages/core/src/sdk/cart/priceMock.ts`, acrescentar `'pdp-divergence'` a `PriceMockName` e a `readPriceMock`. Em `applyOne`, esse modo devolve o mesmo item, com o mesmo `price`, `priceWithTaxes` e `priceState`, antes do ramo que hoje trata o resto como `priced`. Em `PriceMockSwitch.tsx`, acrescentar a opção `['pdp-divergence', 'PDP ≠ carrinho']` no mesmo clique que grava `fsPriceMock` e recarrega. O teste `packages/core/test/sdk/cart/priceMock.test.ts` espera o item intacto com `applyPriceMock([item], 'pdp-divergence')`. O mesmo arquivo lê `PriceMockSwitch.tsx` e exige a string `pdp-divergence`.
+  **Verify:** `pnpm --filter @faststore/core test -- test/sdk/cart/priceMock.test.ts` — passou em 2026-11-30 (7 testes). O `--` do pnpm faz o Vitest 4 ignorar o filtro; `vitest run test/sdk/cart/priceMock.test.ts` fecha em 0.
   **Commit:** —
 - [ ] **2. Memória do preço mostrado** — criar `packages/core/src/sdk/cart/shownPrice.ts`. `rememberShownPrice(sku, price)` grava o número ou, com `null`, apaga o SKU. `clearShownPrices()` zera o mapa. `previousShownPrice(sku, linePrice, mock = readPriceMock())` devolve `linePrice + 1` quando `mock === 'pdp-divergence'` e, nos outros modos, o número do mapa ou `undefined`. `priceChangeNotice(previous, current, format)` devolve `null` quando falta um número ou quando `previous === current`. Nos demais casos devolve `The price changed since the product page: from {previous} to {current}.` com os dois valores já formatados. O módulo não chama `localStorage` nem `sessionStorage`. O teste `packages/core/test/sdk/cart/shownPrice.test.ts` cobre gravar, apagar, igualdade, ausência, a frase com `format` de prefixo `R$`, o delta 1 mesmo quando o mapa tem o preço da linha, e `readPriceMock()` `null` com `NODE_ENV=production` e com `window` ausente mesmo que o storage tenha `pdp-divergence`. O `beforeEach` chama `clearShownPrices()`. O teste lê o fonte e exige a ausência de `localStorage` e `sessionStorage`.
   **Verify:** `pnpm --filter @faststore/core test -- test/sdk/cart/shownPrice.test.ts`
@@ -75,6 +75,7 @@ A PDP grava, num `Map` de módulo, o `sellingPrice` que `ProductDetailsSettings`
 
 ## Rulings
 
+- O roadmap fica sem edição neste tick — a instrução do worker trava `roadmap.md` — o status da fase não espelha `In progress` até o sync.
 - A memória é um `Map` de módulo, chaveado só pelo SKU — `sessionStorage` sobrevive ao reload, e a consequência do adr-0007 é perder o preço ao recarregar a aba — um reload não mostra a frase.
 - O número gravado é o `sellingPrice` do slot, já com `unitMultiplier` e com o eixo de imposto da PDP — o adr-0006 manda ler o preço que o slot mostrou, e o minicart compara com o número que a linha já renderiza, sem multiplicar — um `unitMultiplier` diferente de 1, ou um `usePriceWithTaxes` diferente entre as seções, pode mostrar a frase sem o backend ter mudado o preço.
 - Fora de estoque e `isValidating` não apagam a chave — o TDD só manda deixar de guardar número quando o slot mostra a frase de indisponível — um preço lembrado antes do estoque acabar continua na aba.
