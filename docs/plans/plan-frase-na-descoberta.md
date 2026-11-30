@@ -4,7 +4,7 @@
 > **Roadmap**: preco-telas-e-mock #1
 > **Branch**: preco-telas-e-mock/p1-frase-descoberta
 > **PR**: —
-> **Last updated**: 2026-11-28
+> **Last updated**: 2026-11-30
 
 ## Goal
 
@@ -119,3 +119,83 @@ Try again, Sign in e loading ficam fora, como no Out da fase. O minicart não é
 | [query-de-preco-nao-e-argumento-nativo](../knowledge/query-de-preco-nao-e-argumento-nativo.md) | Reference | Esta fase não declara quantidade nem pagamento na busca |
 | [sessão](../brainstorms/preco-externo-storefront/session.md) | Reference | Thread `Telas e mock local`. Try again e Sign in ficam de fora. `useOffer` e o HTML estático ficam no preço default |
 | [roadmap](../roadmaps/preco-telas-e-mock/roadmap.md) | Roadmap (Phase #1) | Contrato desta fase. Branch `preco-telas-e-mock/p1-frase-descoberta`. Fragmento reservado em `carryover-phase-1.md` |
+
+## Smell Review
+
+O código revisto termina em `5bdde8d315cf870aaebcf4dcf04324561dc5208a`. O commit que só grava esta seção fica de fora. O plano permanece Built.
+
+Complexidade ciclomática estimada: o Biome não mede esse número e `lizard` não está instalado. A conta parte de 1 e soma `if`, `for`, `catch`, `&&`, `||`, `??` e ternário. `?.` fica de fora. O teto é 10. Funções aninhadas entram na própria linha.
+
+| Função | CC estimada |
+| --- | --- |
+| `rewritesNumber` | 2 |
+| `canBuyOffer` | 1 |
+| `presentDiscoveryOffer` | 3 |
+| `spotText` | 1 |
+| `discoveryPriceText` | 1 |
+| `toMatrixVariantPrice` | 2 |
+| `variantsForCart` | 1 |
+| filtro de `variantsForCart` | 2 |
+| `ProductCard` | 12 |
+| `ProductDetailsSettings` | 13 |
+| guarda do clique da PDP | 2 |
+| `SearchProductItem` | 2 |
+| `SKUMatrixSidebar` (core) | 3 |
+| `useAllVariantProducts` | 1 |
+| mapa das variantes | 2 |
+| `Page` | 24 |
+| `ProductCardContent` | 13 |
+| `SearchProductItemContent` | 3 |
+| `SearchProductItemControl` | 7 |
+| `handleAddToCart` | 3 |
+| `validateBlur` | 7 |
+| `SKUMatrixSidebar` (components) | 4 |
+| linha da matriz | 8 |
+
+| Cheiro | Onde | Lente | Desfecho |
+| --- | --- | --- | --- |
+| `available !== false` estava em `presentDiscoveryOffer` e de novo em `variantsForCart` | `packages/core/src/sdk/cart/discoveryPrice.ts` (`canBuyOffer`) | DRY | Ajustado em `b3263808b48819f4a77a7706887546e92266053e` |
+| O objeto `priceState` estava reescrito na PDP e em `useAllVariantProducts` | `DiscoveryPriceState` | DRY | Ajustado em `59a2ae3b392a83a4e869ff6842231ed6cedeb189` |
+| `variant !== 'listing'` estava na PDP, no card e na busca | `discoveryPriceText` | DRY | Ajustado em `5bdde8d315cf870aaebcf4dcf04324561dc5208a` |
+| `ProductCard` está em 12 | `packages/core/src/components/product/ProductCard/ProductCard.tsx` | complexidade | Aceito |
+| `ProductDetailsSettings` está em 13 | `packages/core/src/components/ui/ProductDetails/ProductDetailsSettings.tsx` | complexidade | Aceito |
+| `ProductCardContent` está em 13 | `packages/components/src/molecules/ProductCard/ProductCardContent.tsx` | complexidade | Aceito |
+| `Page` está em 24 | `packages/core/src/pages/[slug]/p.tsx` | complexidade | Aceito |
+| A quantidade da matriz lê `priceState.available === false`, a mesma regra de `canBuyOffer` | `packages/components/src/organisms/SKUMatrix/SKUMatrixSidebar.tsx` | DRY | Aceito |
+| `IAllVariantProducts` repete os campos de `priceState` | `packages/components/src/organisms/SKUMatrix/provider/SKUMatrixProvider.tsx` | DRY | Aceito |
+| `priceState { available reasonKey }` está em três operações | fragmento do card, `ClientProductQuery`, fragmento da matriz | DRY | Aceito |
+| A PDP faz cast para ler `priceState` | `packages/core/src/pages/[slug]/p.tsx` e `ProductDetailsSettings.tsx` | regras escritas | Aceito |
+
+### Avisos
+
+`ProductCard` está em 12 — o card já decide estoque, imposto, anúncio, badge e botão — esta fase somou um `&&` em `canBuy` — vale repartir quando o card ganhar outro estado de preço.
+
+`ProductDetailsSettings` está em 13 — a PDP já junta validação, imposto, quantidade, seletores e o botão — o guarda do clique ficou numa função à parte, com CC 2 — vale repartir quando a PDP ganhar outro estado de preço.
+
+`ProductCardContent` está em 13 — cada slot do card é um ramo — esta fase só passou `disabled` — vale repartir quando o card ganhar outra ação.
+
+`Page` está em 24 — a página já monta SEO, a oferta do cliente e o merge — esta fase só acrescentou os casts — vale repartir quando o merge da PDP mudar. `useOffer` e a query estática seguem no preço numérico.
+
+A quantidade da matriz lê `priceState.available === false` — `@faststore/components` não importa o core, e a linha pública já carrega `priceState` — um `canBuy` seria o mesmo bit com outro nome — vale unir se a linha passar a vir de um pacote compartilhado.
+
+`IAllVariantProducts` repete `available` e `reasonKey` — o pacote de components não importa o core — o tipo da linha pública é o lugar desse contrato — vale apontar para um tipo compartilhado se ele passar a existir abaixo dos dois pacotes.
+
+As três queries pedem os mesmos dois campos — um fragmento compartilhado reescreve a persisted query, e `ProductDetailsFragment_product` também compõe a `ServerProductQuery` — vale unir só num fragmento que não entre na query estática.
+
+Os casts da PDP existem — o produto estático não tem `priceState`, e o adr-0006 proíbe mudar a query estática e o `useOffer` — a primeira pintura segue numérica — vale tirar o cast quando o tipo puder citar o campo sem pedi-lo na query do servidor.
+
+### Sugestões
+
+- `packages/core/src/components/cart/CartItem/CartItem.tsx` mapeia `variant !== 'listing'` do mesmo jeito, com as mensagens da seção. Esta fase não refaz o minicart. Um helper único mexeria nessa linha.
+- `packages/core/src/sdk/cart/priceMock.ts` (`MockableCartItem`) repete o objeto `priceState`. O mock do minicart fica de fora desta fase.
+- `AGENTS.md` should gain a cyclomatic complexity ceiling. `biome.json` não define teto; esta revisão usou 10.
+
+Os mesmos testes passaram depois dos ajustes, em 2026-11-30. A suíte antes dos ajustes foi a mesma.
+
+- C1–C3 — os três testes de browser, `matrixPrice.test.ts` e `SKUMatrixSidebar.test.tsx` — pass, dentro das suítes abaixo
+- C4 — `discoveryPrice.test.ts` (13) e o preço 0 nos três testes de browser — pass
+- C5 — `discoveryPrice.test.ts` e `discoveryFragments.test.ts` (4) — pass
+- Depois de `canBuyOffer` — `pnpm --filter @faststore/core test` — pass, 157 arquivos, 1321 testes
+- Depois do tipo — `vitest run` em `discoveryPrice`, `matrixPrice`, `discoveryFragments` e `ProductDetailsSettings.browser` — pass, 4 arquivos, 25 testes
+- Depois de `discoveryPriceText` — os três testes de browser mais `discoveryPrice` e `matrixPrice` — pass, 5 arquivos, 27 testes
+- Suíte — `pnpm --filter @faststore/core test` — pass, 157 arquivos, 1321 testes. `pnpm --filter @faststore/components test` — pass, 7 arquivos, 72 testes
