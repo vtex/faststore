@@ -11,7 +11,10 @@ import type { ProductSummary_ProductFragment } from '@generated/graphql'
 import type { ImageProps } from 'next/image'
 import NextLink from 'next/link'
 import { Image } from 'src/components/ui/Image'
-import { presentDiscoveryOffer, spotText } from 'src/sdk/cart/discoveryPrice'
+import {
+  discoveryPriceText,
+  presentDiscoveryOffer,
+} from 'src/sdk/cart/discoveryPrice'
 import { useDeliveryPromise } from 'src/sdk/deliveryPromise'
 import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
 import { useProductLink } from 'src/sdk/product/useProductLink'
@@ -190,10 +193,10 @@ function ProductCard({
             value: spotPrice,
             listPrice: listPrice,
             formatter: (value, variant) =>
-              spotText(
+              discoveryPriceText(
                 presented.priceState,
                 useFormattedPrice(value),
-                variant !== 'listing'
+                variant
               ),
           }}
           ratingValue={ratingValue}

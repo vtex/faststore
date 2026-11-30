@@ -5,8 +5,8 @@ import { Skeleton as UISkeleton } from '@faststore/ui'
 import type { ProductDetailsFragment_ProductFragment } from '@generated/graphql'
 
 import {
+  discoveryPriceText,
   presentDiscoveryOffer,
-  spotText,
   type DiscoveryPriceState,
 } from 'src/sdk/cart/discoveryPrice'
 import { useBuyButton } from 'src/sdk/cart/useBuyButton'
@@ -150,10 +150,10 @@ function ProductDetailsSettings({
                 value={sellingPrice}
                 listPrice={listingPrice}
                 formatter={(value, variant) =>
-                  spotText(
+                  discoveryPriceText(
                     presented.priceState,
                     useFormattedPrice(value),
-                    variant !== 'listing'
+                    variant
                   )
                 }
                 {...ProductPrice.props}
