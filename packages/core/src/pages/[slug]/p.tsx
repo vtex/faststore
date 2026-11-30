@@ -153,7 +153,9 @@ function Page({
     pdpSeo.descriptionTemplate.replace(/%s/g, () => title) ||
     storeSeo.description
   // Structured data should match the visible content, so it uses the full
-  // product description rather than the meta description.
+  // product description rather than the meta description. Decoded text can
+  // contain `<`: next-seo escapes string values in the JSON-LD script (see
+  // test/pages/productJsonLd.test.tsx).
   const productJsonLdDescription = stripHtml(product.description) || description
   let productPriceAmountMetatag = product.offers.lowPrice?.toString()
 
