@@ -137,10 +137,6 @@ function Page({
 
   const itemsPerPage = settings?.productGallery?.itemsPerPage ?? ITEMS_PER_PAGE
 
-  if (!searchParams) {
-    return null
-  }
-
   const [effectiveSearchTerm, setEffectiveSearchTerm] = useState<
     string | undefined
   >(() => searchTerm ?? undefined)
@@ -163,6 +159,11 @@ function Page({
     () => ({ title: seoData.title, searchTerm: effectiveSearchTerm }),
     [seoData.title, effectiveSearchTerm]
   )
+
+  // After every hook, so they run in the same order on every render.
+  if (!searchParams) {
+    return null
+  }
 
   return (
     <SearchProvider
