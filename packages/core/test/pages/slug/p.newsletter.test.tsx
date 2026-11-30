@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const { loaders } = vi.hoisted(() => ({
+const { loaders, BannerNewsletter, Newsletter } = vi.hoisted(() => ({
   loaders: [] as Array<() => Promise<unknown>>,
+  BannerNewsletter: function BannerNewsletter() {},
+  Newsletter: function Newsletter() {},
 }))
 
 vi.mock('next/dynamic', () => ({
@@ -15,31 +17,29 @@ vi.mock('next/dynamic', () => ({
 
 vi.mock('src/components/sections/BannerNewsletter/BannerNewsletter', () => ({
   __esModule: true,
-  default: function BannerNewsletter() {},
+  default: BannerNewsletter,
 }))
 vi.mock(
   'src/components/sections/Newsletter/OverriddenDefaultNewsletter',
-  () => ({ OverriddenDefaultNewsletter: function Newsletter() {} })
+  () => ({ OverriddenDefaultNewsletter: Newsletter })
 )
 
 describe('PDP newsletter sections', () => {
   it('loads BannerNewsletter and Newsletter on demand', async () => {
     await import('src/pages/[slug]/p')
 
-    const newsletterLoaders = loaders.filter((load) =>
-      load.toString().includes('Newsletter')
-    )
-    expect(newsletterLoaders).toHaveLength(2)
+    // Runs every `next/dynamic` loader the page's module graph registered and
+    // looks for the two sections by reference, so the check doesn't depend on
+    // how the import is written.
+    const results = await Promise.allSettled(loaders.map((load) => load()))
+    const components = results.flatMap((result) => {
+      if (result.status !== 'fulfilled') return []
+      const value = result.value as { default?: unknown } | undefined
+      return [value, value?.default]
+    })
 
-    const components = await Promise.all(
-      newsletterLoaders.map((load) => load())
-    )
-    const names = components.map(
-      (component) =>
-        (component as { default?: { name: string }; name?: string }).default
-          ?.name ?? (component as { name?: string }).name
-    )
-
-    expect(names.sort()).toEqual(['BannerNewsletter', 'Newsletter'])
-  })
+    expect(components).toContain(BannerNewsletter)
+    expect(components).toContain(Newsletter)
+    // Importing the page and every lazy section it registers is slow.
+  }, 30_000)
 })

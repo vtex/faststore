@@ -28,7 +28,6 @@ import GalleryPageHeightLock, {
   getGalleryViewportBucket,
   resolveReservedGalleryHeight,
 } from './GalleryPageHeightLock'
-import GalleryPageErrorBoundary from './GalleryPageErrorBoundary'
 import ProductGalleryPage from './ProductGalleryPage'
 const FilterSkeleton = dynamic(
   () =>
@@ -153,9 +152,6 @@ function ProductGallery({
   useProductsPrefetch(next ? next.cursor : null)
 
   const { isDesktop } = useScreenResize()
-
-  // A failed page stays on its skeleton until the search changes.
-  const galleryResetKey = JSON.stringify([term, sort, selectedFacets])
 
   const hasFacetsLoaded = Boolean(data?.search?.facets)
   const hasProductsLoaded = Boolean(data?.search?.products)
@@ -361,29 +357,21 @@ function ProductGallery({
             {pages.map((page) => (
               <GalleryPageHeightLock key={`gallery-page-${page}`} page={page}>
                 {hasProductsLoaded ? (
-                  <GalleryPageErrorBoundary
-                    page={page}
-                    resetKey={galleryResetKey}
+                  <Suspense
                     fallback={
                       <ProductGridSkeleton loading count={itemsPerPage} />
                     }
                   >
-                    <Suspense
-                      fallback={
-                        <ProductGridSkeleton loading count={itemsPerPage} />
-                      }
-                    >
-                      <ProductGalleryPage
-                        page={page}
-                        title={title}
-                        productCard={productCard}
-                        itemsPerPage={itemsPerPage}
-                        firstPage={pages[0]}
-                        shouldShowComparison={showComparisonProducts}
-                        compareLabel={productComparison?.labels?.compareButton}
-                      />
-                    </Suspense>
-                  </GalleryPageErrorBoundary>
+                    <ProductGalleryPage
+                      page={page}
+                      title={title}
+                      productCard={productCard}
+                      itemsPerPage={itemsPerPage}
+                      firstPage={pages[0]}
+                      shouldShowComparison={showComparisonProducts}
+                      compareLabel={productComparison?.labels?.compareButton}
+                    />
+                  </Suspense>
                 ) : (
                   <ProductGridSkeleton loading count={itemsPerPage} />
                 )}
