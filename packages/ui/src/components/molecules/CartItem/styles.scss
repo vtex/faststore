@@ -106,6 +106,13 @@
     }
   }
 
+  [data-fs-cart-item-price-notice] {
+    width: 100%;
+    padding-inline: var(--fs-cart-item-padding);
+    font-size: var(--fs-text-size-legend);
+    color: var(--fs-color-text);
+  }
+
   // --------------------------------------------------------
   // Variants Styles
   // --------------------------------------------------------
