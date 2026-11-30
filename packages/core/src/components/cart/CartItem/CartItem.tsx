@@ -116,11 +116,9 @@ function CartItem({
   const formattedCurrent = formatPrice(price)
   const formattedPrevious = formatPrice(previous ?? price)
   const notice =
-    item.priceState?.available === false
-      ? undefined
-      : (priceChangeNotice(previous, price, (value) =>
-          value === previous ? formattedPrevious : formattedCurrent
-        ) ?? undefined)
+    priceChangeNotice(previous, price, (value) =>
+      value === previous ? formattedPrevious : formattedCurrent
+    ) ?? undefined
 
   const listPrice = taxesConfiguration?.usePriceWithTaxes
     ? item.listPriceWithTaxes
