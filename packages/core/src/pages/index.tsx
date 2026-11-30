@@ -92,6 +92,11 @@ function Page({
         }}
       />
       <Head>
+        {/*
+          Script content is raw text, so React can't escape it. serializeJsonLd
+          escapes `<`, `>` and `&`, so CMS values can't close the tag or inject
+          markup.
+        */}
         <script
           key="jsonld-website"
           type="application/ld+json"
