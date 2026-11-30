@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react'
 
+import { PRICE_MOCK_NAMES, type PriceMockName } from 'src/sdk/cart/priceMock'
+
+const MOCK_LABELS: Record<PriceMockName, string> = {
+  missing: 'sem priceState',
+  unavailable: 'indisponível',
+  gift: 'brinde 0',
+  priced: 'preço > 0',
+  'pdp-divergence': 'PDP ≠ carrinho',
+}
+
 const OPTIONS = [
-  ['off', 'API'],
-  ['missing', 'sem priceState'],
-  ['unavailable', 'indisponível'],
-  ['gift', 'brinde 0'],
-  ['priced', 'preço > 0'],
-  ['pdp-divergence', 'PDP ≠ carrinho'],
-] as const
+  ['off', 'API'] as const,
+  ...PRICE_MOCK_NAMES.map((name) => [name, MOCK_LABELS[name]] as const),
+]
 
 const PriceMockSwitchDev = () => {
   const [current, setCurrent] = useState('off')
