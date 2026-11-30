@@ -34,6 +34,7 @@ import {
   toProductJsonLdIdentifiers,
   toProductJsonLdOffer,
 } from 'src/utils/productJsonLd'
+import { stripHtml } from 'src/utils/stripHtml'
 
 import storeConfig from 'discovery.config'
 import {
@@ -145,10 +146,15 @@ function Page({
     settings?.seo?.titleTemplate ??
     pdpSeo?.titleTemplate ??
     storeSeo.titleTemplate
+  // Catalog descriptions can be HTML. Meta tags and structured data get plain
+  // text, not truncated.
   const description =
-    meta?.description ||
+    stripHtml(meta?.description) ||
     pdpSeo.descriptionTemplate.replace(/%s/g, () => title) ||
     storeSeo.description
+  // Structured data should match the visible content, so it uses the full
+  // product description rather than the meta description.
+  const productJsonLdDescription = stripHtml(product.description) || description
   let productPriceAmountMetatag = product.offers.lowPrice?.toString()
 
   if (
@@ -313,7 +319,7 @@ function Page({
           settings?.seo?.mainEntityOfPage ?? ''
         }`}
         productName={title}
-        description={description}
+        description={productJsonLdDescription}
         brand={product.brand.name}
         sku={product.sku}
         // Omits empty identifiers and normalizes releaseDate to ISO 8601; see

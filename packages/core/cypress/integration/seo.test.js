@@ -138,6 +138,26 @@ describe('Product Page Seo', () => {
     })
   })
 
+  it('has descriptions without HTML', () => {
+    cy.visit(pages.pdp, options)
+    cy.waitForHydration()
+
+    const hasTag = /<\/?[a-z][^>]*>/i
+
+    cy.get('meta[name="description"]').should(($el) => {
+      expect($el.attr('content')).to.not.match(hasTag)
+    })
+    cy.get('meta[property="og:description"]').should(($el) => {
+      expect($el.attr('content')).to.not.match(hasTag)
+    })
+    cy.get('script[type="application/ld+json"]').should(($el) => {
+      const [...jsons] = $el.map((idx) => JSON.parse($el[idx].innerHTML))
+      const product = jsons.find((json) => json['@type'] === 'Product')
+
+      expect(product.description).to.be.a('string').and.not.match(hasTag)
+    })
+  })
+
   it('has OpenGraph and Twitter tags', () => {
     cy.visit(pages.pdp, options)
     cy.waitForHydration()
