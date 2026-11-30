@@ -4,7 +4,11 @@ import { useMemo } from 'react'
 import { Skeleton as UISkeleton } from '@faststore/ui'
 import type { ProductDetailsFragment_ProductFragment } from '@generated/graphql'
 
-import { presentDiscoveryOffer, spotText } from 'src/sdk/cart/discoveryPrice'
+import {
+  presentDiscoveryOffer,
+  spotText,
+  type DiscoveryPriceState,
+} from 'src/sdk/cart/discoveryPrice'
 import { useBuyButton } from 'src/sdk/cart/useBuyButton'
 import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
 
@@ -118,12 +122,7 @@ function ProductDetailsSettings({
       price,
       priceWithTaxes,
       priceState: (
-        product.offers.offers[0] as {
-          priceState?: {
-            available: boolean
-            reasonKey?: string | null
-          } | null
-        }
+        product.offers.offers[0] as { priceState?: DiscoveryPriceState }
       ).priceState,
     },
     {

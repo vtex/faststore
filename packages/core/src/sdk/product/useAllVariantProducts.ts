@@ -6,7 +6,10 @@ import type {
   ClientProductQueryQueryVariables,
 } from '@generated/graphql'
 
-import { toMatrixVariantPrice } from '../cart/discoveryPrice'
+import {
+  toMatrixVariantPrice,
+  type DiscoveryPriceState,
+} from '../cart/discoveryPrice'
 import { useQuery } from '../graphql/useQuery'
 import { useSession } from '../session'
 
@@ -33,10 +36,7 @@ type FormattedVariantProduct = {
   listPrice: number
   priceWithTaxes: number
   listPriceWithTaxes: number
-  priceState?: {
-    available: boolean
-    reasonKey?: string | null
-  } | null
+  priceState?: DiscoveryPriceState
   priceLabel?: string
   specifications: Record<string, string>
 }

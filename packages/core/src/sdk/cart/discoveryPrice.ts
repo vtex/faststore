@@ -5,10 +5,12 @@ import {
 } from './priceLine'
 import { applyPriceMock, readPriceMock, type PriceMockName } from './priceMock'
 
+export type DiscoveryPriceState = CartPriceLine['priceState']
+
 export interface DiscoveryOffer {
   price: number
   priceWithTaxes: number
-  priceState?: CartPriceLine['priceState']
+  priceState?: DiscoveryPriceState
 }
 
 export interface DiscoverySpot {
@@ -19,14 +21,14 @@ export interface DiscoverySpot {
 export interface PresentedDiscoveryOffer {
   spot: number
   spotWithTaxes: number
-  priceState?: CartPriceLine['priceState']
+  priceState?: DiscoveryPriceState
   canBuy: boolean
 }
 
 const rewritesNumber = (mock: PriceMockName | null) =>
   mock === 'gift' || mock === 'priced'
 
-const canBuyOffer = (priceState: { available: boolean } | null | undefined) =>
+const canBuyOffer = (priceState: DiscoveryPriceState) =>
   priceState?.available !== false
 
 export const presentDiscoveryOffer = (
@@ -56,7 +58,7 @@ export const presentDiscoveryOffer = (
 }
 
 export const spotText = (
-  priceState: CartPriceLine['priceState'],
+  priceState: DiscoveryPriceState,
   formatted: string,
   showReason: boolean
 ) =>
@@ -90,7 +92,7 @@ export const toMatrixVariantPrice = (
 export const variantsForCart = <
   T extends {
     selectedCount: number
-    priceState?: { available: boolean } | null
+    priceState?: DiscoveryPriceState
   },
 >(
   variants: T[]
