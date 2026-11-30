@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react'
+import type { HTMLAttributes, ReactNode } from 'react'
 import React, { forwardRef } from 'react'
 
 import {
@@ -44,6 +44,10 @@ export interface CartItemProps extends HTMLAttributes<HTMLDivElement> {
    * Event emitted when product quantity value is changed.
    */
   onQuantityChange?: (value: number) => void
+  /**
+   * Price-change notice rendered under the actions row.
+   */
+  notice?: ReactNode
 }
 
 const CartItem = forwardRef<HTMLDivElement, CartItemProps>(function CartItem(
@@ -57,6 +61,7 @@ const CartItem = forwardRef<HTMLDivElement, CartItemProps>(function CartItem(
     useUnitMultiplier,
     children,
     removeBtnProps,
+    notice,
     ...otherProps
   },
   ref
@@ -90,6 +95,7 @@ const CartItem = forwardRef<HTMLDivElement, CartItemProps>(function CartItem(
           formatter={price?.formatter}
         />
       </div>
+      {notice ? <p data-fs-cart-item-price-notice>{notice}</p> : null}
     </article>
   )
 })
