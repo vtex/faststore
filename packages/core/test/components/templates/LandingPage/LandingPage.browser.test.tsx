@@ -6,14 +6,19 @@ import { render } from '@testing-library/react'
 import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { nextSeo, Section } = vi.hoisted(() => ({
+const { nextSeo, siteLinksSearchBox, Section } = vi.hoisted(() => ({
   nextSeo: vi.fn(),
+  siteLinksSearchBox: vi.fn(),
   Section: () => null,
 }))
 
 vi.mock('next-seo', () => ({
   NextSeo: (props: unknown) => {
     nextSeo(props)
+    return null
+  },
+  SiteLinksSearchBoxJsonLd: (props: unknown) => {
+    siteLinksSearchBox(props)
     return null
   },
 }))
@@ -113,6 +118,7 @@ const renderLandingPage = (seo: Record<string, unknown>) =>
 describe('LandingPage SEO', () => {
   beforeEach(() => {
     nextSeo.mockClear()
+    siteLinksSearchBox.mockClear()
   })
 
   it('falls back to the store defaults and the page URL when CMS SEO fields are empty', () => {
@@ -149,5 +155,14 @@ describe('LandingPage SEO', () => {
         }),
       })
     )
+  })
+
+  it('does not render the WebSite SearchAction structured data', () => {
+    const { container } = renderLandingPage({ title: 'Summer sale' })
+
+    expect(siteLinksSearchBox).not.toHaveBeenCalled()
+    expect(
+      container.querySelector('script[type="application/ld+json"]')
+    ).toBeNull()
   })
 })
