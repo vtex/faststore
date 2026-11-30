@@ -60,6 +60,25 @@ describe('stripHtml', () => {
     ).toBe(`Tom & Jerry <3 "quoted" 'single' café ✓ ok`)
   })
 
+  it('decodes Latin-1 and typographic named entities', () => {
+    expect(
+      stripHtml(
+        '<p>Geladeira com prote&ccedil;&atilde;o, inox &eacute; &uacute;nica &ndash; 110V&reg;</p>'
+      )
+    ).toBe('Geladeira com proteção, inox é única – 110V®')
+    expect(
+      stripHtml(
+        '&Eacute;t&eacute; &OElig;uvre&trade; &lsquo;a&rsquo; &ldquo;b&rdquo; &hellip; &euro;5 &frac12; m&sup2;'
+      )
+    ).toBe('Été Œuvre™ ‘a’ “b” … €5 ½ m²')
+  })
+
+  it('matches named entities case-sensitively, except the legacy basics', () => {
+    expect(stripHtml('&Ccedil; &ccedil; &CCEDIL; &AMP; &LT;b&GT;')).toBe(
+      'Ç ç &CCEDIL; & <b>'
+    )
+  })
+
   it('decodes entities in a single pass', () => {
     expect(stripHtml('&amp;lt;b&amp;gt;')).toBe('&lt;b&gt;')
   })
