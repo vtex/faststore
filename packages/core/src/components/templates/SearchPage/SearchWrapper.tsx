@@ -41,13 +41,12 @@ export default function SearchWrapper({
     selectedFacets,
   })
 
-  // The search page builds `serverData` inline, so it is a new object on every
-  // render: key the memo on its fields. The gallery query data can be `null` or
-  // `undefined` for the same empty state, so it is normalized first.
+  // `serverData` is memoized by the search page. The gallery query data can be
+  // `null` or `undefined` for the same empty state, so it is normalized first.
   const galleryData = pageProductGalleryData ?? null
   const searchPageData = useMemo(
     () => ({ ...serverData, ...galleryData }),
-    [serverData.title, serverData.searchTerm, galleryData]
+    [serverData, galleryData]
   )
   // Same reason for the empty search and redirect page context.
   const emptySearchContext = useMemo(

@@ -158,18 +158,20 @@ describe('SearchWrapper page data stability', () => {
     searchPageData.length = 0
   })
 
-  it('passes the same data to SearchPage when the parent rerenders with an equal serverData', async () => {
+  it('passes the same data to SearchPage when the parent rerenders with the same serverData', async () => {
     const galleryData = {
       redirect: null,
       search: { products: { pageInfo: { totalCount: 12 } } },
     }
     useProductGalleryQuery.mockReturnValue({ data: galleryData })
+    // The search page memoizes this object.
+    const serverData = { title: 'Search', searchTerm: 'desk' }
 
     const { rerender } = render(
       <SearchWrapper
         itemsPerPage={12}
         searchContentType={{} as never}
-        serverData={{ title: 'Search', searchTerm: 'desk' }}
+        serverData={serverData}
       />
     )
 
@@ -178,7 +180,7 @@ describe('SearchWrapper page data stability', () => {
         <SearchWrapper
           itemsPerPage={12}
           searchContentType={{} as never}
-          serverData={{ title: 'Search', searchTerm: 'desk' }}
+          serverData={serverData}
         />
       )
     })

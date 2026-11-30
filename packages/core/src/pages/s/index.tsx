@@ -158,6 +158,12 @@ function Page({
     locale
   )
 
+  // Stable between renders, so SearchWrapper can memoize on the object itself.
+  const serverData = useMemo(
+    () => ({ title: seoData.title, searchTerm: effectiveSearchTerm }),
+    [seoData.title, effectiveSearchTerm]
+  )
+
   return (
     <SearchProvider
       onChange={applySearchState}
@@ -184,12 +190,7 @@ function Page({
       <SearchWrapper
         itemsPerPage={itemsPerPage}
         searchContentType={searchContentType}
-        // SearchWrapper memoizes the search page data on these two fields. A
-        // field added here must also be added to that memo's dependencies.
-        serverData={{
-          title: seoData.title,
-          searchTerm: effectiveSearchTerm,
-        }}
+        serverData={serverData}
         globalSections={globalSections}
         globalSettings={globalSettings}
       />
