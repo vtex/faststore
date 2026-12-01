@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.12.0-dev.7](https://github.com/vtex/faststore/compare/v4.12.0-dev.6...v4.12.0-dev.7) (2026-12-01)
+
+## [4.11.4](https://github.com/vtex/faststore/compare/v4.11.4-dev.5...v4.11.4) (2026-11-19)
+
+### Bug Fixes
+
+- **api:** forward storefront host to recommendations BFF ([#3601](https://github.com/vtex/faststore/issues/3601)) ([e91ac25](https://github.com/vtex/faststore/commit/e91ac25a5f0776fd42821cee696cb56cd2fe9f21))
+
 # [4.12.0-dev.6](https://github.com/vtex/faststore/compare/v4.12.0-dev.5...v4.12.0-dev.6) (2026-11-27)
 
 ### Bug Fixes
