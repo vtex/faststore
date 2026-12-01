@@ -1,10 +1,10 @@
 # Aviso no minicart
 
-> **Status**: Built
+> **Status**: Reviewed
 > **Roadmap**: preco-telas-e-mock #2
 > **Branch**: preco-telas-e-mock/p2-aviso-minicart
 > **PR**: —
-> **Last updated**: 2026-11-30
+> **Last updated**: 2026-12-01
 
 ## Goal
 
@@ -166,3 +166,50 @@ Os mesmos testes passaram depois dos ajustes, em 2026-11-30. A suíte antes dos 
 - Suíte — `pnpm --filter @faststore/core test` — pass, 160 arquivos, 1347 testes. `pnpm --filter @faststore/components test` — pass, 8 arquivos, 74 testes
 
 C1 a C5 estão dentro dessas suítes: `shownPrice.test.ts` (10), `ProductDetailsSettings.browser.test.tsx` (10), `CartItem.browser.test.tsx` (4), `CartItem.test.tsx` (2), `shownPriceBoundary.test.ts` (4) e `priceMock.test.ts` (7).
+
+## Review
+
+> **Verdict**: Approve
+> **Date**: 2026-12-01
+> **Commit reviewed**: `3ee7d3b018abc75029eb2f793d408b974e981e35`
+
+Achados bloqueantes: 0. Advisory: 0.
+
+| # | Check | Onde | Contrato | Achado | Severidade |
+| --- | --- | --- | --- | --- | --- |
+
+Os commits da fase, de `0aa6da425` a `3ee7d3b01`, fecham os quatro checks. A revisão lê o intervalo `preco-telas-e-mock/p1-frase-descoberta..3ee7d3b01`. Os passos 1 a 5 estão em `1d27365c9`, `f7b2c4416`, `74cf39393`, `c5e1784bc` e `9036e9953`. `292603820` deixa o aviso calar quando o número anterior falta; `priceChangeNotice` devolve `null` e a notice segue `undefined`. `8b021ae76` lista os nomes do mock uma vez, no tipo, no guarda e no switch. `d07ea5d62` aponta fonte e cor do aviso para tokens locais que resolvem em `--fs-text-size-legend` e `--fs-color-text`. `88846b7b0` usa `CartPriceLine['priceState']` no mock, o mesmo formato de antes. Os quatro mudam estrutura. O comportamento fica o mesmo. As rulings ficam de pé.
+
+`rememberShownPrice` grava o número no `Map` do módulo. Com `null`, apaga o SKU. `clearShownPrices` esvazia o mapa. O fonte de `shownPrice.ts` fica sem `localStorage` e sem `sessionStorage`. Recarregar a aba cria outro módulo e o mapa nasce vazio.
+
+O efeito da PDP, com estoque e fora da validação, grava `sellingPrice` quando `presented.canBuy` é verdadeiro e grava `null` quando é falso. `sellingPrice` é o `value` do slot: `presented.spot` ou `presented.spotWithTaxes`, já com `unitMultiplier`. Fora de estoque e `isValidating` retornam sem gravar e sem apagar. Prateleira, busca, matriz e brinde ficam sem `rememberShownPrice`.
+
+A linha mostra `price`, ou `priceWithTaxes`, em `ProductPrice` e formata com `formatCartLinePrice`. A frase sai de `priceChangeNotice` quando os dois números existem e diferem, no literal do adr-0007, com os dois valores de `useFormattedPrice`. Com `available === false`, `previous` fica `undefined`, o elemento `data-fs-cart-item-price-notice` fica de fora e o preço da linha segue a frase de login ou `Calculating`. Sem notice, o atributo fica de fora. O aviso fica depois de `data-fs-cart-item-actions`, com largura 100%, padding `var(--fs-cart-item-padding)`, fonte e cor pelos tokens locais do CartItem.
+
+`useCheckoutButton` devolve `disabled: isValidating`. `CartSidebar` espalha `{...btnProps}` e só monta `CartItem` com o minicart aberto. `acceptedOffer` manda `price`, `listPrice`, `seller`, `quantity`, `priceToken` e `itemOffered`. `StoreOfferPriceState` segue `available`, `reasonKey` e `priceAffectingParams`. `index.ts`, `useCheckoutButton.ts`, `CartSidebar.tsx`, `Gift.tsx` e `offer.graphql` ficam sem `shownPrice`, `previousShownPrice`, `rememberShownPrice` e `priceChangeNotice`.
+
+`pdp-divergence` entra em `PRICE_MOCK_NAMES` e no switch, no mesmo clique que grava `fsPriceMock` e recarrega. `applyOne` devolve o item igual. `previousShownPrice` devolve o preço da linha mais 1 nesse modo, mesmo com o mapa preenchido. `readPriceMock` devolve `null` com `NODE_ENV=production` e sem `window`. `useCart` aplica o mock na lista exibida e separa brindes com `isGift` antes de `CartItem`. `Gift` fica sem esta frase.
+
+ADR-0007: o preço anterior fica no `Map` do cliente, a frase tem os dois valores, o checkout segue, e o número fica fora do payload e do `priceState`. ADR-0006: o aviso grava o `sellingPrice` do slot. `useOffer` e a query estática ficam fora deste diff. ADR-0001: `priceState` segue sem campo novo. ADR-0002: preço 0 com `available` diferente de `false` continua brinde e sai da lista de `CartItem`. O diff fica dentro do In da fase.
+
+Os testes novos afirmam o número gravado, a frase, o preço da linha, o botão e o payload. Nenhum está skipped. O valor esperado está escrito no teste. O `readFileSync` falha se `pdp-divergence` sair do switch, se `shownPrice.ts` citar storage, se `rememberShownPrice` sair da PDP ou entrar no card, na busca, na matriz ou no brinde, ou se os nomes da memória entrarem no payload, no checkout ou no `priceState`.
+
+C1 a C5 reexecutados nesta review, em 2026-12-01, em `faststore-telas-a2`:
+
+- C1 — `vitest run` em `shownPrice.test.ts` (10) e `ProductDetailsSettings.browser.test.tsx` (10) — pass
+- C2 — `vitest run` em `CartItem.browser.test.tsx` (4) e `CartItem.test.tsx` (2) — pass
+- C3 — `vitest run` em `shownPriceBoundary.test.ts` (4) — pass
+- C4 — `vitest run` em `shownPriceBoundary.test.ts` (4) — pass
+- C5 — `vitest run` em `priceMock.test.ts` (7) e `shownPrice.test.ts` (10) — pass
+- Suíte — `pnpm --filter @faststore/core test` — pass, 160 arquivos, 1347 testes. `pnpm --filter @faststore/components test` — pass, 8 arquivos, 74 testes
+
+## Walkthrough
+
+1. Em `faststore-telas-a2`, na branch `preco-telas-e-mock/p2-aviso-minicart`, rode em `packages/core` `pnpm exec vitest run test/sdk/cart/shownPrice.test.ts test/components/product/ProductDetailsSettings.browser.test.tsx`. Gravar 10 e ler devolve 10. Gravar `null` ou chamar `clearShownPrices` devolve `undefined`. Números iguais, ou um ausente, devolvem frase `null`. A frase com prefixo `R$` é `The price changed since the product page: from R$ 10 to R$ 12.`. O fonte de `shownPrice.ts` fica sem `localStorage` e sem `sessionStorage`. No browser, o produto default indisponível apaga o 10 de `sku-1`. Preço 10 disponível grava 10. Com imposto grava 12. Com `unitMultiplier` 2 grava 20. Fora de estoque e `isValidating` conservam o 10. (C1)
+2. Rode `pnpm exec vitest run test/components/cart/CartItem.browser.test.tsx`. Com a memória em 10, a frase `from R$ 10 to R$ 12` aparece e `data-testid="price"` segue `R$ 12`. Memória 12, memória vazia, ou `available: false`, ficam sem a frase. No indisponível, o preço mostra `Sign in to see the price`. (C2)
+3. Em `packages/components`, rode `pnpm exec vitest run test/molecules/CartItem/CartItem.test.tsx`. Com notice, `data-fs-cart-item-price-notice` vem depois de `data-fs-cart-item-actions` e traz a frase. Sem notice, o atributo fica de fora. (C2)
+4. Em `packages/core`, rode `pnpm exec vitest run test/sdk/cart/shownPriceBoundary.test.ts`. `useCheckoutButton.ts` tem `disabled: isValidating` e `CartSidebar.tsx` espalha `{...btnProps}`. O retorno de `acceptedOffer` traz `price`, `listPrice`, `seller`, `quantity`, `priceToken` e `itemOffered`. `rememberShownPrice` aparece em `ProductDetailsSettings.tsx` e fica de fora de `ProductCard.tsx`, `SearchProductItem.tsx`, `SKUMatrixSidebar.tsx` e `Gift.tsx`. Os nomes da memória ficam de fora de `index.ts`, `useCheckoutButton.ts`, `CartSidebar.tsx`, `Gift.tsx` e `offer.graphql`. (C3, C4)
+5. Rode `pnpm exec vitest run test/sdk/cart/priceMock.test.ts`. `applyPriceMock([item], 'pdp-divergence')` devolve o item com o mesmo `price` e o mesmo `priceState`. `PriceMockSwitch.tsx` contém `pdp-divergence`. Em `shownPrice.test.ts`, o modo devolve o preço da linha mais 1 mesmo com o mapa naquele preço. `readPriceMock` devolve `null` com `NODE_ENV=production` e sem `window`. (C5)
+6. `pnpm --filter @faststore/core test` passa 160 arquivos e 1347 testes. `pnpm --filter @faststore/components test` passa 8 arquivos e 74 testes.
+
+Um `unitMultiplier` diferente de 1 grava o preço já multiplicado na PDP e a linha compara o preço sem esse fator. A frase pode aparecer com o backend parado. Fora de estoque e a validação da PDP conservam um número já gravado. O brinde continua em `Gift`, sem esta frase. Dois sellers do mesmo SKU compartilham a chave. A frase fica em inglês, fora de `priceMessages`. Fora de produção, com `pdp-divergence`, o HTML do servidor pode divergir do cliente. A primeira pintura da PDP pode gravar o número estático até a `ClientProductQuery` voltar.
