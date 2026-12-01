@@ -218,6 +218,7 @@ export const VtexCommerce = (
   const recommendationHeaders: HeadersInit = withCookie({
     accept: 'application/json',
     'content-type': 'application/json',
+    'X-FORWARDED-HOST': forwardedHost,
     'x-vtex-rec-origin': `${account}/${REC_ORIGIN_SUFFIX}`,
   })
   const withBuyerAuthHeaders = (
@@ -230,6 +231,23 @@ export const VtexCommerce = (
       'X-FORWARDED-HOST': forwardedHost,
       ...(authToken ? { [`VtexIdclientAutCookie_${account}`]: authToken } : {}),
     })
+  }
+
+  // Both saved-cards lists share the request shape and differ only in the route.
+  const fetchSavedCards = (path: string): Promise<SavedCard[]> => {
+    const headers: HeadersInit = withCookie({
+      'content-type': 'application/json',
+      'X-FORWARDED-HOST': forwardedHost,
+    })
+
+    return fetchAPI(
+      `${base}${path}?an=${account}`,
+      {
+        method: 'GET',
+        headers,
+      },
+      { storeCookies }
+    )
   }
 
   return {
@@ -914,21 +932,14 @@ export const VtexCommerce = (
       },
     },
     savedCards: {
-      listCreditCards: (): Promise<SavedCard[]> => {
-        const headers: HeadersInit = withCookie({
-          'content-type': 'application/json',
-          'X-FORWARDED-HOST': forwardedHost,
-        })
-
-        return fetchAPI(
-          `${base}/api/saved-cards/credit-card?an=${account}`,
-          {
-            method: 'GET',
-            headers,
-          },
-          { storeCookies }
-        )
-      },
+      // Shared wallet: the contract cards scoped to the unit.
+      // Does not return personal cards.
+      listCreditCards: (): Promise<SavedCard[]> =>
+        fetchSavedCards('/api/saved-cards/credit-card'),
+      // Personal wallet: the shopper's own cards. Does not depend on the
+      // `useAdHocCard` role.
+      listPersonalCreditCards: (): Promise<SavedCard[]> =>
+        fetchSavedCards('/api/saved-cards/credit-card/personal'),
     },
     units: {
       getUnitByUserId: ({
