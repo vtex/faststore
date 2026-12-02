@@ -16,6 +16,19 @@ vi.mock('../../../../../src/platforms/vtex/utils/cookies', async () => {
   }
 })
 
+const otelLogger = vi.fn()
+
+vi.mock('../../../../../src/observability/telemetry', async () => {
+  const actual = await vi.importActual<
+    typeof import('../../../../../src/observability/telemetry')
+  >('../../../../../src/observability/telemetry')
+
+  return {
+    ...actual,
+    OTELLogger: (...args: unknown[]) => otelLogger(...args),
+  }
+})
+
 const {
   buildB2bSession,
   buildMarketingData,
@@ -886,10 +899,18 @@ describe('reportInferredLocation', () => {
 
   beforeEach(() => {
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    otelLogger.mockClear()
   })
 
   afterEach(() => {
     warn.mockRestore()
+  })
+
+  it('passes the same line to the diagnostics logger', () => {
+    reportInferredLocation({ outcome: 'b2b' }, () => 0)
+
+    expect(otelLogger).toHaveBeenCalledTimes(1)
+    expect(otelLogger).toHaveBeenCalledWith('warn', '%s', warn.mock.calls[0][0])
   })
 
   it('writes one JSON line for a sampled validation', () => {
@@ -922,6 +943,7 @@ describe('reportInferredLocation', () => {
     reportInferredLocation({ outcome: 'b2b' }, () => value)
 
     expect(warn).not.toHaveBeenCalled()
+    expect(otelLogger).not.toHaveBeenCalled()
   })
 
   it('never carries the postal code or the city', () => {

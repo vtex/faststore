@@ -43,6 +43,19 @@ describe('inferPostalCode', () => {
     })
   })
 
+  it('is absent rather than noRule for a non-BR viewer without the postal code header', () => {
+    expect(
+      inferPostalCode({ 'cloudfront-viewer-country': 'US' }, 'BRA')
+    ).toEqual({ status: 'headerAbsent' })
+    expect(
+      matchHeaderToPostalCode(
+        { 'cloudfront-viewer-country': 'US' },
+        'BRA',
+        '01310100'
+      )
+    ).toBe('absent')
+  })
+
   it('has no rule when the viewer country is missing', () => {
     expect(inferPostalCode(withoutCountry, 'BRA')).toEqual({
       status: 'noRule',
