@@ -6,6 +6,12 @@ import type {
 import type { Channel } from './channel'
 import { resolveActiveContractDisplayName } from './contract'
 import { getAuthCookie, parseJwt } from './cookies'
+import {
+  type HeaderMatch,
+  inferPostalCode,
+  matchHeaderToPostalCode,
+} from './inferredLocation'
+import { OTELLogger } from '../../../observability/telemetry'
 
 export async function getPreciseLocationData(
   clients: GraphqlContext['clients'],
@@ -270,6 +276,138 @@ export function firstNonBlank(...values: unknown[]): string {
   }
 
   return ''
+}
+
+export type InferenceOutcome =
+  | 'applied'
+  | 'deliveryPromiseDisabled'
+  | 'mandatory'
+  | 'defaultPostalCode'
+  | 'sessionPostalCode'
+  | 'b2b'
+  | 'noRule'
+  | 'headerAbsent'
+  | 'headerMalformed'
+  | 'lookupFailed'
+  | 'notRecognized'
+
+export type InferredLocation = {
+  outcome: InferenceOutcome
+  /** FR-6 (b): set whenever the session has a postal code, whatever the outcome. */
+  header?: HeaderMatch
+  /** Only for `applied`. */
+  postalCode?: string
+  city?: string
+}
+
+function readConfig(config: unknown, ...path: string[]): unknown {
+  let current = config
+
+  for (const key of path) {
+    if (typeof current !== 'object' || current === null) return undefined
+    current = (current as Record<string, unknown>)[key]
+  }
+
+  return current
+}
+
+/** `null` with the flag off. Conditions are checked in the order of `InferenceOutcome`. */
+export async function resolveInferredLocation(args: {
+  clients: GraphqlContext['clients']
+  headers: GraphqlContext['headers'] | undefined
+  discoveryConfig: Record<string, unknown> | undefined
+  session: { postalCode: string; country: string; b2b?: unknown }
+  unitId?: unknown
+}): Promise<InferredLocation | null> {
+  const { clients, discoveryConfig, session } = args
+  const headers = args.headers ?? {}
+
+  if (
+    readConfig(
+      discoveryConfig,
+      'deliveryPromise',
+      'inferredLocation',
+      'enabled'
+    ) !== true
+  ) {
+    return null
+  }
+
+  const header = firstNonBlank(session.postalCode)
+    ? matchHeaderToPostalCode(headers, session.country, session.postalCode)
+    : undefined
+  const done = (outcome: InferenceOutcome): InferredLocation =>
+    header ? { outcome, header } : { outcome }
+
+  if (readConfig(discoveryConfig, 'deliveryPromise', 'enabled') !== true) {
+    return done('deliveryPromiseDisabled')
+  }
+
+  if (readConfig(discoveryConfig, 'deliveryPromise', 'mandatory') === true) {
+    return done('mandatory')
+  }
+
+  if (firstNonBlank(readConfig(discoveryConfig, 'session', 'postalCode'))) {
+    return done('defaultPostalCode')
+  }
+
+  if (firstNonBlank(session.postalCode)) {
+    return done('sessionPostalCode')
+  }
+
+  const isB2b =
+    (typeof session.b2b === 'object' && session.b2b !== null) ||
+    firstNonBlank(args.unitId) !== ''
+
+  if (isB2b) {
+    return done('b2b')
+  }
+
+  const inferred = inferPostalCode(headers, session.country)
+
+  if (inferred.status !== 'ok') {
+    return done(inferred.status)
+  }
+
+  const lookup = await lookupPostalCode(
+    clients,
+    session.country,
+    inferred.postalCode
+  )
+
+  if (lookup.status === 'failed') {
+    return done('lookupFailed')
+  }
+
+  if (lookup.status === 'notRecognized') {
+    return done('notRecognized')
+  }
+
+  return {
+    outcome: 'applied',
+    postalCode: inferred.postalCode,
+    city: lookup.city,
+  }
+}
+
+export const INFERENCE_REPORT_RATE = 0.1
+
+/** FR-6. Writes one JSON line for one validation in ten. */
+export function reportInferredLocation(
+  location: InferredLocation,
+  random: () => number = Math.random
+): void {
+  if (!(random() < INFERENCE_REPORT_RATE)) return
+
+  const line = JSON.stringify({
+    event: 'faststore.inferredLocation',
+    rate: INFERENCE_REPORT_RATE,
+    outcome: location.outcome,
+    ...(location.header ? { header: location.header } : {}),
+  })
+
+  console.warn(line)
+  OTELLogger('warn', '%s', line)
 }
 
 /**

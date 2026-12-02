@@ -22,9 +22,12 @@ const {
   buildPersonFromProfile,
   buildSessionSearchParams,
   getPreciseLocationData,
+  INFERENCE_REPORT_RATE,
   lookupPostalCode,
   POSTAL_CODE_LOOKUP,
+  reportInferredLocation,
   resetPostalCodeLookups,
+  resolveInferredLocation,
   resolveJwtClaims,
   resolveSellerInRegion,
 } = await import(
@@ -715,5 +718,194 @@ describe('resolveJwtClaims', () => {
     })
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
+  })
+})
+
+describe('resolveInferredLocation', () => {
+  const headers = {
+    'cloudfront-viewer-country': 'BR',
+    'cloudfront-viewer-postal-code': '01310',
+  }
+  const configWith = (
+    deliveryPromise: Record<string, unknown> = {},
+    session: Record<string, unknown> = { postalCode: null }
+  ) => ({
+    deliveryPromise: {
+      enabled: true,
+      mandatory: false,
+      inferredLocation: { enabled: true },
+      ...deliveryPromise,
+    },
+    session,
+  })
+  const run = async (
+    overrides: {
+      config?: Record<string, unknown> | undefined
+      headers?: Record<string, string>
+      session?: Record<string, unknown>
+      unitId?: unknown
+      address?: ReturnType<typeof vi.fn>
+    } = {}
+  ) => {
+    const address =
+      overrides.address ?? vi.fn().mockResolvedValue({ city: 'São Paulo' })
+    const clients = { commerce: { checkout: { address } } } as any
+    const result = await resolveInferredLocation({
+      clients,
+      headers: overrides.headers ?? headers,
+      discoveryConfig: 'config' in overrides ? overrides.config : configWith(),
+      session: { postalCode: '', country: 'BRA', ...overrides.session },
+      unitId: overrides.unitId,
+    })
+
+    return { result, address }
+  }
+
+  beforeEach(() => {
+    resetPostalCodeLookups()
+  })
+
+  it('applies the inference in the base case', async () => {
+    const { result, address } = await run()
+
+    expect(result).toEqual({
+      outcome: 'applied',
+      postalCode: '01310-000',
+      city: 'São Paulo',
+    })
+    expect(result).not.toHaveProperty('header')
+    expect(address).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['flag off', { inferredLocation: { enabled: false } }],
+    ['flag missing', { inferredLocation: undefined }],
+  ])('returns null with the %s', async (_name, deliveryPromise) => {
+    const { result, address } = await run({
+      config: configWith(deliveryPromise),
+    })
+
+    expect(result).toBeNull()
+    expect(address).not.toHaveBeenCalled()
+  })
+
+  it('returns null without a discovery config', async () => {
+    const { result, address } = await run({ config: undefined })
+
+    expect(result).toBeNull()
+    expect(address).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['deliveryPromiseDisabled', { config: configWith({ enabled: false }) }],
+    ['mandatory', { config: configWith({ mandatory: true }) }],
+    [
+      'defaultPostalCode',
+      { config: configWith({}, { postalCode: '04538-132' }) },
+    ],
+    ['b2b', { session: { b2b: {} } }],
+    ['b2b', { unitId: 'u1' }],
+    ['noRule', { headers: { ...headers, 'cloudfront-viewer-country': 'US' } }],
+    ['headerAbsent', { headers: {} }],
+    [
+      'headerMalformed',
+      { headers: { ...headers, 'cloudfront-viewer-postal-code': '0131' } },
+    ],
+  ])('reports %s without asking Checkout', async (outcome, overrides) => {
+    const { result, address } = await run(overrides)
+
+    expect(result).toEqual({ outcome })
+    expect(address).not.toHaveBeenCalled()
+  })
+
+  it('reports sessionPostalCode with the header comparison', async () => {
+    const { result, address } = await run({
+      session: { postalCode: '01310-100' },
+    })
+
+    expect(result).toEqual({ outcome: 'sessionPostalCode', header: 'equal' })
+    expect(address).not.toHaveBeenCalled()
+  })
+
+  it('checks mandatory before the session postal code and still compares', async () => {
+    const { result, address } = await run({
+      config: configWith({ mandatory: true }),
+      session: { postalCode: '04538-132' },
+    })
+
+    expect(result).toEqual({ outcome: 'mandatory', header: 'different' })
+    expect(address).not.toHaveBeenCalled()
+  })
+
+  it('reports lookupFailed when Checkout rejects', async () => {
+    const { result } = await run({
+      address: vi.fn().mockRejectedValue(new Error('down')),
+    })
+
+    expect(result).toEqual({ outcome: 'lookupFailed' })
+  })
+
+  it('reports notRecognized when Checkout answers without a city', async () => {
+    const { result } = await run({
+      address: vi.fn().mockResolvedValue({ city: '' }),
+    })
+
+    expect(result).toEqual({ outcome: 'notRecognized' })
+  })
+})
+
+describe('reportInferredLocation', () => {
+  let warn: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    warn.mockRestore()
+  })
+
+  it('writes one JSON line for a sampled validation', () => {
+    reportInferredLocation(
+      { outcome: 'sessionPostalCode', header: 'equal' },
+      () => 0.05
+    )
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(warn.mock.calls[0][0] as string)).toEqual({
+      event: 'faststore.inferredLocation',
+      rate: INFERENCE_REPORT_RATE,
+      outcome: 'sessionPostalCode',
+      header: 'equal',
+    })
+    expect(INFERENCE_REPORT_RATE).toBe(0.1)
+  })
+
+  it('omits header when absent', () => {
+    reportInferredLocation({ outcome: 'b2b' }, () => 0)
+
+    expect(Object.keys(JSON.parse(warn.mock.calls[0][0] as string))).toEqual([
+      'event',
+      'rate',
+      'outcome',
+    ])
+  })
+
+  it.each([0.1, 0.9])('writes nothing when random returns %s', (value) => {
+    reportInferredLocation({ outcome: 'b2b' }, () => value)
+
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('never carries the postal code or the city', () => {
+    reportInferredLocation(
+      { outcome: 'applied', postalCode: '01310-000', city: 'São Paulo' },
+      () => 0
+    )
+
+    const line = warn.mock.calls[0][0] as string
+
+    expect(line).not.toContain('01310')
+    expect(line).not.toContain('São Paulo')
   })
 })
