@@ -74,7 +74,7 @@ catalogs:
       version: 27.4.0
     next:
       specifier: ^16.4.3
-      version: 16.4.3
+      version: 16.4.5
     react:
       specifier: 18.2.0
       version: 18.2.0
@@ -539,10 +539,10 @@ importers:
         version: 0.34.0
       next:
         specifier: "catalog:"
-        version: 16.4.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.13)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)
+        version: 16.4.5(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.13)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)
       next-seo:
         specifier: ^6.6.0
-        version: 6.8.0(next@16.4.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.13)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3))(react-dom@18.2.0(react@18.2.0))(react@18.2.0)
+        version: 6.8.0(next@16.4.5(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.13)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3))(react-dom@18.2.0(react@18.2.0))(react@18.2.0)
       postcss:
         specifier: ^8.4.4
         version: 8.5.6
@@ -761,7 +761,7 @@ importers:
         version: link:../ui
       next:
         specifier: "catalog:"
-        version: 16.4.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@25.3.0)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)
+        version: 16.4.5(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@25.3.0)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)
       react:
         specifier: "catalog:"
         version: 18.2.0
@@ -789,7 +789,7 @@ importers:
         version: 8.6.14(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(storybook@10.3.5(@testing-library/dom@10.4.1)(prettier@3.8.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))
       "@storybook/nextjs":
         specifier: 10.2.3
-        version: 10.2.3(@swc/core@1.15.30(@swc/helpers@0.5.23))(next@16.4.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@25.3.0)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3))(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)(storybook@10.3.5(@testing-library/dom@10.4.1)(prettier@3.8.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))(type-fest@2.19.0)(typescript@5.9.3)(webpack-hot-middleware@2.26.1)(webpack@5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23)))
+        version: 10.2.3(@swc/core@1.15.30(@swc/helpers@0.5.23))(next@16.4.5(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@25.3.0)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3))(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)(storybook@10.3.5(@testing-library/dom@10.4.1)(prettier@3.8.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))(type-fest@2.19.0)(typescript@5.9.3)(webpack-hot-middleware@2.26.1)(webpack@5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23)))
       "@storybook/test":
         specifier: ^8.5.2
         version: 8.6.15(storybook@10.3.5(@testing-library/dom@10.4.1)(prettier@3.8.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))
@@ -4349,79 +4349,79 @@ packages:
         integrity: sha512-klcSooChXXOzIm+SE5IISIAn3bYzYfPjbX7D7HoqZL84oAfgREeSg5vSIaSFH+DaGzzvImTyWe1OyrJ67vik4A==,
       }
 
-  "@next/env@16.4.3":
+  "@next/env@16.4.5":
     resolution:
       {
-        integrity: sha512-a7tz1QCcWWkwC/rPJcPMJk/UNRu9CFhDd3OHYE5hddbJrs8BqRTalxI6GlKCWEGzRLHN+S/B7a4PAHCtm25aBQ==,
+        integrity: sha512-JwSPwpdkZL5VMl2jA/q+JI8MZdweAL3xmw5/tb9y/TLtmS0YXZnmYDzSihwk8xTj1OL+WM53gTqaj96yuLp6Xw==,
       }
 
-  "@next/swc-darwin-arm64@16.4.3":
+  "@next/swc-darwin-arm64@16.4.5":
     resolution:
       {
-        integrity: sha512-4yq5EXBt+VDtAZwTyfijaFp5D2C5oz3Ikw5a2kiX2K9nw72vrZX2q5UuAlkPtUMO1tQz6JTKpaKWjS7OOefTDQ==,
+        integrity: sha512-W5TniBzWKASbNNwHZ/S/f1MxQUXU/LdjklVMWA0Ujbfl7SZnUzFls45hO0i/sF7Bx1jJBWp7WWmoQajXtX/O8A==,
       }
     engines: { node: ">= 10" }
     cpu: [arm64]
     os: [darwin]
 
-  "@next/swc-darwin-x64@16.4.3":
+  "@next/swc-darwin-x64@16.4.5":
     resolution:
       {
-        integrity: sha512-1Rvkn/LUhnEF8WxnRkOrqGhbwXui1bkWFxONKIbN+r7C+9KHDSZ+iUoj4CzymVMWUyZIyx9szcb9+kbKhD500A==,
+        integrity: sha512-uWq4qkHapBDS1oFltWS4YxTb9pLHAtLNcpbuK6SmRsebLYZqpBML/j/C0op+50JYGTpZgVL/DWNt/6oWlamrrw==,
       }
     engines: { node: ">= 10" }
     cpu: [x64]
     os: [darwin]
 
-  "@next/swc-linux-arm64-gnu@16.4.3":
+  "@next/swc-linux-arm64-gnu@16.4.5":
     resolution:
       {
-        integrity: sha512-dCKpXErGg3abUM6t5JTJV/ottVBTStJB5lRJTbgdUdQaQ+jNHiK56Hsc0YAEg/rinSh42hYG3HWiYmEMdilnxg==,
+        integrity: sha512-FdRcyOx5u5P51mlAqLB9EXdd8jZO5fsdHtk4BAQSkqOywCsbTNN/rmw+jO7pnmjNdAtu2AG46NzbCL2FPDrrgw==,
       }
     engines: { node: ">= 10" }
     cpu: [arm64]
     os: [linux]
 
-  "@next/swc-linux-arm64-musl@16.4.3":
+  "@next/swc-linux-arm64-musl@16.4.5":
     resolution:
       {
-        integrity: sha512-WwYbhWkhYBvBtib1K4W0kL8MW2snBD2A5b3SN4vPpqalZbZs5+bQ1yzAdepVoOqrFfEW3dmREy4Zs1MrWcrFbw==,
+        integrity: sha512-cyvmmgtRXR8aGVT86wi9Py53IlfyCx7P2fZxuAXAoTummDnhKtUyjrMeXfapqp4qgD+gT5RqyGD/VfA16jEK7Q==,
       }
     engines: { node: ">= 10" }
     cpu: [arm64]
     os: [linux]
 
-  "@next/swc-linux-x64-gnu@16.4.3":
+  "@next/swc-linux-x64-gnu@16.4.5":
     resolution:
       {
-        integrity: sha512-QymWvfUwDEC5/lpJOsxX5VAbyoR2D13+2Jsjz4be7gT4LPqEgdpkeLIR/HFfCLgKzoMhpJbp6I/JnogyNZHcaA==,
+        integrity: sha512-hPc+Fl+N22DAvqZHq559NmamXboOX5Lu8I5Wl0DezfrhTk1Zz21NQeYoZDmNI/NjTcrdsVxM72Fzn2lI+Q+vAw==,
       }
     engines: { node: ">= 10" }
     cpu: [x64]
     os: [linux]
 
-  "@next/swc-linux-x64-musl@16.4.3":
+  "@next/swc-linux-x64-musl@16.4.5":
     resolution:
       {
-        integrity: sha512-Vmjd9D7DpA4Vv3cUlr82QWgJD/BQZmns801vtC5VWHg6jCIA4a5vMKpQnfrM2pyCrp2eV0ENdUg4PlN3bAc2Yw==,
+        integrity: sha512-gbACYE8IP/jlprNTpiWXHb8N9CofOzpnEwH2SrIz1dUbiJf1FbDssDupCAPeP1Taxe8mgG20sGZamJI7KFOdZw==,
       }
     engines: { node: ">= 10" }
     cpu: [x64]
     os: [linux]
 
-  "@next/swc-win32-arm64-msvc@16.4.3":
+  "@next/swc-win32-arm64-msvc@16.4.5":
     resolution:
       {
-        integrity: sha512-lG1pPdPLk7gTyGb00n5JIMLdBJgjb+UEhSdZvFbhUMg0DyC6z4B7RnpSKF9VCd4imkLObVbXOFA0kFCpw7yFow==,
+        integrity: sha512-+8gj++ZMo8H20Xh2ijjNqyFk5LPLw0AC4Fs4Tq/G94rjjQXhOjN4jgSWsWKPFsyY26hfIeemJIwKtMxOsp5GBA==,
       }
     engines: { node: ">= 10" }
     cpu: [arm64]
     os: [win32]
 
-  "@next/swc-win32-x64-msvc@16.4.3":
+  "@next/swc-win32-x64-msvc@16.4.5":
     resolution:
       {
-        integrity: sha512-NmQC9RkJdnPXRaMxtkCzobB3teVjqF33oSOnwDfi+XYGWWYpt+xlGK3mtktSKLbdjwaWbJu2OkkMiRFGUUncKg==,
+        integrity: sha512-qNZj66pYXnaWLiF9R9GUbfBdrCv7kC6TaZfIwB2KH5WPc/8pEM3nVOj8hpQhWJU8S94rlH5MPDcX15+RrgUhiw==,
       }
     engines: { node: ">= 10" }
     cpu: [x64]
@@ -5037,6 +5037,7 @@ packages:
         integrity: sha512-Xnz9zZvvQzUw+9DrOn0MomR7BxFCkA2pcfXBQuHC28ndJpSbjLs7knzYb05kw5SyCjSsEWombkZMgGcJSk8JVg==,
       }
     engines: { node: ^18.19.0 || >=20.6.0 }
+    deprecated: Package no longer supported. See https://github.com/open-telemetry/opentelemetry-js/pull/7077
     peerDependencies:
       "@opentelemetry/api": ">=1.0.0 <1.10.0"
 
@@ -5091,6 +5092,7 @@ packages:
         integrity: sha512-mhU4jp+vW0mGbFRd+GeXHvmfA4aDqWjBjLC3pE5XMpLs0IE2ryYb019Ts2AQrOq67gaTF25D91+fgvEHDZEnuQ==,
       }
     engines: { node: ^18.19.0 || >=20.6.0 }
+    deprecated: Use @opentelemetry/sdk-trace package
     peerDependencies:
       "@opentelemetry/api": ">=1.3.0 <1.10.0"
 
@@ -5100,6 +5102,7 @@ packages:
         integrity: sha512-cp9zmTl62R8PJrpvFcmc8N2JQU/xfa0S+61q511Nji+QxCfZ8Ifvg7H27G8cANe4crg4RTrWsVvanHiXjSp6ag==,
       }
     engines: { node: ^18.19.0 || >=20.6.0 }
+    deprecated: Use @opentelemetry/sdk-trace package
     peerDependencies:
       "@opentelemetry/api": ">=1.3.0 <1.10.0"
 
@@ -5109,6 +5112,7 @@ packages:
         integrity: sha512-nZt9OGufioAc3AfoLTqA9bsAeaMJAictYDdI2VcNQ+PmT+3rfKjAZDZvgPfd8VPX0O5Bw1hdQF6kDK8VSpZiWg==,
       }
     engines: { node: ^18.19.0 || >=20.6.0 }
+    deprecated: Use @opentelemetry/sdk-trace package
     peerDependencies:
       "@opentelemetry/api": ">=1.0.0 <1.10.0"
 
@@ -5118,6 +5122,7 @@ packages:
         integrity: sha512-ec9a7ps37huy5itYk0MalaZdSLlM6AXWp/FhtEjgMpp5leEGojBDvAl/UWttQnkMZOvFHKzRESn8TD3yKTF5nQ==,
       }
     engines: { node: ^18.19.0 || >=20.6.0 }
+    deprecated: Use @opentelemetry/sdk-trace package
     peerDependencies:
       "@opentelemetry/api": ">=1.0.0 <1.10.0"
 
@@ -6023,6 +6028,9 @@ packages:
         integrity: sha512-xixwBRqoeP2IUgcAl3U9dvJXc+qJum4lzo3maaJxifsZxKUYLfVfCXvhT4/jD01sRrHg5zjd1cw2Zmjr4/SuKQ==,
       }
     engines: { node: ">=18.0.0" }
+    deprecated: |-
+      Deprecated due to a bug in custom logger data redaction. Upgrade to the latest version. If you used a custom logger with
+        this version, review your logs and rotate any credentials or other secrets. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
 
   "@smithy/types@4.12.0":
     resolution:
@@ -9092,6 +9100,7 @@ packages:
         integrity: sha512-Rvi5pH+LvgsqGwZPZ3Cq/tz4ty7mjijhr3qR4m9IBXNbxGGYgTVVO+duXzz9aArmHxFtwZ+LRkrNIMDQzgoY4A==,
       }
     engines: { node: ">=14" }
+    deprecated: Deprecated and no longer maintained. Please use conventional-changelog instead.
 
   conventional-changelog-preset-loader@3.0.0:
     resolution:
@@ -11173,6 +11182,7 @@ packages:
         integrity: sha512-b5OHmZ3vAgGrDn/X0kS+9qCfNKWe4K/jFnhwzVWWg0/k5eLa3060tZShrRg8Dja5kPc+YjS0Gc6y7cRr44Lpjw==,
       }
     engines: { node: ">=14" }
+    deprecated: Deprecated and no longer maintained. Use @conventional-changelog/git-client instead.
     hasBin: true
 
   git-remote-origin-url@2.0.0:
@@ -11188,6 +11198,7 @@ packages:
         integrity: sha512-hIvOeZwRbQ+7YEUmCkHqo8FOLQZCEn18yevLHADlFPZY02KJGsu5FZt9YW/lybfK2uhWFI7Qg/07LekJiTv7iA==,
       }
     engines: { node: ">=14" }
+    deprecated: Deprecated and no longer maintained. Use @conventional-changelog/git-client instead.
     hasBin: true
 
   git-up@7.0.0:
@@ -11611,6 +11622,7 @@ packages:
         integrity: sha512-ahwimsC23ICE4kPl9xTBjKB4inbRaeLyZeRunC/1Jy/Z6X8tv22MEAjK+KBOMSVLaqXPTTmd8638waVIKLGx2w==,
       }
     engines: { node: ">=8.0.0" }
+    deprecated: Renamed to @heroku/http-call — please install @heroku/http-call instead.
 
   http-errors@2.0.1:
     resolution:
@@ -11764,6 +11776,7 @@ packages:
         integrity: sha512-IRqXKlaXwgSMAMtpNzZa1ZAe8m+Sa1770Dhk8VkSsP9LS+iHD62Zd8FQKs8fbPiagBE7BzoFX23cxFnwshpV6w==,
       }
     engines: { node: ">=16.x" }
+    deprecated: Use latest 2.x please
     hasBin: true
 
   image-ssim@0.2.0:
@@ -13743,10 +13756,10 @@ packages:
       react: ">=16.0.0"
       react-dom: ">=16.0.0"
 
-  next@16.4.3:
+  next@16.4.5:
     resolution:
       {
-        integrity: sha512-OqxKTGi9u80FydydsMNYNjnuje9Au+kvHlt2GZ//ftdpDHm1dxKqAaENoOOTX5wKzn+9vaKUNIfZeyZUuLhCnA==,
+        integrity: sha512-rmdfsWosjTUO+6R0S3KokoIk6Kj0sWDRTe86tZHdqaWH/oXq/udX3/4xb+YQi7aWbyEFoglDU54kaifLCdXbBw==,
       }
     engines: { node: ">=20.9.0" }
     hasBin: true
@@ -13778,6 +13791,7 @@ packages:
       {
         integrity: sha512-AGK2yQKIjRuqnc6VkX2Xj5d+QW8xZ87pa1UK6yA6ouUyuxfHuMP6umE5QK7UmTeOAymo+Zx1Fxiuw9rVx8taHQ==,
       }
+    deprecated: This package is no longer needed on supported Node.js versions. Node.js 16+ includes AbortController and AbortSignal as built-in globals. All Node.js versions requiring this polyfill are end-of-life. Use the built-in globals instead.
 
   node-addon-api@7.1.1:
     resolution:
@@ -15383,6 +15397,7 @@ packages:
       {
         integrity: sha512-lItAdBIFHUSe6fgztHPtmmWqKUgs+qhcYLi3wTRUl4OTB3Vb8aBVSjGfQZUvkmJCKoX3K9Wf7kyLp/F/208+7A==,
       }
+    deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
 
   recast@0.23.11:
     resolution:
@@ -17612,6 +17627,7 @@ packages:
       {
         integrity: sha512-+NYs2QeMWy+GWFOEm9xnn6HCDp0l7QBD7ml8zLUmJ+93Q5NF0NocErnwkTkXVFNiX3/fpC6afS8Dhb/gz7R7eg==,
       }
+    deprecated: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
     hasBin: true
 
   uuid@9.0.1:
@@ -17619,6 +17635,7 @@ packages:
       {
         integrity: sha512-b+1eJOlsR9K8HJpow9Ok3fiWOWSIcIzXodvv0rQjVoOVNpWMpxf1wZNpt4y9h10odCNrqnYp1OBzRktckBe3sA==,
       }
+    deprecated: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
     hasBin: true
 
   v8-compile-cache-lib@3.0.1:
@@ -21774,30 +21791,30 @@ snapshots:
 
   "@neoconfetti/react@1.0.0": {}
 
-  "@next/env@16.4.3": {}
+  "@next/env@16.4.5": {}
 
-  "@next/swc-darwin-arm64@16.4.3":
+  "@next/swc-darwin-arm64@16.4.5":
     optional: true
 
-  "@next/swc-darwin-x64@16.4.3":
+  "@next/swc-darwin-x64@16.4.5":
     optional: true
 
-  "@next/swc-linux-arm64-gnu@16.4.3":
+  "@next/swc-linux-arm64-gnu@16.4.5":
     optional: true
 
-  "@next/swc-linux-arm64-musl@16.4.3":
+  "@next/swc-linux-arm64-musl@16.4.5":
     optional: true
 
-  "@next/swc-linux-x64-gnu@16.4.3":
+  "@next/swc-linux-x64-gnu@16.4.5":
     optional: true
 
-  "@next/swc-linux-x64-musl@16.4.3":
+  "@next/swc-linux-x64-musl@16.4.5":
     optional: true
 
-  "@next/swc-win32-arm64-msvc@16.4.3":
+  "@next/swc-win32-arm64-msvc@16.4.5":
     optional: true
 
-  "@next/swc-win32-x64-msvc@16.4.3":
+  "@next/swc-win32-x64-msvc@16.4.5":
     optional: true
 
   "@nodelib/fs.scandir@2.1.5":
@@ -21862,11 +21879,11 @@ snapshots:
 
   "@npmcli/fs@4.0.0":
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.5
 
   "@npmcli/fs@5.0.0":
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.5
 
   "@npmcli/git@6.0.3":
     dependencies:
@@ -21876,7 +21893,7 @@ snapshots:
       npm-pick-manifest: 10.0.0
       proc-log: 5.0.0
       promise-retry: 2.0.1
-      semver: 7.7.4
+      semver: 7.8.5
       which: 5.0.0
 
   "@npmcli/git@7.0.1":
@@ -21887,7 +21904,7 @@ snapshots:
       npm-pick-manifest: 11.0.3
       proc-log: 6.1.0
       promise-retry: 2.0.1
-      semver: 7.7.4
+      semver: 7.8.5
       which: 6.0.1
 
   "@npmcli/installed-package-contents@3.0.0":
@@ -21913,7 +21930,7 @@ snapshots:
       json-parse-even-better-errors: 5.0.0
       pacote: 21.3.1
       proc-log: 6.1.0
-      semver: 7.7.4
+      semver: 7.8.5
     transitivePeerDependencies:
       - supports-color
 
@@ -22528,7 +22545,7 @@ snapshots:
       extract-zip: 2.0.1(supports-color@8.1.1)
       progress: 2.0.3
       proxy-agent: 6.5.0
-      semver: 7.7.4
+      semver: 7.8.5
       tar-fs: 3.1.1
       yargs: 17.7.2
     transitivePeerDependencies:
@@ -23298,7 +23315,7 @@ snapshots:
       "@vitest/utils": 2.1.9
       storybook: 10.3.5(@testing-library/dom@10.4.1)(prettier@3.8.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)
 
-  "@storybook/nextjs@10.2.3(@swc/core@1.15.30(@swc/helpers@0.5.23))(next@16.4.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@25.3.0)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3))(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)(storybook@10.3.5(@testing-library/dom@10.4.1)(prettier@3.8.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))(type-fest@2.19.0)(typescript@5.9.3)(webpack-hot-middleware@2.26.1)(webpack@5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23)))":
+  "@storybook/nextjs@10.2.3(@swc/core@1.15.30(@swc/helpers@0.5.23))(next@16.4.5(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@25.3.0)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3))(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)(storybook@10.3.5(@testing-library/dom@10.4.1)(prettier@3.8.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))(type-fest@2.19.0)(typescript@5.9.3)(webpack-hot-middleware@2.26.1)(webpack@5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23)))":
     dependencies:
       "@babel/core": 7.29.0
       "@babel/plugin-syntax-bigint": 7.8.3(@babel/core@7.29.0)
@@ -23322,7 +23339,7 @@ snapshots:
       css-loader: 6.11.0(webpack@5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23)))
       image-size: 2.0.2
       loader-utils: 3.3.1
-      next: 16.4.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@25.3.0)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)
+      next: 16.4.5(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@25.3.0)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)
       node-polyfill-webpack-plugin: 2.0.1(webpack@5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23)))
       postcss: 8.5.6
       postcss-loader: 8.2.1(postcss@8.5.6)(typescript@5.9.3)(webpack@5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23)))
@@ -25126,7 +25143,7 @@ snapshots:
       handlebars: 4.7.8
       json-stringify-safe: 5.0.1
       meow: 8.1.2
-      semver: 7.7.4
+      semver: 7.8.5
       split: 1.0.1
 
   conventional-commits-filter@3.0.0:
@@ -25296,14 +25313,14 @@ snapshots:
 
   css-loader@7.1.4(webpack@5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23))):
     dependencies:
-      icss-utils: 5.1.0(postcss@8.5.6)
-      postcss: 8.5.6
-      postcss-modules-extract-imports: 3.1.0(postcss@8.5.6)
-      postcss-modules-local-by-default: 4.2.0(postcss@8.5.6)
-      postcss-modules-scope: 3.2.1(postcss@8.5.6)
-      postcss-modules-values: 4.0.0(postcss@8.5.6)
+      icss-utils: 5.1.0(postcss@8.5.23)
+      postcss: 8.5.23
+      postcss-modules-extract-imports: 3.1.0(postcss@8.5.23)
+      postcss-modules-local-by-default: 4.2.0(postcss@8.5.23)
+      postcss-modules-scope: 3.2.1(postcss@8.5.23)
+      postcss-modules-values: 4.0.0(postcss@8.5.23)
       postcss-value-parser: 4.2.0
-      semver: 7.7.4
+      semver: 7.8.5
     optionalDependencies:
       webpack: 5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23))
 
@@ -26271,7 +26288,7 @@ snapshots:
       minimatch: 3.1.2
       node-abort-controller: 3.1.1
       schema-utils: 3.3.0
-      semver: 7.7.4
+      semver: 7.8.5
       tapable: 2.3.0
       typescript: 5.9.3
       webpack: 5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23))
@@ -26442,7 +26459,7 @@ snapshots:
   git-semver-tags@5.0.1:
     dependencies:
       meow: 8.1.2
-      semver: 7.7.4
+      semver: 7.8.5
 
   git-up@7.0.0:
     dependencies:
@@ -26834,6 +26851,10 @@ snapshots:
   iconv-lite@0.7.2:
     dependencies:
       safer-buffer: 2.1.2
+
+  icss-utils@5.1.0(postcss@8.5.23):
+    dependencies:
+      postcss: 8.5.23
 
   icss-utils@5.1.0(postcss@8.5.6):
     dependencies:
@@ -28073,15 +28094,15 @@ snapshots:
 
   netmask@2.0.2: {}
 
-  next-seo@6.8.0(next@16.4.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.13)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3))(react-dom@18.2.0(react@18.2.0))(react@18.2.0):
+  next-seo@6.8.0(next@16.4.5(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.13)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3))(react-dom@18.2.0(react@18.2.0))(react@18.2.0):
     dependencies:
-      next: 16.4.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.13)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)
+      next: 16.4.5(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.13)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3)
       react: 18.2.0
       react-dom: 18.2.0(react@18.2.0)
 
-  next@16.4.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.13)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3):
+  next@16.4.5(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.13)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3):
     dependencies:
-      "@next/env": 16.4.3
+      "@next/env": 16.4.5
       "@swc/helpers": 0.5.23
       baseline-browser-mapping: 2.10.0
       caniuse-lite: 1.0.30001770
@@ -28090,14 +28111,14 @@ snapshots:
       react-dom: 18.2.0(react@18.2.0)
       styled-jsx: 5.1.6(@babel/core@7.29.0)(react@18.2.0)
     optionalDependencies:
-      "@next/swc-darwin-arm64": 16.4.3
-      "@next/swc-darwin-x64": 16.4.3
-      "@next/swc-linux-arm64-gnu": 16.4.3
-      "@next/swc-linux-arm64-musl": 16.4.3
-      "@next/swc-linux-x64-gnu": 16.4.3
-      "@next/swc-linux-x64-musl": 16.4.3
-      "@next/swc-win32-arm64-msvc": 16.4.3
-      "@next/swc-win32-x64-msvc": 16.4.3
+      "@next/swc-darwin-arm64": 16.4.5
+      "@next/swc-darwin-x64": 16.4.5
+      "@next/swc-linux-arm64-gnu": 16.4.5
+      "@next/swc-linux-arm64-musl": 16.4.5
+      "@next/swc-linux-x64-gnu": 16.4.5
+      "@next/swc-linux-x64-musl": 16.4.5
+      "@next/swc-win32-arm64-msvc": 16.4.5
+      "@next/swc-win32-x64-msvc": 16.4.5
       "@opentelemetry/api": 1.9.0
       sass: 1.97.3
       sharp: 0.35.5(@types/node@20.19.13)
@@ -28106,9 +28127,9 @@ snapshots:
       - "@types/node"
       - babel-plugin-macros
 
-  next@16.4.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@25.3.0)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3):
+  next@16.4.5(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@25.3.0)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)(sass@1.97.3):
     dependencies:
-      "@next/env": 16.4.3
+      "@next/env": 16.4.5
       "@swc/helpers": 0.5.23
       baseline-browser-mapping: 2.10.0
       caniuse-lite: 1.0.30001770
@@ -28117,14 +28138,14 @@ snapshots:
       react-dom: 18.2.0(react@18.2.0)
       styled-jsx: 5.1.6(@babel/core@7.29.0)(react@18.2.0)
     optionalDependencies:
-      "@next/swc-darwin-arm64": 16.4.3
-      "@next/swc-darwin-x64": 16.4.3
-      "@next/swc-linux-arm64-gnu": 16.4.3
-      "@next/swc-linux-arm64-musl": 16.4.3
-      "@next/swc-linux-x64-gnu": 16.4.3
-      "@next/swc-linux-x64-musl": 16.4.3
-      "@next/swc-win32-arm64-msvc": 16.4.3
-      "@next/swc-win32-x64-msvc": 16.4.3
+      "@next/swc-darwin-arm64": 16.4.5
+      "@next/swc-darwin-x64": 16.4.5
+      "@next/swc-linux-arm64-gnu": 16.4.5
+      "@next/swc-linux-arm64-musl": 16.4.5
+      "@next/swc-linux-x64-gnu": 16.4.5
+      "@next/swc-linux-x64-musl": 16.4.5
+      "@next/swc-win32-arm64-msvc": 16.4.5
+      "@next/swc-win32-x64-msvc": 16.4.5
       "@opentelemetry/api": 1.9.0
       sass: 1.97.3
       sharp: 0.35.5(@types/node@25.3.0)
@@ -28164,7 +28185,7 @@ snapshots:
       make-fetch-happen: 15.0.2
       nopt: 9.0.0
       proc-log: 6.1.0
-      semver: 7.7.4
+      semver: 7.8.5
       tar: 7.5.7
       tinyglobby: 0.2.12
       which: 6.0.1
@@ -28234,7 +28255,7 @@ snapshots:
     dependencies:
       hosted-git-info: 4.1.0
       is-core-module: 2.16.1
-      semver: 7.7.4
+      semver: 7.8.5
       validate-npm-package-license: 3.0.4
 
   normalize-package-data@6.0.2:
@@ -28261,11 +28282,11 @@ snapshots:
 
   npm-install-checks@7.1.2:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.5
 
   npm-install-checks@8.0.0:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.5
 
   npm-normalize-package-bin@4.0.0: {}
 
@@ -28275,7 +28296,7 @@ snapshots:
     dependencies:
       hosted-git-info: 8.1.0
       proc-log: 5.0.0
-      semver: 7.7.4
+      semver: 7.8.5
       validate-npm-package-name: 6.0.2
 
   npm-package-arg@13.0.1:
@@ -28295,14 +28316,14 @@ snapshots:
       npm-install-checks: 7.1.2
       npm-normalize-package-bin: 4.0.0
       npm-package-arg: 12.0.2
-      semver: 7.7.4
+      semver: 7.8.5
 
   npm-pick-manifest@11.0.3:
     dependencies:
       npm-install-checks: 8.0.0
       npm-normalize-package-bin: 5.0.0
       npm-package-arg: 13.0.1
-      semver: 7.7.4
+      semver: 7.8.5
 
   npm-registry-fetch@19.1.0:
     dependencies:
@@ -28874,9 +28895,20 @@ snapshots:
 
   postcss-media-query-parser@0.2.3: {}
 
+  postcss-modules-extract-imports@3.1.0(postcss@8.5.23):
+    dependencies:
+      postcss: 8.5.23
+
   postcss-modules-extract-imports@3.1.0(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
+
+  postcss-modules-local-by-default@4.2.0(postcss@8.5.23):
+    dependencies:
+      icss-utils: 5.1.0(postcss@8.5.23)
+      postcss: 8.5.23
+      postcss-selector-parser: 7.1.1
+      postcss-value-parser: 4.2.0
 
   postcss-modules-local-by-default@4.2.0(postcss@8.5.6):
     dependencies:
@@ -28885,10 +28917,20 @@ snapshots:
       postcss-selector-parser: 7.1.1
       postcss-value-parser: 4.2.0
 
+  postcss-modules-scope@3.2.1(postcss@8.5.23):
+    dependencies:
+      postcss: 8.5.23
+      postcss-selector-parser: 7.1.1
+
   postcss-modules-scope@3.2.1(postcss@8.5.6):
     dependencies:
       postcss: 8.5.6
       postcss-selector-parser: 7.1.1
+
+  postcss-modules-values@4.0.0(postcss@8.5.23):
+    dependencies:
+      icss-utils: 5.1.0(postcss@8.5.23)
+      postcss: 8.5.23
 
   postcss-modules-values@4.0.0(postcss@8.5.6):
     dependencies:
@@ -29382,7 +29424,7 @@ snapshots:
       adjust-sourcemap-loader: 4.0.0
       convert-source-map: 1.9.0
       loader-utils: 2.0.4
-      postcss: 8.5.6
+      postcss: 8.5.23
       source-map: 0.6.1
 
   resolve.exports@2.0.3: {}
@@ -29578,8 +29620,7 @@ snapshots:
 
   semver@7.7.4: {}
 
-  semver@7.8.5:
-    optional: true
+  semver@7.8.5: {}
 
   send@0.19.2:
     dependencies:
@@ -30834,7 +30875,7 @@ snapshots:
       esbuild: 0.27.3
       fdir: 6.5.0(picomatch@4.0.3)
       picomatch: 4.0.3
-      postcss: 8.5.6
+      postcss: 8.5.23
       rollup: 4.58.0
       tinyglobby: 0.2.15
     optionalDependencies:
@@ -30851,7 +30892,7 @@ snapshots:
       esbuild: 0.27.3
       fdir: 6.5.0(picomatch@4.0.3)
       picomatch: 4.0.3
-      postcss: 8.5.6
+      postcss: 8.5.23
       rollup: 4.58.0
       tinyglobby: 0.2.15
     optionalDependencies:
