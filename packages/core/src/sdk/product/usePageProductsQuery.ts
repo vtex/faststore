@@ -94,15 +94,26 @@ const isDeliveryPromiseEnabled = storeConfig.deliveryPromise?.enabled ?? false
  *   and a guessable id can be recovered from it. The URL still differs per
  *   contract, so a contract page is never served from the anonymous page's
  *   cache entry.
+ * - `_location`: the key of the location inferred for a session without a
+ *   postal code (an approximate session). `_postalCode` is still sent, empty,
+ *   so the page is told apart from the anonymous SSG page, which is seeded
+ *   without `_location`. The key is already an opaque hash from the API, so it
+ *   is sent as is. Only applied when deliveryPromise is enabled and the
+ *   session has no postal code.
  */
 const getShopperScope = ({
   postalCode,
   contract,
+  locationKey,
 }: {
   postalCode?: string | null
   contract?: string | null
+  locationKey?: string | null
 }) => ({
   ...(isDeliveryPromiseEnabled && { _postalCode: postalCode ?? '' }),
+  ...(isDeliveryPromiseEnabled &&
+    !postalCode &&
+    locationKey && { _location: locationKey }),
   ...(contract && { _contract: hashContractScope(contract) }),
 })
 
@@ -172,7 +183,12 @@ export const useCreateUseGalleryPage = (
       itemsPerPage,
     } = useSearch()
 
-    const { postalCode, b2b, isValidating: isSessionValidating } = useSession()
+    const {
+      postalCode,
+      locationKey,
+      b2b,
+      isValidating: isSessionValidating,
+    } = useSession()
 
     const localizedVariables = useLocalizedVariables({
       first: itemsPerPage,
@@ -188,9 +204,9 @@ export const useCreateUseGalleryPage = (
     const localizedVariablesWithRegion = useMemo(
       () => ({
         ...localizedVariables,
-        ...getShopperScope({ postalCode, contract }),
+        ...getShopperScope({ postalCode, contract, locationKey }),
       }),
-      [localizedVariables, postalCode, contract]
+      [localizedVariables, postalCode, contract, locationKey]
     )
 
     const hasSameVariables = deepEquals(
