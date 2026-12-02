@@ -235,6 +235,21 @@ export function getSegmentExtraFacets(
   return extractSegmentData(segment).extraFacets
 }
 
+/**
+ * Shipping facets (`zip-code`, `country`, `coordinates`, ...) carried by the
+ * `vtex_segment` cookie. `{}` for a segment that is not an object.
+ */
+export function getSegmentShippingFacets(
+  segment: unknown
+): Record<string, string> {
+  if (!segment || typeof segment !== 'object') return {}
+
+  const { facets } = segment as Record<string, unknown>
+
+  return parseSegmentFacetsString(typeof facets === 'string' ? facets : '')
+    .shipping
+}
+
 function appendSegmentParams(
   params: URLSearchParams,
   segmentParams: SegmentParams
