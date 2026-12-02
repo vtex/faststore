@@ -1050,6 +1050,97 @@ describe('validateSession: inferred location and location key', () => {
     expect(JSON.parse(result!.channel!).seller).toBe('seller-a')
   })
 
+  describe('region lookup for a seller channel', () => {
+    const sellerSession = (
+      regionId = '',
+      postalCode: string | null = null
+    ) => ({
+      ...unlocated,
+      postalCode,
+      channel: ChannelMarshal.stringify({
+        salesChannel: '1',
+        regionId,
+        seller: 'seller-a',
+        hasOnlyDefaultSalesChannel: false,
+      }),
+    })
+
+    it('goes on without a seller when the lookup with the synthetic CEP fails, logging no CEP', async () => {
+      const ctx = context()
+      ctx.clients.commerce.checkout.region.mockRejectedValue(
+        new Error('region down')
+      )
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession(), search: '' },
+        ctx
+      )
+
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({ postalCode: '01310-000' })
+      )
+      expect(result).toMatchObject({ postalCode: null, city: 'São Paulo' })
+      expect(JSON.parse(result!.channel!)).not.toHaveProperty('seller')
+      for (const call of [...error.mock.calls, ...warn.mock.calls]) {
+        expect(JSON.stringify(call)).not.toContain('01310')
+      }
+    })
+
+    it('drops the seller the region of the synthetic CEP does not have, with the Session Manager region', async () => {
+      const ctx = context()
+      const respond = ctx.clients.commerce.session.getMockImplementation()
+      ctx.clients.commerce.session.mockImplementation(
+        async (search: string) => {
+          const data = await respond(search)
+
+          return {
+            namespaces: {
+              ...data.namespaces,
+              checkout: { regionId: { value: 'region-from-session' } },
+            },
+          }
+        }
+      )
+      ctx.clients.commerce.checkout.region.mockResolvedValue([
+        { sellers: [{ id: 'seller-b' }] },
+      ])
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession('stale-region'), search: '' },
+        ctx
+      )
+
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({ postalCode: '01310-000' })
+      )
+      const channel = JSON.parse(result!.channel!)
+      expect(channel).not.toHaveProperty('seller')
+      expect(channel.regionId).toBe('region-from-session')
+    })
+
+    it('still fails when the lookup with a typed postal code fails', async () => {
+      const ctx = context()
+      ctx.clients.commerce.checkout.region.mockRejectedValue(
+        new Error('region down')
+      )
+
+      await expect(
+        validateSession(
+          null,
+          { session: sellerSession('', '04538-133'), search: '' },
+          ctx
+        )
+      ).rejects.toThrow('region down')
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({ postalCode: '04538-133' })
+      )
+    })
+  })
+
   it('sends the synthetic CEP along with the browser coordinates', async () => {
     const ctx = context()
     const geoCoordinates = { latitude: -23.5, longitude: -46.6 }

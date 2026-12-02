@@ -269,7 +269,7 @@ export const validateSession = async (
     }
   }
 
-  const sellerId = await resolveSellerInRegion(
+  const sellerLookup = resolveSellerInRegion(
     clients,
     channel,
     requestPostalCode,
@@ -277,6 +277,11 @@ export const validateSession = async (
     country,
     params.get('sc') ?? store?.channel?.value ?? channel.salesChannel
   )
+  // With the inferred postal code, a failed lookup leaves no seller from the
+  // region, as for a session without a location; a typed one still fails.
+  const sellerId = await (applied
+    ? sellerLookup.catch(() => undefined)
+    : sellerLookup)
 
   // Does not depend on the inference flag (NFR-2)
   const locationKey =
