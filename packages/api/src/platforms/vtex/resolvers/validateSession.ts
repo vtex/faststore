@@ -9,6 +9,11 @@ import ChannelMarshal from '../utils/channel'
 import { OTELLogger } from '../../../observability/telemetry'
 import { FastStoreError } from '../../errors'
 import {
+  getSegmentShippingFacets,
+  parseSegmentCookie,
+} from '../utils/intelligentSearchRequest'
+import { locationKeyOf } from '../utils/locationKey'
+import {
   channelAfterSessionManager,
   isLocalizationEnabled,
   rejectedSalesChannelOf,
@@ -21,8 +26,12 @@ import {
   buildMarketingData,
   buildPersonFromProfile,
   buildSessionSearchParams,
+  firstNonBlank,
   getPreciseLocationData,
+  isDeliveryPromiseEnabled,
+  reportInferredLocation,
   resolveB2bUnitId,
+  resolveInferredLocation,
   resolveJwtClaims,
   resolveSellerInRegion,
 } from '../utils/validateSessionHelpers'
@@ -139,6 +148,21 @@ const fetchSessionData = async (
   }
 }
 
+/**
+ * FR-7. Hash of the shipping facets of the segment in effect after the
+ * Session Manager call: the cookie it left in storage, else the request's.
+ */
+const locationKeyAfterSessionManager = (
+  storage: GraphqlContext['storage'] | undefined,
+  cookie: string | undefined
+) => {
+  // Partial contexts (unit tests) build `storage` without `cookies`
+  const stored = storage?.cookies?.get('vtex_segment')?.value
+  const segment = parseSegmentCookie(stored ? `vtex_segment=${stored}` : cookie)
+
+  return locationKeyOf(getSegmentShippingFacets(segment))
+}
+
 export const validateSession = async (
   _: any,
   { session: oldSession, search }: MutationValidateSessionArgs,
@@ -175,6 +199,32 @@ export const validateSession = async (
     geoCoordinates = preciseLocation.geoCoordinates
   }
 
+  // Read before the parameters: the token's unit id stops the inference
+  const { customerId, unitId } = await resolveJwtClaims(
+    clients,
+    headers?.cookie,
+    account
+  )
+
+  const inferredLocation = await resolveInferredLocation({
+    clients,
+    headers,
+    discoveryConfig,
+    session: { postalCode, country, b2b: oldSession.b2b },
+    unitId,
+  })
+
+  if (inferredLocation) {
+    reportInferredLocation(inferredLocation)
+  }
+
+  // FR-4: Session Manager and the seller lookup get the synthetic CEP, the
+  // session only its city, kept even if Session Manager then fails.
+  const applied =
+    inferredLocation?.outcome === 'applied' ? inferredLocation : null
+  const requestPostalCode = applied?.postalCode ?? postalCode
+  city = applied?.city ?? city
+
   /**
    * The Session Manager API (https://developers.vtex.com/docs/api-reference/session-manager-api#patch-/api/sessions) adds the query params to the session public namespace.
    * This is used by Checkout (checkout-session) and Intelligent Search (search-session)
@@ -182,17 +232,12 @@ export const validateSession = async (
   const params = buildSessionSearchParams(
     search,
     channel,
-    postalCode,
+    requestPostalCode,
     country,
     geoCoordinates,
     oldSession.locale
   )
   const marketingData = buildMarketingData(params, oldSession.marketingData)
-  const { customerId, unitId } = await resolveJwtClaims(
-    clients,
-    headers?.cookie,
-    account
-  )
 
   const { sessionData, salesChannelSource, rejectedSalesChannel } =
     await fetchSessionData(
@@ -227,11 +272,17 @@ export const validateSession = async (
   const sellerId = await resolveSellerInRegion(
     clients,
     channel,
-    postalCode,
+    requestPostalCode,
     geoCoordinates,
     country,
     params.get('sc') ?? store?.channel?.value ?? channel.salesChannel
   )
+
+  // Does not depend on the inference flag (NFR-2)
+  const locationKey =
+    isDeliveryPromiseEnabled(discoveryConfig) && !firstNonBlank(postalCode)
+      ? locationKeyAfterSessionManager(storage, headers?.cookie)
+      : null
 
   const person = buildPersonFromProfile(profile)
   // A rejection belongs to the shopper it was recorded for: forget it when
@@ -279,9 +330,16 @@ export const validateSession = async (
         geoCoordinates) ||
       null,
     city,
+    locationKey,
   }
 
-  if (deepEquals(oldSession, newSession)) {
+  // A session persisted before `locationKey` existed compares as `null`
+  if (
+    deepEquals(
+      { ...oldSession, locationKey: oldSession.locationKey ?? null },
+      newSession
+    )
+  ) {
     return null
   }
 

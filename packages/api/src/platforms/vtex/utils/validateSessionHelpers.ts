@@ -311,6 +311,10 @@ function readConfig(config: unknown, ...path: string[]): unknown {
   return current
 }
 
+export function isDeliveryPromiseEnabled(discoveryConfig: unknown): boolean {
+  return readConfig(discoveryConfig, 'deliveryPromise', 'enabled') === true
+}
+
 /** `null` with the flag off. Conditions are checked in the order of `InferenceOutcome`. */
 export async function resolveInferredLocation(args: {
   clients: GraphqlContext['clients']
@@ -339,7 +343,7 @@ export async function resolveInferredLocation(args: {
   const done = (outcome: InferenceOutcome): InferredLocation =>
     header ? { outcome, header } : { outcome }
 
-  if (readConfig(discoveryConfig, 'deliveryPromise', 'enabled') !== true) {
+  if (!isDeliveryPromiseEnabled(discoveryConfig)) {
     return done('deliveryPromiseDisabled')
   }
 
