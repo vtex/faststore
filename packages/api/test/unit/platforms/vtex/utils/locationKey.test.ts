@@ -44,6 +44,18 @@ describe('locationKeyOf', () => {
     )
   })
 
+  it('keeps one key for a cell on the equator or the prime meridian', () => {
+    expect(locationKeyOf({ ...base, coordinates: '-0.001,0' })).toBe(
+      locationKeyOf({ ...base, coordinates: '0.001,0' })
+    )
+    expect(locationKeyOf({ ...base, coordinates: '0,-0.001' })).toBe(
+      locationKeyOf({ ...base, coordinates: '0,0.001' })
+    )
+    expect(locationKeyOf({ ...base, coordinates: '-0.006,0' })).not.toBe(
+      locationKeyOf({ ...base, coordinates: '0.006,0' })
+    )
+  })
+
   it('does not throw on coordinates that are not numbers', () => {
     expect(locationKeyOf({ ...base, coordinates: 'x' })).toMatch(/^[0-9a-z]+$/)
   })

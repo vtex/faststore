@@ -7,6 +7,13 @@ const LOCATION_FACETS = [
   'pickupPointsHash',
 ] as const
 
+// A rounded negative zero ("-0.00") is the same cell as "0.00"
+function toTwoDecimals(value: string) {
+  const rounded = Number(value).toFixed(2)
+
+  return rounded === '-0.00' ? '0.00' : rounded
+}
+
 /** Coordinates to two decimals (about 1 km), so GPS jitter keeps the same key. */
 function roundCoordinates(coordinates: string) {
   const parts = coordinates.split(',')
@@ -19,7 +26,7 @@ function roundCoordinates(coordinates: string) {
     return coordinates
   }
 
-  return `${Number(a).toFixed(2)},${Number(b).toFixed(2)}`
+  return `${toTwoDecimals(a)},${toTwoDecimals(b)}`
 }
 
 /**
