@@ -73,7 +73,7 @@ catalogs:
       specifier: ^27.4.0
       version: 27.4.0
     next:
-      specifier: ^16.4.3
+      specifier: ^16.4.5
       version: 16.4.5
     react:
       specifier: 18.2.0
@@ -2337,12 +2337,6 @@ packages:
     resolution:
       {
         integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==,
-      }
-
-  "@emnapi/runtime@1.8.1":
-    resolution:
-      {
-        integrity: sha512-mehfKSMWjjNol8659Z8KxEMrdSJDDot5SXMq00dM8BN4o+CLNXQ0xH2V7EchNHV4RmbZLmmPdEaXZc5H2FXmDg==,
       }
 
   "@emnapi/wasi-threads@1.1.0":
@@ -19857,7 +19851,7 @@ snapshots:
       bluebird: 3.7.1
       debug: 4.4.0
       lodash: 4.17.23
-      semver: 7.7.4
+      semver: 7.8.5
       webpack: 5.105.2
     transitivePeerDependencies:
       - supports-color
@@ -19875,11 +19869,6 @@ snapshots:
       tslib: 2.8.1
 
   "@emnapi/runtime@1.11.3":
-    dependencies:
-      tslib: 2.8.1
-    optional: true
-
-  "@emnapi/runtime@1.8.1":
     dependencies:
       tslib: 2.8.1
 
@@ -21786,7 +21775,7 @@ snapshots:
   "@napi-rs/wasm-runtime@0.2.4":
     dependencies:
       "@emnapi/core": 1.8.1
-      "@emnapi/runtime": 1.8.1
+      "@emnapi/runtime": 1.11.3
       "@tybys/wasm-util": 0.9.0
 
   "@neoconfetti/react@1.0.0": {}
@@ -21870,7 +21859,7 @@ snapshots:
       proggy: 3.0.0
       promise-all-reject-late: 1.0.1
       promise-call-limit: 3.0.2
-      semver: 7.7.4
+      semver: 7.8.5
       ssri: 12.0.0
       treeverse: 3.0.0
       walk-up-path: 4.0.0
@@ -21949,7 +21938,7 @@ snapshots:
       hosted-git-info: 9.0.2
       json-parse-even-better-errors: 5.0.0
       proc-log: 6.1.0
-      semver: 7.7.4
+      semver: 7.8.5
       validate-npm-package-license: 3.0.4
 
   "@npmcli/promise-spawn@8.0.3":
@@ -21984,7 +21973,7 @@ snapshots:
       enquirer: 2.3.6
       minimatch: 10.1.1
       nx: 22.5.1
-      semver: 7.7.4
+      semver: 7.8.5
       tslib: 2.8.1
       yargs-parser: 21.1.1
 
@@ -22791,7 +22780,7 @@ snapshots:
   "@size-limit/esbuild@7.0.8(size-limit@7.0.8)":
     dependencies:
       esbuild: 0.14.54
-      nanoid: 3.3.11
+      nanoid: 3.3.20
       size-limit: 7.0.8
 
   "@size-limit/file@7.0.8(size-limit@7.0.8)":
@@ -23385,7 +23374,7 @@ snapshots:
       react-docgen: 7.1.1
       react-dom: 18.2.0(react@18.2.0)
       resolve: 1.22.11
-      semver: 7.7.4
+      semver: 7.8.5
       storybook: 10.3.5(@testing-library/dom@10.4.1)(prettier@3.8.1)(react-dom@18.2.0(react@18.2.0))(react@18.2.0)
       tsconfig-paths: 4.2.0
       webpack: 5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23))
@@ -26933,7 +26922,7 @@ snapshots:
       npm-package-arg: 13.0.1
       promzard: 2.0.0
       read: 4.1.0
-      semver: 7.7.4
+      semver: 7.8.5
       validate-npm-package-license: 3.0.4
       validate-npm-package-name: 6.0.2
 
@@ -27526,7 +27515,7 @@ snapshots:
       npm-package-arg: 13.0.1
       npm-registry-fetch: 19.1.0
       proc-log: 5.0.0
-      semver: 7.7.4
+      semver: 7.8.5
       sigstore: 4.1.0
       ssri: 12.0.0
     transitivePeerDependencies:
@@ -27794,7 +27783,7 @@ snapshots:
 
   make-dir@4.0.0:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.5
 
   make-error@1.3.6: {}
 
@@ -28261,7 +28250,7 @@ snapshots:
   normalize-package-data@6.0.2:
     dependencies:
       hosted-git-info: 7.0.2
-      semver: 7.7.4
+      semver: 7.8.5
       validate-npm-package-license: 3.0.4
 
   normalize-path@2.1.1:
@@ -28303,7 +28292,7 @@ snapshots:
     dependencies:
       hosted-git-info: 9.0.2
       proc-log: 5.0.0
-      semver: 7.7.4
+      semver: 7.8.5
       validate-npm-package-name: 6.0.2
 
   npm-packlist@10.0.3:
@@ -28380,7 +28369,7 @@ snapshots:
       ora: 5.3.0
       picocolors: 1.1.1
       resolve.exports: 2.0.3
-      semver: 7.7.4
+      semver: 7.8.5
       string-width: 4.2.3
       tar-stream: 2.2.0
       tmp: 0.2.5
@@ -28887,7 +28876,7 @@ snapshots:
       cosmiconfig: 9.0.0(typescript@5.9.3)
       jiti: 2.6.1
       postcss: 8.5.6
-      semver: 7.7.4
+      semver: 7.8.5
     optionalDependencies:
       webpack: 5.105.2(@swc/core@1.15.30(@swc/helpers@0.5.23))
     transitivePeerDependencies:
@@ -29891,7 +29880,7 @@ snapshots:
       get-stdin: 9.0.0
       git-hooks-list: 3.2.0
       is-plain-obj: 4.1.0
-      semver: 7.7.4
+      semver: 7.8.5
       sort-object-keys: 1.1.3
       tinyglobby: 0.2.15
 
