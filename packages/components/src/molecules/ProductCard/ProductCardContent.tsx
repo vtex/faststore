@@ -62,6 +62,10 @@ export interface ProductCardContentProps extends HTMLAttributes<HTMLElement> {
    */
   onButtonClick?: MouseEventHandler<HTMLButtonElement>
   /**
+   * Disables the action button without hiding it.
+   */
+  buttonDisabled?: boolean
+  /**
    * Specifies whether the displayed price should include taxes.
    */
   includeTaxes?: boolean
@@ -96,6 +100,7 @@ const ProductCardContent = forwardRef<HTMLElement, ProductCardContentProps>(
       showDiscountBadge,
       buttonLabel,
       onButtonClick,
+      buttonDisabled,
       children,
       includeTaxes = false,
       includeTaxesLabel,
@@ -168,6 +173,7 @@ const ProductCardContent = forwardRef<HTMLElement, ProductCardContentProps>(
               icon={<Icon name="ShoppingCart" />}
               iconPosition="left"
               size="small"
+              disabled={buttonDisabled}
               onClick={onButtonClick}
             >
               {buttonLabel}

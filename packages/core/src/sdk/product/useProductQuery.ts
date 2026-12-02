@@ -17,6 +17,14 @@ const query = gql(`
     ...ClientProduct
     product(locator: $locator) {
       ...ProductDetailsFragment_product
+      offers {
+        offers {
+          priceState {
+            available
+            reasonKey
+          }
+        }
+      }
     }
   }
 `)
