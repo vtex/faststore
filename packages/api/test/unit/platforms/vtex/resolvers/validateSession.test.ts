@@ -1222,7 +1222,7 @@ describe('validateSession: inferred location and location key', () => {
     }
   )
 
-  it('sets the key from an incoming segment with a zip-code, also with the flag off (NFR-2)', async () => {
+  it('sets the key from an incoming segment with a zip-code, also with the inference flag off', async () => {
     const ctx = context({
       discoveryConfig: FLAG_OFF,
       cookie: `vtex_segment=${segment(TYPED_FACETS)}`,

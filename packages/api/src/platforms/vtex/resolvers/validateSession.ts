@@ -149,8 +149,9 @@ const fetchSessionData = async (
 }
 
 /**
- * FR-7. Hash of the shipping facets of the segment in effect after the
- * Session Manager call: the cookie it left in storage, else the request's.
+ * The location key: a hash of the shipping facets of the segment in effect
+ * after the Session Manager call (the cookie it left in storage, else the
+ * request's).
  */
 const locationKeyAfterSessionManager = (
   storage: GraphqlContext['storage'] | undefined,
@@ -218,8 +219,9 @@ export const validateSession = async (
     reportInferredLocation(inferredLocation)
   }
 
-  // FR-4: Session Manager and the seller lookup get the synthetic CEP, the
-  // session only its city, kept even if Session Manager then fails.
+  // An applied inference gives Session Manager and the seller lookup the
+  // synthetic CEP, and the session only its city, kept even if Session
+  // Manager then fails.
   const applied =
     inferredLocation?.outcome === 'applied' ? inferredLocation : null
   const requestPostalCode = applied?.postalCode ?? postalCode
@@ -283,7 +285,8 @@ export const validateSession = async (
     ? sellerLookup.catch(() => undefined)
     : sellerLookup)
 
-  // Does not depend on the inference flag (NFR-2)
+  // Independent of the inference flag: with it off, a segment that already
+  // has a zip-code still gets its key
   const locationKey =
     isDeliveryPromiseEnabled(discoveryConfig) && !firstNonBlank(postalCode)
       ? locationKeyAfterSessionManager(storage, headers?.cookie)

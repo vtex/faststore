@@ -81,7 +81,11 @@ function rememberPostalCodeOutcome(key: string, outcome: PostalCodeLookup) {
   postalCodeOutcomes.set(key, { outcome, expiresAt: Date.now() + ttl })
 }
 
-/** Asks Checkout once. Never rejects and logs nothing, not even the postal code. */
+/**
+ * Asks Checkout once and never rejects. Adds no log line of its own; a failed
+ * upstream request is logged with its URL by the shared fetch helper, as
+ * every upstream call is.
+ */
 async function askCheckout(
   clients: GraphqlContext['clients'],
   country: string,
@@ -117,6 +121,8 @@ async function askCheckout(
 
 /**
  * Never rejects. Outcomes are kept per process, keyed by `${country}:${postalCode}`.
+ * The key has no account: one store per process, as `@faststore/core` runs it;
+ * a host serving several accounts from one process would share answers.
  * `timeLimitMs` is a parameter only so that a test can shorten it.
  */
 export function lookupPostalCode(
@@ -293,7 +299,10 @@ export type InferenceOutcome =
 
 export type InferredLocation = {
   outcome: InferenceOutcome
-  /** FR-6 (b): set whenever the session has a postal code, whatever the outcome. */
+  /**
+   * For the report: how the header compares with the session postal code,
+   * set whenever the session has one, whatever the outcome.
+   */
   header?: HeaderMatch
   /** Only for `applied`. */
   postalCode?: string
@@ -397,7 +406,10 @@ export async function resolveInferredLocation(args: {
 
 export const INFERENCE_REPORT_RATE = 0.1
 
-/** FR-6. Writes one JSON line for one validation in ten. */
+/**
+ * Writes the outcome, and the header comparison when set, as one JSON line
+ * for one validation in ten. The line carries no postal code or city.
+ */
 export function reportInferredLocation(
   location: InferredLocation,
   random: () => number = Math.random

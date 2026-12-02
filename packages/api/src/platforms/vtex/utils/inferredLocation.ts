@@ -62,7 +62,10 @@ function readHeaders(
   return { status: 'ok', rule, prefix: value }
 }
 
-/** FR-2. Reads `cloudfront-viewer-country` and `cloudfront-viewer-postal-code`. */
+/**
+ * Synthetic postal code from the `cloudfront-viewer-country` and
+ * `cloudfront-viewer-postal-code` headers, by the rule of the session country.
+ */
 export function inferPostalCode(
   headers: RequestHeaders,
   sessionCountry: string
@@ -81,7 +84,10 @@ export function inferPostalCode(
   }
 }
 
-/** FR-6 (b). Compares the header with the first digits of a session postal code. */
+/**
+ * For the report only: compares the header with the first digits of a postal
+ * code the session already has.
+ */
 export function matchHeaderToPostalCode(
   headers: RequestHeaders,
   sessionCountry: string,

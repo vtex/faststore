@@ -459,7 +459,7 @@ describe('lookupPostalCode', () => {
     expect(address).toHaveBeenCalledTimes(2)
   })
 
-  it('remembers a rejected lookup as failed for one minute, without logging', async () => {
+  it('remembers a rejected lookup as failed for one minute, adding no log of its own', async () => {
     const address = vi
       .fn()
       .mockRejectedValueOnce(new Error('unavailable'))
