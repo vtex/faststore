@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel } from '../../../../../src/platforms/vtex/utils/channel'
 
 const getAuthCookie = vi.fn(() => '')
@@ -22,6 +22,9 @@ const {
   buildPersonFromProfile,
   buildSessionSearchParams,
   getPreciseLocationData,
+  lookupPostalCode,
+  POSTAL_CODE_LOOKUP,
+  resetPostalCodeLookups,
   resolveJwtClaims,
   resolveSellerInRegion,
 } = await import(
@@ -362,6 +365,263 @@ describe('getPreciseLocationData', () => {
     )
     expect(spy).toHaveBeenCalled()
     spy.mockRestore()
+  })
+})
+
+describe('lookupPostalCode', () => {
+  const HOUR = 60 * 60 * 1_000
+  const MINUTE = 60 * 1_000
+  const recognized = { status: 'recognized', city: 'São Paulo' }
+  const notRecognized = { status: 'notRecognized' }
+  const failed = { status: 'failed' }
+
+  const clientsWith = (address: ReturnType<typeof vi.fn>) =>
+    ({ commerce: { checkout: { address } } }) as any
+
+  beforeEach(() => {
+    // The memory is module state shared by every test in this file
+    resetPostalCodeLookups()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('returns the city of a recognized postal code and remembers it for an hour', async () => {
+    const address = vi.fn().mockResolvedValue({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledWith({
+      postalCode: '01310-000',
+      country: 'BRA',
+    })
+
+    vi.advanceTimersByTime(HOUR)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledTimes(1)
+  })
+
+  it('remembers for an hour a postal code Checkout answers without a city', async () => {
+    const address = vi.fn().mockResolvedValue({ city: '' })
+    const clients = clientsWith(address)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(notRecognized)
+
+    vi.advanceTimersByTime(HOUR)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(notRecognized)
+    expect(address).toHaveBeenCalledTimes(1)
+  })
+
+  it('looks an answered postal code up again after one hour and one millisecond', async () => {
+    const address = vi
+      .fn()
+      .mockResolvedValueOnce({ city: '' })
+      .mockResolvedValueOnce({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(notRecognized)
+
+    vi.advanceTimersByTime(HOUR + 1)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledTimes(2)
+  })
+
+  it('remembers a rejected lookup as failed for one minute, without logging', async () => {
+    const address = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockResolvedValueOnce({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(failed)
+    expect(error).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
+    error.mockRestore()
+    warn.mockRestore()
+
+    vi.advanceTimersByTime(MINUTE)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(failed)
+    expect(address).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(1)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledTimes(2)
+  })
+
+  it('fails a lookup that Checkout does not settle within 2,000 ms', async () => {
+    const address = vi.fn(() => new Promise(() => {}))
+    let outcome: unknown
+
+    lookupPostalCode(clientsWith(address), 'BRA', '01310-000').then((value) => {
+      outcome = value
+    })
+
+    await vi.advanceTimersByTimeAsync(1_999)
+    expect(outcome).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(outcome).toEqual(failed)
+  })
+
+  it('keeps the failed outcome for its minute when the answer arrives after the limit', async () => {
+    const address = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve({ city: 'São Paulo' }), 3_000)
+          )
+      )
+      .mockResolvedValueOnce({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+
+    const lookup = lookupPostalCode(clients, 'BRA', '01310-000')
+    await vi.advanceTimersByTimeAsync(2_000)
+    await expect(lookup).resolves.toEqual(failed)
+
+    // The late answer arrives and is discarded
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(failed)
+    expect(address).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(MINUTE)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves no pending timer when Checkout settles within the limit', async () => {
+    const address = vi
+      .fn()
+      .mockResolvedValueOnce({ city: 'São Paulo' })
+      .mockRejectedValueOnce(new Error('unavailable'))
+    const clients = clientsWith(address)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(vi.getTimerCount()).toBe(0)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '29010-000')
+    ).resolves.toEqual(failed)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('shares a running lookup between calls for the same postal code', async () => {
+    let answer: (value: { city: string }) => void = () => {}
+    const address = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve
+        })
+    )
+    const clients = clientsWith(address)
+
+    const first = lookupPostalCode(clients, 'BRA', '01310-000')
+    const second = lookupPostalCode(clients, 'BRA', '01310-000')
+    answer({ city: 'São Paulo' })
+
+    await expect(first).resolves.toEqual(recognized)
+    await expect(second).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledTimes(1)
+  })
+
+  it('looks the same postal code up again under another country', async () => {
+    const address = vi.fn().mockResolvedValue({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+
+    await lookupPostalCode(clients, 'BRA', '01310-000')
+    await lookupPostalCode(clients, 'PRT', '01310-000')
+
+    expect(address).toHaveBeenCalledTimes(2)
+    expect(address).toHaveBeenLastCalledWith({
+      postalCode: '01310-000',
+      country: 'PRT',
+    })
+  })
+
+  it('forgets the oldest postal code when the memory is full', async () => {
+    const { maxEntries } = POSTAL_CODE_LOOKUP
+    const address = vi.fn().mockResolvedValue({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+    const postalCode = (index: number) => String(index).padStart(8, '0')
+
+    for (let index = 0; index <= maxEntries; index++) {
+      await lookupPostalCode(clients, 'BRA', postalCode(index))
+    }
+    expect(address).toHaveBeenCalledTimes(maxEntries + 1)
+
+    // In this order: looking the first up again would evict the second
+    await lookupPostalCode(clients, 'BRA', postalCode(1))
+    expect(address).toHaveBeenCalledTimes(maxEntries + 1)
+
+    await lookupPostalCode(clients, 'BRA', postalCode(0))
+    expect(address).toHaveBeenCalledTimes(maxEntries + 2)
+    expect(address).toHaveBeenLastCalledWith({
+      postalCode: postalCode(0),
+      country: 'BRA',
+    })
+  })
+
+  it('lets no rejection that arrives after the limit go unhandled', async () => {
+    // Real timers, so that Node gets the chance to report the rejection
+    vi.useRealTimers()
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+
+    try {
+      const address = vi.fn(
+        () =>
+          new Promise((_resolve, reject) =>
+            setTimeout(() => reject(new Error('late')), 60)
+          )
+      )
+
+      await expect(
+        lookupPostalCode(clientsWith(address), 'BRA', '01310-000', 20)
+      ).resolves.toEqual(failed)
+
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise((resolve) => setImmediate(resolve))
+
+      expect(address).toHaveBeenCalledTimes(1)
+      expect(unhandled).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', unhandled)
+    }
   })
 })
 

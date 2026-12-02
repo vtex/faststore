@@ -35,6 +35,126 @@ export async function getPreciseLocationData(
   }
 }
 
+export type PostalCodeLookup =
+  | { status: 'recognized'; city: string }
+  | { status: 'notRecognized' }
+  | { status: 'failed' }
+
+export const POSTAL_CODE_LOOKUP = {
+  timeLimitMs: 2_000,
+  answerTtlMs: 60 * 60 * 1_000,
+  failureTtlMs: 60 * 1_000,
+  maxEntries: 10_000,
+} as const
+
+// Kept in insertion order, so the first key is the oldest one stored
+const postalCodeOutcomes = new Map<
+  string,
+  { outcome: PostalCodeLookup; expiresAt: number }
+>()
+const runningPostalCodeLookups = new Map<string, Promise<PostalCodeLookup>>()
+
+const TIME_LIMIT_REACHED = Symbol('timeLimitReached')
+
+function rememberPostalCodeOutcome(key: string, outcome: PostalCodeLookup) {
+  postalCodeOutcomes.delete(key)
+
+  if (postalCodeOutcomes.size >= POSTAL_CODE_LOOKUP.maxEntries) {
+    const oldest = postalCodeOutcomes.keys().next()
+
+    if (!oldest.done) {
+      postalCodeOutcomes.delete(oldest.value)
+    }
+  }
+
+  const ttl =
+    outcome.status === 'failed'
+      ? POSTAL_CODE_LOOKUP.failureTtlMs
+      : POSTAL_CODE_LOOKUP.answerTtlMs
+
+  postalCodeOutcomes.set(key, { outcome, expiresAt: Date.now() + ttl })
+}
+
+/** Asks Checkout once. Never rejects and logs nothing, not even the postal code. */
+async function askCheckout(
+  clients: GraphqlContext['clients'],
+  country: string,
+  postalCode: string,
+  timeLimitMs: number
+): Promise<PostalCodeLookup> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  try {
+    const answer = clients.commerce.checkout.address({ postalCode, country })
+    // An answer after the limit is discarded; its rejection must not go unhandled
+    answer.catch(() => {})
+
+    const timeLimit = new Promise<typeof TIME_LIMIT_REACHED>((resolve) => {
+      timer = setTimeout(() => resolve(TIME_LIMIT_REACHED), timeLimitMs)
+    })
+    const address = await Promise.race([answer, timeLimit])
+
+    if (address === TIME_LIMIT_REACHED) {
+      return { status: 'failed' }
+    }
+
+    // fetchAPI resolves a 204 to undefined, whatever the declared type
+    return address?.city
+      ? { status: 'recognized', city: address.city }
+      : { status: 'notRecognized' }
+  } catch {
+    return { status: 'failed' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Never rejects. Outcomes are kept per process, keyed by `${country}:${postalCode}`.
+ * `timeLimitMs` is a parameter only so that a test can shorten it.
+ */
+export function lookupPostalCode(
+  clients: GraphqlContext['clients'],
+  country: string,
+  postalCode: string,
+  timeLimitMs: number = POSTAL_CODE_LOOKUP.timeLimitMs
+): Promise<PostalCodeLookup> {
+  const key = `${country}:${postalCode}`
+  const remembered = postalCodeOutcomes.get(key)
+
+  if (remembered && Date.now() <= remembered.expiresAt) {
+    return Promise.resolve(remembered.outcome)
+  }
+
+  const running = runningPostalCodeLookups.get(key)
+
+  if (running) {
+    return running
+  }
+
+  const lookup = askCheckout(clients, country, postalCode, timeLimitMs).then(
+    (outcome) => {
+      // A reset while this lookup ran leaves the memory as the reset left it
+      if (runningPostalCodeLookups.get(key) === lookup) {
+        runningPostalCodeLookups.delete(key)
+        rememberPostalCodeOutcome(key, outcome)
+      }
+
+      return outcome
+    }
+  )
+
+  runningPostalCodeLookups.set(key, lookup)
+
+  return lookup
+}
+
+/** Test helper: empties the memory and the running lookups. */
+export function resetPostalCodeLookups(): void {
+  postalCodeOutcomes.clear()
+  runningPostalCodeLookups.clear()
+}
+
 export function buildSessionSearchParams(
   search: string,
   channel: Required<Channel>,
