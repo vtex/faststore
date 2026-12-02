@@ -4,9 +4,11 @@ import { Button as UIButton, Icon as UIIcon } from '@faststore/ui'
 import { useSession } from 'src/sdk/session'
 import { textToTitleCase } from 'src/utils/utilities'
 import { useCheckRegionState } from 'src/sdk/userLocation'
+import { useApproximateLocationLabel } from 'src/sdk/userLocation/useApproximateLocationLabel'
 
 function RegionButton({ icon, label }: { icon: string; label: string }) {
   const { city, postalCode } = useSession()
+  const approximateLabel = useApproximateLocationLabel()
   const regionButtonRef = useRef<HTMLButtonElement>(null)
   const { openModal } = useCheckRegionState(regionButtonRef)
 
@@ -23,7 +25,7 @@ function RegionButton({ icon, label }: { icon: string; label: string }) {
         ? city
           ? `${textToTitleCase(city)}, ${postalCode}`
           : postalCode
-        : label}
+        : (approximateLabel ?? label)}
     </UIButton>
   )
 }
