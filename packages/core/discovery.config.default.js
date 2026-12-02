@@ -183,7 +183,10 @@ module.exports = {
   deliveryPromise: {
     enabled: false,
     mandatory: false,
-    // Uses the CDN-inferred postal code as a last-resort Delivery Promise location
+    // Uses the CDN-inferred postal code as a last-resort Delivery Promise location.
+    // Takes effect only with `enabled: true`, `mandatory: false` and no default
+    // `session.postalCode`. The CDN must forward the CloudFront-Viewer-Country
+    // and CloudFront-Viewer-Postal-Code headers on /api/graphql.
     inferredLocation: { enabled: false },
   },
 
