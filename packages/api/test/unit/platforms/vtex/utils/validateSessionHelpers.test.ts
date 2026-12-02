@@ -827,6 +827,33 @@ describe('resolveInferredLocation', () => {
     expect(address).not.toHaveBeenCalled()
   })
 
+  it.each(['true', 1])(
+    'reports mandatory for the truthy flag %j, as core reads it',
+    async (mandatory) => {
+      const { result, address } = await run({
+        config: configWith({ mandatory }),
+      })
+
+      expect(result).toEqual({ outcome: 'mandatory' })
+      expect(address).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['true', 1])(
+    'keeps the enabling flags strict: %j enables nothing',
+    async (value) => {
+      const off = await run({
+        config: configWith({ inferredLocation: { enabled: value } }),
+      })
+      const disabled = await run({ config: configWith({ enabled: value }) })
+
+      expect(off.result).toBeNull()
+      expect(disabled.result).toEqual({ outcome: 'deliveryPromiseDisabled' })
+      expect(off.address).not.toHaveBeenCalled()
+      expect(disabled.address).not.toHaveBeenCalled()
+    }
+  )
+
   it('checks mandatory before the session postal code and still compares', async () => {
     const { result, address } = await run({
       config: configWith({ mandatory: true }),

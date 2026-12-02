@@ -347,7 +347,8 @@ export async function resolveInferredLocation(args: {
     return done('deliveryPromiseDisabled')
   }
 
-  if (readConfig(discoveryConfig, 'deliveryPromise', 'mandatory') === true) {
+  // Truthy, as core reads it to open the blocking modal; the enabling flags stay strict
+  if (Boolean(readConfig(discoveryConfig, 'deliveryPromise', 'mandatory'))) {
     return done('mandatory')
   }
 
