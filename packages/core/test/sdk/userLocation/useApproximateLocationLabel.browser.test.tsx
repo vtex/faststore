@@ -44,6 +44,18 @@ describe('useApproximateLocationLabel (flag on)', () => {
     expect(result.current).toBe('Próximo a São Paulo (São Paulo)')
   })
 
+  it.each(['', '   '])(
+    'falls back to the default text when the CMS text is %j',
+    (approximateLocationLabel) => {
+      mockGetGlobalSettings.mockReturnValue({
+        regionalization: { approximateLocationLabel },
+      })
+      const { result } = renderHook(() => useApproximateLocationLabel())
+
+      expect(result.current).toBe('Near São Paulo')
+    }
+  )
+
   it.each([
     ['no key', { city: 'x', locationKey: null, postalCode: null }],
     ['no city', { city: null, locationKey: 'k', postalCode: null }],

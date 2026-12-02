@@ -23,9 +23,9 @@ export function useApproximateLocationLabel(): string | null {
     return null
   }
 
-  const text =
-    regionalization?.approximateLocationLabel ??
-    DEFAULT_APPROXIMATE_LOCATION_LABEL
+  // A CMS field saved empty would leave the region button without text
+  const cmsText = regionalization?.approximateLocationLabel
+  const text = cmsText?.trim() ? cmsText : DEFAULT_APPROXIMATE_LOCATION_LABEL
 
   return text.replaceAll('%s', textToTitleCase(city))
 }
