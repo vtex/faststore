@@ -183,6 +183,8 @@ module.exports = {
   deliveryPromise: {
     enabled: false,
     mandatory: false,
+    // Uses the CDN-inferred postal code as a last-resort Delivery Promise location
+    inferredLocation: { enabled: false },
   },
 
   experimental: {
