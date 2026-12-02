@@ -1,19 +1,30 @@
+import type { CartPriceLine } from './priceLine'
+
 type MockableCartItem = {
   price: number
   priceWithTaxes: number
-  priceState?: {
-    available: boolean
-    reasonKey?: string | null
-  } | null
+  priceState?: CartPriceLine['priceState']
 }
 
-export type PriceMockName = 'missing' | 'unavailable' | 'gift' | 'priced'
+export const PRICE_MOCK_NAMES = [
+  'missing',
+  'unavailable',
+  'gift',
+  'priced',
+  'pdp-divergence',
+] as const
+
+export type PriceMockName = (typeof PRICE_MOCK_NAMES)[number]
+
+const isPriceMockName = (value: string | null): value is PriceMockName =>
+  PRICE_MOCK_NAMES.some((name) => name === value)
 
 // Local validation only. In the browser console, then reload:
 // localStorage.setItem('fsPriceMock', 'missing')
 // localStorage.setItem('fsPriceMock', 'unavailable')
 // localStorage.setItem('fsPriceMock', 'gift')
 // localStorage.setItem('fsPriceMock', 'priced')
+// localStorage.setItem('fsPriceMock', 'pdp-divergence')
 // localStorage.removeItem('fsPriceMock')
 export const readPriceMock = (): PriceMockName | null => {
   if (process.env.NODE_ENV === 'production') {
@@ -26,12 +37,7 @@ export const readPriceMock = (): PriceMockName | null => {
 
   const value = window.localStorage.getItem('fsPriceMock')
 
-  if (
-    value === 'missing' ||
-    value === 'unavailable' ||
-    value === 'gift' ||
-    value === 'priced'
-  ) {
+  if (isPriceMockName(value)) {
     return value
   }
 
@@ -65,6 +71,10 @@ const applyOne = <T extends MockableCartItem>(
       priceWithTaxes: 0,
       priceState: { available: true, reasonKey: null },
     }
+  }
+
+  if (mock === 'pdp-divergence') {
+    return item
   }
 
   return {

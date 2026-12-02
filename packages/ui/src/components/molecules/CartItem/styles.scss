@@ -31,6 +31,10 @@
   --fs-cart-item-skus-column-gap          : var(--fs-spacing-1);
   --fs-cart-item-skus-row-gap             : var(--fs-spacing-0);
 
+  // Price notice
+  --fs-cart-item-price-notice-text-size   : var(--fs-text-size-legend);
+  --fs-cart-item-price-notice-text-color  : var(--fs-color-text);
+
   // --------------------------------------------------------
   // Structural Styles
   // --------------------------------------------------------
@@ -104,6 +108,13 @@
       border-top-left-radius: 0;
       border-top-right-radius: 0;
     }
+  }
+
+  [data-fs-cart-item-price-notice] {
+    width: 100%;
+    padding-inline: var(--fs-cart-item-padding);
+    font-size: var(--fs-cart-item-price-notice-text-size);
+    color: var(--fs-cart-item-price-notice-text-color);
   }
 
   // --------------------------------------------------------

@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 
 import { Skeleton as UISkeleton } from '@faststore/ui'
 import type { ProductDetailsFragment_ProductFragment } from '@generated/graphql'
@@ -9,6 +9,7 @@ import {
   presentDiscoveryOffer,
   type DiscoveryPriceState,
 } from 'src/sdk/cart/discoveryPrice'
+import { rememberShownPrice } from 'src/sdk/cart/shownPrice'
 import { useBuyButton } from 'src/sdk/cart/useBuyButton'
 import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
 
@@ -133,6 +134,15 @@ function ProductDetailsSettings({
   const sellingPrice = taxesConfiguration?.usePriceWithTaxes
     ? presented.spotWithTaxes
     : presented.spot
+
+  useEffect(() => {
+    if (outOfStock || isValidating) {
+      return
+    }
+
+    rememberShownPrice(sku, presented.canBuy ? sellingPrice : null)
+  }, [isValidating, outOfStock, presented.canBuy, sellingPrice, sku])
+
   const listingPrice =
     (taxesConfiguration?.usePriceWithTaxes ? listPriceWithTaxes : listPrice) *
     multiplier

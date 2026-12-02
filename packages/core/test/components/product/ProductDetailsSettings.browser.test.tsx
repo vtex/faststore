@@ -53,6 +53,11 @@ vi.mock('src/sdk/overrides/OverrideContext', async () => {
 })
 
 import ProductDetailsSettings from 'src/components/ui/ProductDetails/ProductDetailsSettings'
+import {
+  clearShownPrices,
+  previousShownPrice,
+  rememberShownPrice,
+} from 'src/sdk/cart/shownPrice'
 
 const product = ({
   availability = 'https://schema.org/InStock',
@@ -60,6 +65,7 @@ const product = ({
   priceWithTaxes = 12,
   listPrice = 20,
   listPriceWithTaxes = 22,
+  unitMultiplier = 1,
   priceState = {
     available: false,
     reasonKey: 'PRICE_REQUIRES_LOGIN',
@@ -69,7 +75,7 @@ const product = ({
     id: 'p-1',
     sku: 'sku-1',
     gtin: 'gtin-1',
-    unitMultiplier: 1,
+    unitMultiplier,
     name: 'Camera',
     brand: { name: 'Brand' },
     isVariantOf: {
@@ -96,22 +102,33 @@ const product = ({
     },
   }) as never
 
-const renderSettings = (value = product()) =>
+const renderSettings = (
+  value = product(),
+  options: {
+    isValidating?: boolean
+    taxesConfiguration?: {
+      usePriceWithTaxes?: boolean
+      taxesLabel?: string
+    }
+  } = {}
+) =>
   render(
     <ProductDetailsSettings
       product={value}
       buyButtonTitle="Buy"
       buyButtonIcon={{ alt: 'Buy', icon: 'ShoppingCart' }}
-      isValidating={false}
+      isValidating={options.isValidating ?? false}
       quantity={1}
       setQuantity={() => {}}
       notAvailableButtonTitle="Unavailable"
+      taxesConfiguration={options.taxesConfiguration}
     />
   )
 
 beforeEach(() => {
   buyOnClick.mockClear()
   window.localStorage.removeItem('fsPriceMock')
+  clearShownPrices()
 })
 
 describe('ProductDetailsSettings discovery price', () => {
@@ -171,5 +188,64 @@ describe('ProductDetailsSettings discovery price', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByText('Calculating')).not.toBeInTheDocument()
     expect(screen.queryByTestId('buy-button')).not.toBeInTheDocument()
+  })
+})
+
+describe('ProductDetailsSettings shown price', () => {
+  const available = { available: true, reasonKey: null }
+
+  it('drops a stored number when the slot shows the unavailable phrase', () => {
+    rememberShownPrice('sku-1', 10)
+
+    renderSettings()
+
+    expect(previousShownPrice('sku-1', 10, null)).toBeUndefined()
+  })
+
+  it('stores 10 when the available price has unit multiplier 1', () => {
+    renderSettings(product({ price: 10, priceState: available }))
+
+    expect(previousShownPrice('sku-1', 0, null)).toBe(10)
+  })
+
+  it('stores priceWithTaxes when the slot uses taxes', () => {
+    renderSettings(
+      product({ price: 10, priceWithTaxes: 12, priceState: available }),
+      { taxesConfiguration: { usePriceWithTaxes: true } }
+    )
+
+    expect(previousShownPrice('sku-1', 0, null)).toBe(12)
+  })
+
+  it('stores the price times the unit multiplier', () => {
+    renderSettings(
+      product({ price: 10, unitMultiplier: 2, priceState: available })
+    )
+
+    expect(previousShownPrice('sku-1', 0, null)).toBe(20)
+  })
+
+  it('keeps a stored 10 when the product is out of stock', () => {
+    rememberShownPrice('sku-1', 10)
+
+    renderSettings(
+      product({
+        availability: 'https://schema.org/OutOfStock',
+        price: 99,
+        priceState: available,
+      })
+    )
+
+    expect(previousShownPrice('sku-1', 0, null)).toBe(10)
+  })
+
+  it('keeps a stored 10 while the PDP is validating', () => {
+    rememberShownPrice('sku-1', 10)
+
+    renderSettings(product({ price: 99, priceState: available }), {
+      isValidating: true,
+    })
+
+    expect(previousShownPrice('sku-1', 0, null)).toBe(10)
   })
 })
