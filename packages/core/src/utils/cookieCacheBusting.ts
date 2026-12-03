@@ -39,7 +39,10 @@ const getPostalCode = (): string | null => {
  * postal code, so a key next to a postal code is stale and must not reach `v`.
  */
 const getLocationKey = (): string | null => {
-  if (typeof window === 'undefined' || !storeConfig.deliveryPromise?.enabled) {
+  if (
+    typeof globalThis.window === 'undefined' ||
+    !storeConfig.deliveryPromise?.enabled
+  ) {
     return null
   }
   const session = sessionStore.read() ?? sessionStore.readInitial()

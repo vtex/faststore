@@ -357,7 +357,7 @@ export async function resolveInferredLocation(args: {
   }
 
   // Truthy, as core reads it to open the blocking modal; the enabling flags stay strict
-  if (Boolean(readConfig(discoveryConfig, 'deliveryPromise', 'mandatory'))) {
+  if (readConfig(discoveryConfig, 'deliveryPromise', 'mandatory')) {
     return done('mandatory')
   }
 
@@ -414,17 +414,17 @@ export function reportInferredLocation(
   location: InferredLocation,
   random: () => number = Math.random
 ): void {
-  if (!(random() < INFERENCE_REPORT_RATE)) return
+  if (random() < INFERENCE_REPORT_RATE) {
+    const line = JSON.stringify({
+      event: 'faststore.inferredLocation',
+      rate: INFERENCE_REPORT_RATE,
+      outcome: location.outcome,
+      ...(location.header ? { header: location.header } : {}),
+    })
 
-  const line = JSON.stringify({
-    event: 'faststore.inferredLocation',
-    rate: INFERENCE_REPORT_RATE,
-    outcome: location.outcome,
-    ...(location.header ? { header: location.header } : {}),
-  })
-
-  console.warn(line)
-  OTELLogger('warn', '%s', line)
+    console.warn(line)
+    OTELLogger('warn', '%s', line)
+  }
 }
 
 /**

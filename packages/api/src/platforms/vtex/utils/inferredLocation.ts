@@ -99,7 +99,7 @@ export function matchHeaderToPostalCode(
     return read.status
   }
 
-  const sessionPrefix = postalCode.replace(/\D/g, '').slice(0, PREFIX_LENGTH)
+  const sessionPrefix = postalCode.replaceAll(/\D/g, '').slice(0, PREFIX_LENGTH)
 
   return sessionPrefix === read.prefix ? 'equal' : 'different'
 }
