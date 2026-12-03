@@ -8,6 +8,7 @@ export type GlobalCmsData = {
 }
 
 type RegionalizationCmsData = {
+  approximateLocationLabel?: string
   inputField?: {
     label?: string
     errorMessage?: string

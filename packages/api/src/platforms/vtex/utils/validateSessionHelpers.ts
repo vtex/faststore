@@ -6,6 +6,12 @@ import type {
 import type { Channel } from './channel'
 import { resolveActiveContractDisplayName } from './contract'
 import { getAuthCookie, parseJwt } from './cookies'
+import {
+  type HeaderMatch,
+  inferPostalCode,
+  matchHeaderToPostalCode,
+} from './inferredLocation'
+import { OTELLogger } from '../../../observability/telemetry'
 
 export async function getPreciseLocationData(
   clients: GraphqlContext['clients'],
@@ -33,6 +39,132 @@ export async function getPreciseLocationData(
 
     throw err
   }
+}
+
+export type PostalCodeLookup =
+  | { status: 'recognized'; city: string }
+  | { status: 'notRecognized' }
+  | { status: 'failed' }
+
+export const POSTAL_CODE_LOOKUP = {
+  timeLimitMs: 2_000,
+  answerTtlMs: 60 * 60 * 1_000,
+  failureTtlMs: 60 * 1_000,
+  maxEntries: 10_000,
+} as const
+
+// Kept in insertion order, so the first key is the oldest one stored
+const postalCodeOutcomes = new Map<
+  string,
+  { outcome: PostalCodeLookup; expiresAt: number }
+>()
+const runningPostalCodeLookups = new Map<string, Promise<PostalCodeLookup>>()
+
+const TIME_LIMIT_REACHED = Symbol('timeLimitReached')
+
+function rememberPostalCodeOutcome(key: string, outcome: PostalCodeLookup) {
+  postalCodeOutcomes.delete(key)
+
+  if (postalCodeOutcomes.size >= POSTAL_CODE_LOOKUP.maxEntries) {
+    const oldest = postalCodeOutcomes.keys().next()
+
+    if (!oldest.done) {
+      postalCodeOutcomes.delete(oldest.value)
+    }
+  }
+
+  const ttl =
+    outcome.status === 'failed'
+      ? POSTAL_CODE_LOOKUP.failureTtlMs
+      : POSTAL_CODE_LOOKUP.answerTtlMs
+
+  postalCodeOutcomes.set(key, { outcome, expiresAt: Date.now() + ttl })
+}
+
+/**
+ * Asks Checkout once and never rejects. Adds no log line of its own; a failed
+ * upstream request is logged with its URL by the shared fetch helper, as
+ * every upstream call is.
+ */
+async function askCheckout(
+  clients: GraphqlContext['clients'],
+  country: string,
+  postalCode: string,
+  timeLimitMs: number
+): Promise<PostalCodeLookup> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  try {
+    const answer = clients.commerce.checkout.address({ postalCode, country })
+    // An answer after the limit is discarded; its rejection must not go unhandled
+    answer.catch(() => {})
+
+    const timeLimit = new Promise<typeof TIME_LIMIT_REACHED>((resolve) => {
+      timer = setTimeout(() => resolve(TIME_LIMIT_REACHED), timeLimitMs)
+    })
+    const address = await Promise.race([answer, timeLimit])
+
+    if (address === TIME_LIMIT_REACHED) {
+      return { status: 'failed' }
+    }
+
+    // fetchAPI resolves a 204 to undefined, whatever the declared type
+    return address?.city
+      ? { status: 'recognized', city: address.city }
+      : { status: 'notRecognized' }
+  } catch {
+    return { status: 'failed' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Never rejects. Outcomes are kept per process, keyed by `${country}:${postalCode}`.
+ * The key has no account: one store per process, as `@faststore/core` runs it;
+ * a host serving several accounts from one process would share answers.
+ * `timeLimitMs` is a parameter only so that a test can shorten it.
+ */
+export function lookupPostalCode(
+  clients: GraphqlContext['clients'],
+  country: string,
+  postalCode: string,
+  timeLimitMs: number = POSTAL_CODE_LOOKUP.timeLimitMs
+): Promise<PostalCodeLookup> {
+  const key = `${country}:${postalCode}`
+  const remembered = postalCodeOutcomes.get(key)
+
+  if (remembered && Date.now() <= remembered.expiresAt) {
+    return Promise.resolve(remembered.outcome)
+  }
+
+  const running = runningPostalCodeLookups.get(key)
+
+  if (running) {
+    return running
+  }
+
+  const lookup = askCheckout(clients, country, postalCode, timeLimitMs).then(
+    (outcome) => {
+      // A reset while this lookup ran leaves the memory as the reset left it
+      if (runningPostalCodeLookups.get(key) === lookup) {
+        runningPostalCodeLookups.delete(key)
+        rememberPostalCodeOutcome(key, outcome)
+      }
+
+      return outcome
+    }
+  )
+
+  runningPostalCodeLookups.set(key, lookup)
+
+  return lookup
+}
+
+/** Test helper: empties the memory and the running lookups. */
+export function resetPostalCodeLookups(): void {
+  postalCodeOutcomes.clear()
+  runningPostalCodeLookups.clear()
 }
 
 export function buildSessionSearchParams(
@@ -150,6 +282,149 @@ export function firstNonBlank(...values: unknown[]): string {
   }
 
   return ''
+}
+
+export type InferenceOutcome =
+  | 'applied'
+  | 'deliveryPromiseDisabled'
+  | 'mandatory'
+  | 'defaultPostalCode'
+  | 'sessionPostalCode'
+  | 'b2b'
+  | 'noRule'
+  | 'headerAbsent'
+  | 'headerMalformed'
+  | 'lookupFailed'
+  | 'notRecognized'
+
+export type InferredLocation = {
+  outcome: InferenceOutcome
+  /**
+   * For the report: how the header compares with the session postal code,
+   * set whenever the session has one, whatever the outcome.
+   */
+  header?: HeaderMatch
+  /** Only for `applied`. */
+  postalCode?: string
+  city?: string
+}
+
+function readConfig(config: unknown, ...path: string[]): unknown {
+  let current = config
+
+  for (const key of path) {
+    if (typeof current !== 'object' || current === null) return undefined
+    current = (current as Record<string, unknown>)[key]
+  }
+
+  return current
+}
+
+export function isDeliveryPromiseEnabled(discoveryConfig: unknown): boolean {
+  return readConfig(discoveryConfig, 'deliveryPromise', 'enabled') === true
+}
+
+/** `null` with the flag off. Conditions are checked in the order of `InferenceOutcome`. */
+export async function resolveInferredLocation(args: {
+  clients: GraphqlContext['clients']
+  headers: GraphqlContext['headers'] | undefined
+  discoveryConfig: Record<string, unknown> | undefined
+  session: { postalCode: string; country: string; b2b?: unknown }
+  unitId?: unknown
+}): Promise<InferredLocation | null> {
+  const { clients, discoveryConfig, session } = args
+  const headers = args.headers ?? {}
+
+  if (
+    readConfig(
+      discoveryConfig,
+      'deliveryPromise',
+      'inferredLocation',
+      'enabled'
+    ) !== true
+  ) {
+    return null
+  }
+
+  const header = firstNonBlank(session.postalCode)
+    ? matchHeaderToPostalCode(headers, session.country, session.postalCode)
+    : undefined
+  const done = (outcome: InferenceOutcome): InferredLocation =>
+    header ? { outcome, header } : { outcome }
+
+  if (!isDeliveryPromiseEnabled(discoveryConfig)) {
+    return done('deliveryPromiseDisabled')
+  }
+
+  // Truthy, as core reads it to open the blocking modal; the enabling flags stay strict
+  if (readConfig(discoveryConfig, 'deliveryPromise', 'mandatory')) {
+    return done('mandatory')
+  }
+
+  if (firstNonBlank(readConfig(discoveryConfig, 'session', 'postalCode'))) {
+    return done('defaultPostalCode')
+  }
+
+  if (firstNonBlank(session.postalCode)) {
+    return done('sessionPostalCode')
+  }
+
+  const isB2b =
+    (typeof session.b2b === 'object' && session.b2b !== null) ||
+    firstNonBlank(args.unitId) !== ''
+
+  if (isB2b) {
+    return done('b2b')
+  }
+
+  const inferred = inferPostalCode(headers, session.country)
+
+  if (inferred.status !== 'ok') {
+    return done(inferred.status)
+  }
+
+  const lookup = await lookupPostalCode(
+    clients,
+    session.country,
+    inferred.postalCode
+  )
+
+  if (lookup.status === 'failed') {
+    return done('lookupFailed')
+  }
+
+  if (lookup.status === 'notRecognized') {
+    return done('notRecognized')
+  }
+
+  return {
+    outcome: 'applied',
+    postalCode: inferred.postalCode,
+    city: lookup.city,
+  }
+}
+
+export const INFERENCE_REPORT_RATE = 0.1
+
+/**
+ * Writes the outcome, and the header comparison when set, as one JSON line
+ * for one validation in ten. The line carries no postal code or city.
+ */
+export function reportInferredLocation(
+  location: InferredLocation,
+  random: () => number = Math.random
+): void {
+  if (random() < INFERENCE_REPORT_RATE) {
+    const line = JSON.stringify({
+      event: 'faststore.inferredLocation',
+      rate: INFERENCE_REPORT_RATE,
+      outcome: location.outcome,
+      ...(location.header ? { header: location.header } : {}),
+    })
+
+    console.warn(line)
+    OTELLogger('warn', '%s', line)
+  }
 }
 
 /**

@@ -127,4 +127,64 @@ describe('useCreateUseGalleryPage with deliveryPromise enabled', () => {
       expect.objectContaining({ doNotRun: false })
     )
   })
+
+  it('scopes an approximate session by the location key and re-fetches the SSG page', () => {
+    mockUseSession.mockReturnValue({
+      postalCode: '',
+      locationKey: 'loc-key-1',
+      b2b: null,
+      isValidating: false,
+    })
+    mockUseLocalizedVariables.mockReturnValue(serverManyProductsVariables)
+    mockUseQuery.mockReturnValue({ data: null })
+
+    renderFirstGalleryPage()
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        ...serverManyProductsVariables,
+        _postalCode: '',
+        _location: 'loc-key-1',
+      },
+      expect.objectContaining({ doNotRun: false })
+    )
+  })
+
+  it('does not send the location key when the session has a postal code', () => {
+    mockUseSession.mockReturnValue({
+      postalCode: '01310-100',
+      locationKey: 'loc-key-1',
+      b2b: null,
+      isValidating: false,
+    })
+    mockUseLocalizedVariables.mockReturnValue(serverManyProductsVariables)
+    mockUseQuery.mockReturnValue({ data: null })
+
+    renderFirstGalleryPage()
+
+    const variables = mockUseQuery.mock.calls[0][1]
+    expect(variables).not.toHaveProperty('_location')
+    expect(variables._postalCode).toBe('01310-100')
+  })
+
+  it('keeps reusing the SSG page when there is no location key', () => {
+    mockUseSession.mockReturnValue({
+      postalCode: '',
+      locationKey: null,
+      b2b: null,
+      isValidating: false,
+    })
+    mockUseLocalizedVariables.mockReturnValue(serverManyProductsVariables)
+    mockUseQuery.mockReturnValue({ data: null })
+
+    const { result } = renderFirstGalleryPage()
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.anything(),
+      { ...serverManyProductsVariables, _postalCode: '' },
+      expect.objectContaining({ doNotRun: true })
+    )
+    expect(result.current.data).toBe(initialPages)
+  })
 })

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel } from '../../../../../src/platforms/vtex/utils/channel'
 
 const getAuthCookie = vi.fn(() => '')
@@ -16,12 +16,31 @@ vi.mock('../../../../../src/platforms/vtex/utils/cookies', async () => {
   }
 })
 
+const otelLogger = vi.fn()
+
+vi.mock('../../../../../src/observability/telemetry', async () => {
+  const actual = await vi.importActual<
+    typeof import('../../../../../src/observability/telemetry')
+  >('../../../../../src/observability/telemetry')
+
+  return {
+    ...actual,
+    OTELLogger: (...args: unknown[]) => otelLogger(...args),
+  }
+})
+
 const {
   buildB2bSession,
   buildMarketingData,
   buildPersonFromProfile,
   buildSessionSearchParams,
   getPreciseLocationData,
+  INFERENCE_REPORT_RATE,
+  lookupPostalCode,
+  POSTAL_CODE_LOOKUP,
+  reportInferredLocation,
+  resetPostalCodeLookups,
+  resolveInferredLocation,
   resolveJwtClaims,
   resolveSellerInRegion,
 } = await import(
@@ -365,6 +384,263 @@ describe('getPreciseLocationData', () => {
   })
 })
 
+describe('lookupPostalCode', () => {
+  const HOUR = 60 * 60 * 1_000
+  const MINUTE = 60 * 1_000
+  const recognized = { status: 'recognized', city: 'São Paulo' }
+  const notRecognized = { status: 'notRecognized' }
+  const failed = { status: 'failed' }
+
+  const clientsWith = (address: ReturnType<typeof vi.fn>) =>
+    ({ commerce: { checkout: { address } } }) as any
+
+  beforeEach(() => {
+    // The memory is module state shared by every test in this file
+    resetPostalCodeLookups()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('returns the city of a recognized postal code and remembers it for an hour', async () => {
+    const address = vi.fn().mockResolvedValue({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledWith({
+      postalCode: '01310-000',
+      country: 'BRA',
+    })
+
+    vi.advanceTimersByTime(HOUR)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledTimes(1)
+  })
+
+  it('remembers for an hour a postal code Checkout answers without a city', async () => {
+    const address = vi.fn().mockResolvedValue({ city: '' })
+    const clients = clientsWith(address)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(notRecognized)
+
+    vi.advanceTimersByTime(HOUR)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(notRecognized)
+    expect(address).toHaveBeenCalledTimes(1)
+  })
+
+  it('looks an answered postal code up again after one hour and one millisecond', async () => {
+    const address = vi
+      .fn()
+      .mockResolvedValueOnce({ city: '' })
+      .mockResolvedValueOnce({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(notRecognized)
+
+    vi.advanceTimersByTime(HOUR + 1)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledTimes(2)
+  })
+
+  it('remembers a rejected lookup as failed for one minute, adding no log of its own', async () => {
+    const address = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockResolvedValueOnce({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(failed)
+    expect(error).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
+    error.mockRestore()
+    warn.mockRestore()
+
+    vi.advanceTimersByTime(MINUTE)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(failed)
+    expect(address).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(1)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledTimes(2)
+  })
+
+  it('fails a lookup that Checkout does not settle within 2,000 ms', async () => {
+    const address = vi.fn(() => new Promise(() => {}))
+    let outcome: unknown
+
+    lookupPostalCode(clientsWith(address), 'BRA', '01310-000').then((value) => {
+      outcome = value
+    })
+
+    await vi.advanceTimersByTimeAsync(1_999)
+    expect(outcome).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(outcome).toEqual(failed)
+  })
+
+  it('keeps the failed outcome for its minute when the answer arrives after the limit', async () => {
+    const address = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve({ city: 'São Paulo' }), 3_000)
+          )
+      )
+      .mockResolvedValueOnce({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+
+    const lookup = lookupPostalCode(clients, 'BRA', '01310-000')
+    await vi.advanceTimersByTimeAsync(2_000)
+    await expect(lookup).resolves.toEqual(failed)
+
+    // The late answer arrives and is discarded
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(failed)
+    expect(address).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(MINUTE)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves no pending timer when Checkout settles within the limit', async () => {
+    const address = vi
+      .fn()
+      .mockResolvedValueOnce({ city: 'São Paulo' })
+      .mockRejectedValueOnce(new Error('unavailable'))
+    const clients = clientsWith(address)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '01310-000')
+    ).resolves.toEqual(recognized)
+    expect(vi.getTimerCount()).toBe(0)
+
+    await expect(
+      lookupPostalCode(clients, 'BRA', '29010-000')
+    ).resolves.toEqual(failed)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('shares a running lookup between calls for the same postal code', async () => {
+    let answer: (value: { city: string }) => void = () => {}
+    const address = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve
+        })
+    )
+    const clients = clientsWith(address)
+
+    const first = lookupPostalCode(clients, 'BRA', '01310-000')
+    const second = lookupPostalCode(clients, 'BRA', '01310-000')
+    answer({ city: 'São Paulo' })
+
+    await expect(first).resolves.toEqual(recognized)
+    await expect(second).resolves.toEqual(recognized)
+    expect(address).toHaveBeenCalledTimes(1)
+  })
+
+  it('looks the same postal code up again under another country', async () => {
+    const address = vi.fn().mockResolvedValue({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+
+    await lookupPostalCode(clients, 'BRA', '01310-000')
+    await lookupPostalCode(clients, 'PRT', '01310-000')
+
+    expect(address).toHaveBeenCalledTimes(2)
+    expect(address).toHaveBeenLastCalledWith({
+      postalCode: '01310-000',
+      country: 'PRT',
+    })
+  })
+
+  it('forgets the oldest postal code when the memory is full', async () => {
+    const { maxEntries } = POSTAL_CODE_LOOKUP
+    const address = vi.fn().mockResolvedValue({ city: 'São Paulo' })
+    const clients = clientsWith(address)
+    const postalCode = (index: number) => String(index).padStart(8, '0')
+
+    for (let index = 0; index <= maxEntries; index++) {
+      await lookupPostalCode(clients, 'BRA', postalCode(index))
+    }
+    expect(address).toHaveBeenCalledTimes(maxEntries + 1)
+
+    // In this order: looking the first up again would evict the second
+    await lookupPostalCode(clients, 'BRA', postalCode(1))
+    expect(address).toHaveBeenCalledTimes(maxEntries + 1)
+
+    await lookupPostalCode(clients, 'BRA', postalCode(0))
+    expect(address).toHaveBeenCalledTimes(maxEntries + 2)
+    expect(address).toHaveBeenLastCalledWith({
+      postalCode: postalCode(0),
+      country: 'BRA',
+    })
+  })
+
+  it('lets no rejection that arrives after the limit go unhandled', async () => {
+    // Real timers, so that Node gets the chance to report the rejection
+    vi.useRealTimers()
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+
+    try {
+      const address = vi.fn(
+        () =>
+          new Promise((_resolve, reject) =>
+            setTimeout(() => reject(new Error('late')), 60)
+          )
+      )
+
+      await expect(
+        lookupPostalCode(clientsWith(address), 'BRA', '01310-000', 20)
+      ).resolves.toEqual(failed)
+
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise((resolve) => setImmediate(resolve))
+
+      expect(address).toHaveBeenCalledTimes(1)
+      expect(unhandled).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', unhandled)
+    }
+  })
+})
+
 describe('resolveSellerInRegion', () => {
   it('skips the region lookup without a seller or location', async () => {
     const region = vi.fn()
@@ -455,5 +731,230 @@ describe('resolveJwtClaims', () => {
     })
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
+  })
+})
+
+describe('resolveInferredLocation', () => {
+  const headers = {
+    'cloudfront-viewer-country': 'BR',
+    'cloudfront-viewer-postal-code': '01310',
+  }
+  const configWith = (
+    deliveryPromise: Record<string, unknown> = {},
+    session: Record<string, unknown> = { postalCode: null }
+  ) => ({
+    deliveryPromise: {
+      enabled: true,
+      mandatory: false,
+      inferredLocation: { enabled: true },
+      ...deliveryPromise,
+    },
+    session,
+  })
+  const run = async (
+    overrides: {
+      config?: Record<string, unknown> | undefined
+      headers?: Record<string, string>
+      session?: Record<string, unknown>
+      unitId?: unknown
+      address?: ReturnType<typeof vi.fn>
+    } = {}
+  ) => {
+    const address =
+      overrides.address ?? vi.fn().mockResolvedValue({ city: 'São Paulo' })
+    const clients = { commerce: { checkout: { address } } } as any
+    const result = await resolveInferredLocation({
+      clients,
+      headers: overrides.headers ?? headers,
+      discoveryConfig: 'config' in overrides ? overrides.config : configWith(),
+      session: { postalCode: '', country: 'BRA', ...overrides.session },
+      unitId: overrides.unitId,
+    })
+
+    return { result, address }
+  }
+
+  beforeEach(() => {
+    resetPostalCodeLookups()
+  })
+
+  it('applies the inference in the base case', async () => {
+    const { result, address } = await run()
+
+    expect(result).toEqual({
+      outcome: 'applied',
+      postalCode: '01310-000',
+      city: 'São Paulo',
+    })
+    expect(result).not.toHaveProperty('header')
+    expect(address).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['flag off', { inferredLocation: { enabled: false } }],
+    ['flag missing', { inferredLocation: undefined }],
+  ])('returns null with the %s', async (_name, deliveryPromise) => {
+    const { result, address } = await run({
+      config: configWith(deliveryPromise),
+    })
+
+    expect(result).toBeNull()
+    expect(address).not.toHaveBeenCalled()
+  })
+
+  it('returns null without a discovery config', async () => {
+    const { result, address } = await run({ config: undefined })
+
+    expect(result).toBeNull()
+    expect(address).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['deliveryPromiseDisabled', { config: configWith({ enabled: false }) }],
+    ['mandatory', { config: configWith({ mandatory: true }) }],
+    [
+      'defaultPostalCode',
+      { config: configWith({}, { postalCode: '04538-132' }) },
+    ],
+    ['b2b', { session: { b2b: {} } }],
+    ['b2b', { unitId: 'u1' }],
+    ['noRule', { headers: { ...headers, 'cloudfront-viewer-country': 'US' } }],
+    ['headerAbsent', { headers: {} }],
+    [
+      'headerMalformed',
+      { headers: { ...headers, 'cloudfront-viewer-postal-code': '0131' } },
+    ],
+  ])('reports %s without asking Checkout', async (outcome, overrides) => {
+    const { result, address } = await run(overrides)
+
+    expect(result).toEqual({ outcome })
+    expect(address).not.toHaveBeenCalled()
+  })
+
+  it('reports sessionPostalCode with the header comparison', async () => {
+    const { result, address } = await run({
+      session: { postalCode: '01310-100' },
+    })
+
+    expect(result).toEqual({ outcome: 'sessionPostalCode', header: 'equal' })
+    expect(address).not.toHaveBeenCalled()
+  })
+
+  it.each(['true', 1])(
+    'reports mandatory for the truthy flag %j, as core reads it',
+    async (mandatory) => {
+      const { result, address } = await run({
+        config: configWith({ mandatory }),
+      })
+
+      expect(result).toEqual({ outcome: 'mandatory' })
+      expect(address).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['true', 1])(
+    'keeps the enabling flags strict: %j enables nothing',
+    async (value) => {
+      const off = await run({
+        config: configWith({ inferredLocation: { enabled: value } }),
+      })
+      const disabled = await run({ config: configWith({ enabled: value }) })
+
+      expect(off.result).toBeNull()
+      expect(disabled.result).toEqual({ outcome: 'deliveryPromiseDisabled' })
+      expect(off.address).not.toHaveBeenCalled()
+      expect(disabled.address).not.toHaveBeenCalled()
+    }
+  )
+
+  it('checks mandatory before the session postal code and still compares', async () => {
+    const { result, address } = await run({
+      config: configWith({ mandatory: true }),
+      session: { postalCode: '04538-132' },
+    })
+
+    expect(result).toEqual({ outcome: 'mandatory', header: 'different' })
+    expect(address).not.toHaveBeenCalled()
+  })
+
+  it('reports lookupFailed when Checkout rejects', async () => {
+    const { result } = await run({
+      address: vi.fn().mockRejectedValue(new Error('down')),
+    })
+
+    expect(result).toEqual({ outcome: 'lookupFailed' })
+  })
+
+  it('reports notRecognized when Checkout answers without a city', async () => {
+    const { result } = await run({
+      address: vi.fn().mockResolvedValue({ city: '' }),
+    })
+
+    expect(result).toEqual({ outcome: 'notRecognized' })
+  })
+})
+
+describe('reportInferredLocation', () => {
+  let warn: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    otelLogger.mockClear()
+  })
+
+  afterEach(() => {
+    warn.mockRestore()
+  })
+
+  it('passes the same line to the diagnostics logger', () => {
+    reportInferredLocation({ outcome: 'b2b' }, () => 0)
+
+    expect(otelLogger).toHaveBeenCalledTimes(1)
+    expect(otelLogger).toHaveBeenCalledWith('warn', '%s', warn.mock.calls[0][0])
+  })
+
+  it('writes one JSON line for a sampled validation', () => {
+    reportInferredLocation(
+      { outcome: 'sessionPostalCode', header: 'equal' },
+      () => 0.05
+    )
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(warn.mock.calls[0][0] as string)).toEqual({
+      event: 'faststore.inferredLocation',
+      rate: INFERENCE_REPORT_RATE,
+      outcome: 'sessionPostalCode',
+      header: 'equal',
+    })
+    expect(INFERENCE_REPORT_RATE).toBe(0.1)
+  })
+
+  it('omits header when absent', () => {
+    reportInferredLocation({ outcome: 'b2b' }, () => 0)
+
+    expect(Object.keys(JSON.parse(warn.mock.calls[0][0] as string))).toEqual([
+      'event',
+      'rate',
+      'outcome',
+    ])
+  })
+
+  it.each([0.1, 0.9])('writes nothing when random returns %s', (value) => {
+    reportInferredLocation({ outcome: 'b2b' }, () => value)
+
+    expect(warn).not.toHaveBeenCalled()
+    expect(otelLogger).not.toHaveBeenCalled()
+  })
+
+  it('never carries the postal code or the city', () => {
+    reportInferredLocation(
+      { outcome: 'applied', postalCode: '01310-000', city: 'São Paulo' },
+      () => 0
+    )
+
+    const line = warn.mock.calls[0][0] as string
+
+    expect(line).not.toContain('01310')
+    expect(line).not.toContain('São Paulo')
   })
 })

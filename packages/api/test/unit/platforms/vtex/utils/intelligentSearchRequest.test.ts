@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildIntelligentSearchRequest,
+  getSegmentShippingFacets,
   parseSegmentCookie,
   type IntelligentSearchFacet,
 } from '../../../../../src/platforms/vtex/utils/intelligentSearchRequest'
@@ -659,4 +660,26 @@ describe('buildIntelligentSearchRequest', () => {
       ).toThrow(/delivery location/i)
     })
   })
+})
+
+describe('getSegmentShippingFacets', () => {
+  it('returns the shipping facets and leaves the others out', () => {
+    const facets =
+      'zip-code=01310-000;country=BRA;coordinates=-46.6555,-23.5614;deliveryZonesHash=abc;pickupPointsHash=def;productClusterIds=1'
+
+    expect(getSegmentShippingFacets({ facets })).toEqual({
+      'zip-code': '01310-000',
+      country: 'BRA',
+      coordinates: '-46.6555,-23.5614',
+      deliveryZonesHash: 'abc',
+      pickupPointsHash: 'def',
+    })
+  })
+
+  it.each([[{}], [{ facets: null }], [null], ['text']])(
+    'returns {} for %j',
+    (segment) => {
+      expect(getSegmentShippingFacets(segment)).toEqual({})
+    }
+  )
 })

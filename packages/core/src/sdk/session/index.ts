@@ -95,6 +95,7 @@ export const mutation = gql(`
         utmiPart
       }
       refreshAfter
+      locationKey
     }
   }
 `)

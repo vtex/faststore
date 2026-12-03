@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockRead = vi.fn()
 const mockReadInitial = vi.fn()
@@ -27,6 +27,7 @@ vi.mock('src/sdk/session', () => ({
 import {
   getClientCacheBustingValue,
   STORAGE_KEY_CACHE_BUST_LAST_VALUE,
+  STORAGE_KEY_LOCATION_KEY,
   STORAGE_KEY_PERSON_ID,
   STORAGE_KEY_POSTAL_CODE,
 } from '../../src/utils/cookieCacheBusting'
@@ -34,13 +35,16 @@ import {
 const setSession = ({
   personId = null,
   postalCode = null,
+  locationKey,
 }: {
   personId?: string | null
   postalCode?: string | null
+  locationKey?: string | null
 }) => {
   const session = {
     person: personId ? { id: personId } : null,
     postalCode,
+    ...(locationKey !== undefined && { locationKey }),
   }
   mockRead.mockReturnValue(session)
   mockReadInitial.mockReturnValue(session)
@@ -223,6 +227,106 @@ describe('cookieCacheBusting', () => {
       const result = getClientCacheBustingValue()
 
       expect(result).toBe('1700000004000::user-id-1::24230220')
+    })
+  })
+
+  describe('location key (approximate session)', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('should use the key itself as the value, on the first and on a repeated call', () => {
+      setSession({ locationKey: 'key-a' })
+      const nowSpy = vi.spyOn(Date, 'now')
+
+      expect(getClientCacheBustingValue()).toBe('key-a')
+      expect(getClientCacheBustingValue()).toBe('key-a')
+      expect(nowSpy).not.toHaveBeenCalled()
+    })
+
+    it('should give the same value to two browsers with the same key', () => {
+      setSession({ locationKey: 'key-a' })
+      const first = getClientCacheBustingValue()
+
+      sessionStorage.clear()
+      const second = getClientCacheBustingValue()
+
+      expect(second).toBe(first)
+    })
+
+    it('should return the new key when the key changes', () => {
+      setSession({ locationKey: 'key-a' })
+      expect(getClientCacheBustingValue()).toBe('key-a')
+
+      setSession({ locationKey: 'key-b' })
+      expect(getClientCacheBustingValue()).toBe('key-b')
+    })
+
+    it('should combine timestamp, person and key, and rebuild when the key changes', () => {
+      setSession({ personId: 'user-id-1', locationKey: 'key-a' })
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1700000005000)
+
+      expect(getClientCacheBustingValue()).toBe(
+        '1700000005000::user-id-1::key-a'
+      )
+      expect(getClientCacheBustingValue()).toBe(
+        '1700000005000::user-id-1::key-a'
+      )
+
+      nowSpy.mockReturnValue(1700000006000)
+      setSession({ personId: 'user-id-1', locationKey: 'key-b' })
+
+      expect(getClientCacheBustingValue()).toBe(
+        '1700000006000::user-id-1::key-b'
+      )
+    })
+
+    it('should get a fresh timestamp when the same person returns after key-only', () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(1700000007000)
+      setSession({ personId: 'user-id-1', locationKey: 'key-a' })
+      const first = getClientCacheBustingValue()
+
+      setSession({ locationKey: 'key-a' })
+      expect(getClientCacheBustingValue()).toBe('key-a')
+      expect(sessionStorage.getItem(STORAGE_KEY_PERSON_ID)).toBeNull()
+      expect(sessionStorage.getItem(STORAGE_KEY_POSTAL_CODE)).toBeNull()
+      expect(sessionStorage.getItem(STORAGE_KEY_LOCATION_KEY)).toBeNull()
+      expect(
+        sessionStorage.getItem(STORAGE_KEY_CACHE_BUST_LAST_VALUE)
+      ).toBeNull()
+
+      vi.setSystemTime(1700000008000)
+      setSession({ personId: 'user-id-1', locationKey: 'key-a' })
+      const last = getClientCacheBustingValue()
+
+      expect(first).toBe('1700000007000::user-id-1::key-a')
+      expect(last).toBe('1700000008000::user-id-1::key-a')
+      expect(Number(last?.split('::')[0])).toBeGreaterThan(
+        Number(first?.split('::')[0])
+      )
+    })
+
+    it('should return the bare key after a postal code goes away', () => {
+      vi.spyOn(Date, 'now').mockReturnValue(1700000009000)
+      setSession({ postalCode: '24230220' })
+      expect(getClientCacheBustingValue()).toBe('1700000009000::24230220')
+
+      setSession({ locationKey: 'key-a' })
+      expect(getClientCacheBustingValue()).toBe('key-a')
+    })
+
+    it('should ignore a stale key when the session has a postal code', () => {
+      setSession({ postalCode: '24230220', locationKey: 'stale-key' })
+      vi.spyOn(Date, 'now').mockReturnValue(1700000010000)
+
+      expect(getClientCacheBustingValue()).toBe('1700000010000::24230220')
+    })
+
+    it('should return null for a session without the locationKey property', () => {
+      setSession({})
+
+      expect(getClientCacheBustingValue()).toBeNull()
     })
   })
 })
