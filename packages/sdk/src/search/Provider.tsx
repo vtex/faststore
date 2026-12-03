@@ -34,7 +34,7 @@ type Props = Partial<
 // Layout effects run before the children's passive effects and before paint,
 // so the store is in sync with the props before anything else reads it.
 const useIsomorphicLayoutEffect =
-  typeof window !== 'undefined' ? useLayoutEffect : useEffect
+  typeof globalThis.window === 'undefined' ? useEffect : useLayoutEffect
 
 export const Provider = ({
   children,
