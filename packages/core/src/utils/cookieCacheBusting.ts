@@ -40,7 +40,7 @@ const getPostalCode = (): string | null => {
  */
 const getLocationKey = (): string | null => {
   if (
-    typeof globalThis.window === 'undefined' ||
+    globalThis.window === undefined ||
     !storeConfig.deliveryPromise?.enabled
   ) {
     return null
