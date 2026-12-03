@@ -217,6 +217,13 @@ module.exports = {
     enableRecommendations: false,
     /** Package names to transpile (e.g. ['@vtex/components']). Use a non-empty list to enable Next.js transpilation. */
     transpilePackages: [],
+    /**
+     * Package names whose barrel files Next.js should resolve to only the
+     * modules a page imports (e.g. ['my-icons']). Use it for packages that
+     * re-export everything from an index file without `sideEffects: false`,
+     * such as some icon libraries. Next.js adds its own default list.
+     */
+    optimizePackageImports: [],
   },
 
   // Text direction: 'ltr' (left-to-right) or 'rtl' (right-to-left)
