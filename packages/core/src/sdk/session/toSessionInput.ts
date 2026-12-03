@@ -1,4 +1,5 @@
 import type { Session } from '@faststore/sdk'
+import type { IStoreSession } from '@generated/graphql'
 
 /** UI-only state that `useSession()` returns next to the session fields. */
 export const SESSION_UI_KEYS = [
@@ -24,4 +25,18 @@ export function toSessionInput(session: Session & SessionUIState): Session {
   }
 
   return input
+}
+
+/**
+ * Returns the session as the `IStoreSession` mutation variable: without the
+ * UI-only state and with `locationKey` present, since the generated input type
+ * lists every nullable field. A session persisted before `locationKey` existed
+ * does not have it, so it is sent as `null`.
+ */
+export function toSessionVariables(
+  session: Session & SessionUIState
+): IStoreSession {
+  const input = toSessionInput(session)
+
+  return { ...input, locationKey: input.locationKey ?? null }
 }

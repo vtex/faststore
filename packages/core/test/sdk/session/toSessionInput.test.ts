@@ -1,7 +1,10 @@
 import type { Session } from '@faststore/sdk'
 import { describe, expect, it } from 'vitest'
 
-import { toSessionInput } from '../../../src/sdk/session/toSessionInput'
+import {
+  toSessionInput,
+  toSessionVariables,
+} from '../../../src/sdk/session/toSessionInput'
 
 const session: Session = {
   locale: 'en-US',
@@ -39,5 +42,31 @@ describe('toSessionInput', () => {
 
   it('keeps a clean session as is', () => {
     expect(toSessionInput(session)).toEqual(session)
+  })
+})
+
+describe('toSessionVariables', () => {
+  it('sends locationKey as null for a session persisted without it', () => {
+    expect(toSessionVariables(session)).toEqual({
+      ...session,
+      locationKey: null,
+    })
+  })
+
+  it('keeps the locationKey a session has', () => {
+    expect(
+      toSessionVariables({ ...session, locationKey: 'location-key' })
+    ).toEqual({ ...session, locationKey: 'location-key' })
+  })
+
+  it('drops the UI state, as toSessionInput does', () => {
+    expect(
+      toSessionVariables({
+        ...session,
+        isValidating: false,
+        isSessionReady: true,
+        hasValidated: true,
+      })
+    ).toEqual({ ...session, locationKey: null })
   })
 })
