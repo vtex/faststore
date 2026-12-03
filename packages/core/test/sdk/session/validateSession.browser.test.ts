@@ -65,7 +65,11 @@ describe('validateSession', () => {
     } as Session)
 
     expect(mockRequest).toHaveBeenCalledTimes(1)
-    expect(mockRequest.mock.calls[0][1].session).toStrictEqual(session)
+    // The input type requires `locationKey`; a session without it sends null
+    expect(mockRequest.mock.calls[0][1].session).toStrictEqual({
+      ...session,
+      locationKey: null,
+    })
   })
 })
 
