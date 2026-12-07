@@ -32,6 +32,13 @@ type HeaderRead =
   | { status: 'ok'; rule: Rule; prefix: string }
   | { status: 'noRule' | 'absent' | 'malformed' }
 
+// Trust boundary: the viewer headers are trusted as the CDN delivers them.
+// Forwarding them to /api/graphql is a per-distribution prerequisite of the
+// flag, and a request that reaches the origin another way can send any value.
+// Such a value only picks the postal code of the requester's own VTEX session,
+// which a shopper can already do by typing one, and Checkout must still
+// recognize it. Cached responses stay keyed by the segment that produced them.
+//
 // Values are compared as they arrive: no trimming, no change of case.
 function readHeaders(
   headers: RequestHeaders,
