@@ -404,3 +404,90 @@ describe('/api/graphql success cache-control', () => {
     )
   })
 })
+
+describe('/api/graphql cache-control for a located segment without v', () => {
+  const originalDeliveryPromiseEnabled = discoveryConfig.deliveryPromise.enabled
+
+  const segmentCookie = (facets: string) =>
+    `vtex_segment=${Buffer.from(
+      JSON.stringify({ channel: '1', facets })
+    ).toString('base64')}`
+
+  const mockExecuteWithCacheControl = (cacheControl?: unknown) => {
+    mockedExecute.mockResolvedValue({
+      data: {},
+      errors: undefined,
+      extensions: { cookies: new Map(), cacheControl },
+    } as never)
+  }
+
+  const cacheControlHeader = (res: ReturnType<typeof createResponse>) =>
+    res.setHeader.mock.calls.find(([name]) => name === 'cache-control')?.[1]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    discoveryConfig.deliveryPromise.enabled = true
+    mockExecuteWithCacheControl()
+  })
+
+  afterEach(() => {
+    discoveryConfig.deliveryPromise.enabled = originalDeliveryPromiseEnabled
+  })
+
+  it('answers private when the segment has a zip-code and the URL has no v', async () => {
+    const req = createRequest()
+    req.headers.cookie = segmentCookie('zip-code=01001-000;country=BRA;')
+    const res = createResponse()
+    await handler(req, res)
+
+    expect(cacheControlHeader(res)).toMatch(/^private, s-maxage=/)
+  })
+
+  it('makes the collected cache-control private in the same case', async () => {
+    mockExecuteWithCacheControl({ scope: 'public', sMaxAge: 120 })
+
+    const req = createRequest()
+    req.headers.cookie = segmentCookie('zip-code=01001-000;country=BRA;')
+    const res = createResponse()
+    await handler(req, res)
+
+    expect(cacheControlHeader(res)).toBe(
+      'private, s-maxage=120, stale-while-revalidate=0'
+    )
+  })
+
+  it('stays public when the URL carries v', async () => {
+    const req = createRequest()
+    req.query.v = 'k1'
+    req.headers.cookie = segmentCookie('zip-code=01001-000;country=BRA;')
+    const res = createResponse()
+    await handler(req, res)
+
+    expect(cacheControlHeader(res)).toMatch(/^public, s-maxage=/)
+  })
+
+  it.each([
+    ['has no zip-code', segmentCookie('country=BRA;')],
+    ['has an empty zip-code', segmentCookie('zip-code=;country=BRA;')],
+    ['does not decode', 'vtex_segment=not-a-segment'],
+    ['is missing', 'other=1'],
+  ])('stays public when the segment %s', async (_case, cookie) => {
+    const req = createRequest()
+    req.headers.cookie = cookie
+    const res = createResponse()
+    await handler(req, res)
+
+    expect(cacheControlHeader(res)).toMatch(/^public, s-maxage=/)
+  })
+
+  it('stays public on a store without Delivery Promise', async () => {
+    discoveryConfig.deliveryPromise.enabled = false
+
+    const req = createRequest()
+    req.headers.cookie = segmentCookie('zip-code=01001-000;country=BRA;')
+    const res = createResponse()
+    await handler(req, res)
+
+    expect(cacheControlHeader(res)).toMatch(/^public, s-maxage=/)
+  })
+})
