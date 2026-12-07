@@ -29,13 +29,13 @@ describe('useApproximateLocationLabel (flag on)', () => {
     })
   })
 
-  it('uses the default text with the city in title case', () => {
+  it('returns null while the CMS has no text, so the store keeps its translated label', () => {
     const { result } = renderHook(() => useApproximateLocationLabel())
 
-    expect(result.current).toBe('Near São Paulo')
+    expect(result.current).toBeNull()
   })
 
-  it('uses the CMS text and replaces every %s', () => {
+  it('uses the CMS text with the city in title case and replaces every %s', () => {
     mockGetGlobalSettings.mockReturnValue({
       regionalization: { approximateLocationLabel: 'Próximo a %s (%s)' },
     })
@@ -45,14 +45,14 @@ describe('useApproximateLocationLabel (flag on)', () => {
   })
 
   it.each(['', '   '])(
-    'falls back to the default text when the CMS text is %j',
+    'returns null when the CMS text is %j',
     (approximateLocationLabel) => {
       mockGetGlobalSettings.mockReturnValue({
         regionalization: { approximateLocationLabel },
       })
       const { result } = renderHook(() => useApproximateLocationLabel())
 
-      expect(result.current).toBe('Near São Paulo')
+      expect(result.current).toBeNull()
     }
   )
 
@@ -61,6 +61,9 @@ describe('useApproximateLocationLabel (flag on)', () => {
     ['no city', { city: null, locationKey: 'k', postalCode: null }],
     ['a postal code', { city: 'x', locationKey: 'k', postalCode: '01310' }],
   ])('returns null with %s', (_, session) => {
+    mockGetGlobalSettings.mockReturnValue({
+      regionalization: { approximateLocationLabel: 'Próximo a %s' },
+    })
     mockUseSession.mockReturnValue(session)
     const { result } = renderHook(() => useApproximateLocationLabel())
 

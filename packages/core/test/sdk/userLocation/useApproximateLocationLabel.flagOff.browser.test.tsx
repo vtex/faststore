@@ -12,7 +12,12 @@ vi.mock('discovery.config', () => ({
 vi.mock('src/sdk/session', () => ({
   useSession: () => ({ city: 'são paulo', locationKey: 'k', postalCode: null }),
 }))
-vi.mock('src/utils/globalSettings', () => ({ getGlobalSettings: () => ({}) }))
+// With CMS text set, so only the flag decides
+vi.mock('src/utils/globalSettings', () => ({
+  getGlobalSettings: () => ({
+    regionalization: { approximateLocationLabel: 'Próximo a %s' },
+  }),
+}))
 
 import { useApproximateLocationLabel } from '../../../src/sdk/userLocation/useApproximateLocationLabel'
 
