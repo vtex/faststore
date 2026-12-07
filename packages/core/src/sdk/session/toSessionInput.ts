@@ -37,10 +37,13 @@ export function toSessionVariables(
   session: Session & SessionUIState
 ): IStoreSession {
   const { locationKey, ...input } = toSessionInput(session)
+  const rest: Omit<IStoreSession, 'locationKey'> = input
 
-  // The GraphQL field is optional; the generated type lists it as required
-  // only because types are generated with `avoidOptionals`
-  return (
-    locationKey == null ? input : { ...input, locationKey }
-  ) as IStoreSession
+  if (locationKey == null) {
+    // The GraphQL field is optional; the generated type lists it as required
+    // only because types are generated with `avoidOptionals`
+    return rest as IStoreSession
+  }
+
+  return { ...rest, locationKey }
 }
