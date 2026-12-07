@@ -46,17 +46,22 @@ describe('toSessionInput', () => {
 })
 
 describe('toSessionVariables', () => {
-  it('sends locationKey as null for a session persisted without it', () => {
-    expect(toSessionVariables(session)).toEqual({
-      ...session,
-      locationKey: null,
-    })
+  // A server without the field rejects it even when null, so a session
+  // without a key sends what it sent before the field existed
+  it('leaves locationKey out for a session persisted without it', () => {
+    expect(toSessionVariables(session)).toStrictEqual(session)
+  })
+
+  it('leaves locationKey out when it is null', () => {
+    expect(toSessionVariables({ ...session, locationKey: null })).toStrictEqual(
+      session
+    )
   })
 
   it('keeps the locationKey a session has', () => {
     expect(
       toSessionVariables({ ...session, locationKey: 'location-key' })
-    ).toEqual({ ...session, locationKey: 'location-key' })
+    ).toStrictEqual({ ...session, locationKey: 'location-key' })
   })
 
   it('drops the UI state, as toSessionInput does', () => {
@@ -67,6 +72,6 @@ describe('toSessionVariables', () => {
         isSessionReady: true,
         hasValidated: true,
       })
-    ).toEqual({ ...session, locationKey: null })
+    ).toStrictEqual(session)
   })
 })

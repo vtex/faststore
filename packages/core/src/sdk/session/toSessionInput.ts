@@ -28,15 +28,19 @@ export function toSessionInput(session: Session & SessionUIState): Session {
 }
 
 /**
- * Returns the session as the `IStoreSession` mutation variable: without the
- * UI-only state and with `locationKey` present, since the generated input type
- * lists every nullable field. A session persisted before `locationKey` existed
- * does not have it, so it is sent as `null`.
+ * Returns the session as the `IStoreSession` mutation variable, without the
+ * UI-only state. `locationKey` is sent only when the session has one: a server
+ * without that input field rejects it even when null, and a session without a
+ * key then sends what it sent before the field existed.
  */
 export function toSessionVariables(
   session: Session & SessionUIState
 ): IStoreSession {
-  const input = toSessionInput(session)
+  const { locationKey, ...input } = toSessionInput(session)
 
-  return { ...input, locationKey: input.locationKey ?? null }
+  // The GraphQL field is optional; the generated type lists it as required
+  // only because types are generated with `avoidOptionals`
+  return (
+    locationKey == null ? input : { ...input, locationKey }
+  ) as IStoreSession
 }
