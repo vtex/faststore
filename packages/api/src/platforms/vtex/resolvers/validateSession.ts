@@ -168,10 +168,11 @@ const locationKeyAfterSessionManager = (
 /**
  * The channel seller after this validation. With an inferred postal code, a
  * failed region lookup keeps the seller, and without coordinates the lookup
- * is kept in process memory. An approximate session validated without the
- * inference keeps its seller too: the VTEX session still holds the synthetic
- * CEP, and a seller once dropped would not come back, since the lookup needs
- * one in the channel. A typed postal code keeps the lookup as it was.
+ * is kept in process memory. An approximate session (no postal code, and a
+ * segment that still holds the synthetic CEP) validated without the inference
+ * keeps its seller too, since a seller once dropped would not come back: the
+ * lookup needs one in the channel. A typed postal code keeps the lookup as it
+ * was.
  */
 const resolveSeller = async ({
   clients,
@@ -336,6 +337,13 @@ export const validateSession = async (
     }
   }
 
+  // Independent of the inference flag: with it off, a segment that already
+  // has a zip-code still gets its key
+  const locationKey =
+    isDeliveryPromiseEnabled(discoveryConfig) && !firstNonBlank(postalCode)
+      ? locationKeyAfterSessionManager(storage, headers?.cookie)
+      : null
+
   const sellerId = await resolveSeller({
     clients,
     channel,
@@ -345,15 +353,9 @@ export const validateSession = async (
     inferredPostalCode: applied?.postalCode,
     geoCoordinates,
     country,
-    isApproximate: !firstNonBlank(postalCode) && !!oldSession.locationKey,
+    // From the segment Session Manager answered, never from the client
+    isApproximate: locationKey !== null,
   })
-
-  // Independent of the inference flag: with it off, a segment that already
-  // has a zip-code still gets its key
-  const locationKey =
-    isDeliveryPromiseEnabled(discoveryConfig) && !firstNonBlank(postalCode)
-      ? locationKeyAfterSessionManager(storage, headers?.cookie)
-      : null
 
   const person = buildPersonFromProfile(profile)
   // A rejection belongs to the shopper it was recorded for: forget it when

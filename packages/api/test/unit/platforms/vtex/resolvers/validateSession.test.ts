@@ -1146,8 +1146,40 @@ describe('validateSession: inferred location and location key', () => {
       expect(JSON.parse(second!.channel!).seller).toBe('seller-a')
     })
 
+    it('keeps the seller when the region lookup with the synthetic CEP and coordinates fails', async () => {
+      const ctx = context()
+      ctx.clients.commerce.checkout.region.mockRejectedValue(
+        new Error('region down')
+      )
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const result = await validateSession(
+        null,
+        {
+          session: {
+            ...sellerSession(),
+            geoCoordinates: { latitude: -23.55, longitude: -46.63 },
+          },
+          search: '',
+        },
+        ctx
+      )
+
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({
+          postalCode: '01310-000',
+          geoCoordinates: { latitude: -23.55, longitude: -46.63 },
+        })
+      )
+      expect(JSON.parse(result!.channel!).seller).toBe('seller-a')
+    })
+
     it('keeps the seller of an approximate session when a validation arrives without the header', async () => {
-      const ctx = context({ headers: {} })
+      // The VTEX session still holds the synthetic CEP
+      const ctx = context({
+        headers: {},
+        cookie: `vtex_segment=${segment(SP_FACETS)}`,
+      })
 
       const result = await validateSession(
         null,
@@ -1157,11 +1189,12 @@ describe('validateSession: inferred location and location key', () => {
 
       expect(sent(ctx).has('postalCode')).toBe(false)
       expect(ctx.clients.commerce.checkout.region).not.toHaveBeenCalled()
-      expect(JSON.parse(result!.channel!).seller).toBe('seller-a')
+      // Unchanged: the client keeps its channel, seller included
+      expect(result).toBeNull()
     })
 
     it('keeps the seller of an approximate session while a failed lookup is remembered', async () => {
-      const ctx = context()
+      const ctx = context({ cookie: `vtex_segment=${segment(SP_FACETS)}` })
       ctx.clients.commerce.checkout.address.mockRejectedValue(
         new Error('checkout down')
       )
@@ -1174,7 +1207,22 @@ describe('validateSession: inferred location and location key', () => {
 
       expect(sent(ctx).has('postalCode')).toBe(false)
       expect(ctx.clients.commerce.checkout.region).not.toHaveBeenCalled()
-      expect(JSON.parse(result!.channel!).seller).toBe('seller-a')
+      // Unchanged: the client keeps its channel, seller included
+      expect(result).toBeNull()
+    })
+
+    it('drops the seller when the client sends a key but the segment has no zip-code', async () => {
+      // e.g. an expired VTEX session, which starts again without a CEP
+      const ctx = context({ headers: {} })
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession('', null, SP_KEY), search: '' },
+        ctx
+      )
+
+      expect(result!.locationKey).toBeNull()
+      expect(JSON.parse(result!.channel!)).not.toHaveProperty('seller')
     })
 
     it('still drops the seller of a session that has no location', async () => {
