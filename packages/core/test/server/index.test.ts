@@ -1,5 +1,5 @@
 import { assertValidSchema } from 'graphql'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import storeConfig from '../../discovery.config'
 import { execute, getEnvelop, getFinalAPISchema } from '../../src/server'
@@ -162,6 +162,49 @@ describe('FastStore GraphQL Layer', () => {
         },
       })
       expect(result.data).toBeDefined()
+    })
+  })
+
+  describe('location flag from @faststore/api', () => {
+    const originalEnabled = storeConfig.deliveryPromise.enabled
+    const located = `vtex_segment=${Buffer.from(
+      JSON.stringify({
+        channel: '1',
+        facets: 'zip-code=01310-000;country=BRA;',
+      })
+    ).toString('base64')}`
+
+    const run = (envelopContext: { headers: {}; v?: unknown }) =>
+      execute(
+        {
+          variables: {},
+          operation: {
+            __meta__: { operationName: 'Probe', operationHash: 'probe' },
+          },
+          query: 'query Probe { __typename }',
+        },
+        envelopContext
+      )
+
+    afterEach(() => {
+      storeConfig.deliveryPromise.enabled = originalEnabled
+    })
+
+    it('returns the flag for a located segment without v', async () => {
+      storeConfig.deliveryPromise.enabled = true
+
+      const result = await run({ headers: { cookie: located } })
+
+      expect(result.extensions.locationOutsideCacheKey).toBe(true)
+      expect(result.extensions.cacheControl).toBeUndefined()
+    })
+
+    it('returns no flag for a request without location', async () => {
+      storeConfig.deliveryPromise.enabled = true
+
+      const result = await run({ headers: {} })
+
+      expect(result.extensions.locationOutsideCacheKey).toBe(false)
     })
   })
 })

@@ -24,7 +24,6 @@ const storeTypeDefs = /* GraphQL */ `
     probeAuth: String @auth
     probeCache: String
       @cacheControl(scope: "private", sMaxAge: 7, staleWhileRevalidate: 11)
-    probePublicCache: String @cacheControl(scope: "public", sMaxAge: 60)
     probeAuthCache: String
       @auth
       @cacheControl(scope: "private", sMaxAge: 7, staleWhileRevalidate: 11)
@@ -37,7 +36,6 @@ const storeResolvers = {
   Query: {
     probeAuth: vi.fn(() => 'auth-ok'),
     probeCache: vi.fn(() => 'cache-ok'),
-    probePublicCache: vi.fn(() => 'public-cache-ok'),
     probeAuthCache: vi.fn(() => 'auth-cache-ok'),
     probeObject: vi.fn(() => ({ secret: 'parent-value' })),
     probeOrders: vi.fn(() => [
@@ -62,13 +60,7 @@ const buildStoreSchema = () => {
 
 const createRunner =
   (schema: GraphQLSchema) =>
-  async (
-    query: string,
-    {
-      authenticated,
-      cacheControl,
-    }: { authenticated: boolean; cacheControl?: Record<string, unknown> }
-  ) => {
+  async (query: string, { authenticated }: { authenticated: boolean }) => {
     validate.mockResolvedValue({
       authStatus: authenticated ? 'Success' : 'Failed',
     })
@@ -79,7 +71,6 @@ const createRunner =
       headers: {},
       storage: {},
       clients: { commerce: { vtexid: { validate } } },
-      ...(cacheControl ? { cacheControl } : {}),
     }
 
     const result = await execute({
@@ -146,20 +137,6 @@ describe('directives on store schema extensions', () => {
       scope: 'private',
       sMaxAge: 7,
       staleWhileRevalidate: 11,
-    })
-  })
-
-  test('@cacheControl keeps a private scope the context starts with', async () => {
-    const { result, ctx } = await run('{ probePublicCache }', {
-      authenticated: false,
-      cacheControl: { scope: 'private' },
-    })
-
-    expect(result.errors).toBeUndefined()
-    expect(ctx.cacheControl).toEqual({
-      scope: 'private',
-      sMaxAge: 60,
-      staleWhileRevalidate: undefined,
     })
   })
 

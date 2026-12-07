@@ -100,6 +100,8 @@ export const execute = async <V extends Maybe<{ [key: string]: unknown }>, D>(
   extensions: {
     cacheControl?: CacheControl
     cookies: Map<string, Record<string, string>> | null
+    /** On a Delivery Promise store, `v` does not name the segment's location. */
+    locationOutsideCacheKey: boolean
   }
 }> => {
   const { operation, variables, query: maybeQuery, locale } = options
@@ -157,6 +159,7 @@ export const execute = async <V extends Maybe<{ [key: string]: unknown }>, D>(
     extensions: {
       cookies: contextValue.storage.cookies,
       cacheControl: contextValue.cacheControl,
+      locationOutsideCacheKey: Boolean(contextValue.locationOutsideCacheKey),
     },
   }
 }

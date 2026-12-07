@@ -405,18 +405,21 @@ describe('/api/graphql success cache-control', () => {
   })
 })
 
-describe('/api/graphql location scope from the API', () => {
-  const mockExecuteWithCacheControl = (cacheControl?: unknown) => {
+describe('/api/graphql location flag from the API', () => {
+  const mockExecute = ({
+    cacheControl,
+    locationOutsideCacheKey = false,
+  }: { cacheControl?: unknown; locationOutsideCacheKey?: boolean } = {}) => {
     mockedExecute.mockResolvedValue({
       data: {},
       errors: undefined,
-      extensions: { cookies: new Map(), cacheControl },
+      extensions: { cookies: new Map(), cacheControl, locationOutsideCacheKey },
     } as never)
   }
 
   beforeEach(() => {
     vi.clearAllMocks()
-    mockExecuteWithCacheControl()
+    mockExecute()
   })
 
   it('passes v to the API, which compares it with the segment', async () => {
@@ -441,15 +444,51 @@ describe('/api/graphql location scope from the API', () => {
     })
   })
 
-  it('answers private when the API starts the scope private', async () => {
-    mockExecuteWithCacheControl({ scope: 'private' })
+  it('answers a flagged GET query private', async () => {
+    mockExecute({ locationOutsideCacheKey: true })
 
     const res = createResponse()
     await handler(createRequest(), res)
 
     expect(res.setHeader).toHaveBeenCalledWith(
       'cache-control',
-      'private, s-maxage=0, stale-while-revalidate=0'
+      expect.stringMatching(/^private, s-maxage=/)
+    )
+  })
+
+  it('makes the collected cache-control of a flagged request private', async () => {
+    mockExecute({
+      cacheControl: { scope: 'public', sMaxAge: 120 },
+      locationOutsideCacheKey: true,
+    })
+
+    const res = createResponse()
+    await handler(createRequest(), res)
+
+    expect(res.setHeader).toHaveBeenCalledWith(
+      'cache-control',
+      'private, s-maxage=120, stale-while-revalidate=0'
+    )
+  })
+
+  it('keeps no-store on a flagged mutation', async () => {
+    mockExecute({ locationOutsideCacheKey: true })
+
+    const req = {
+      ...createRequest(),
+      method: 'POST',
+      body: {
+        operationName: 'SubscribeToNewsletter',
+        operationHash: 'hash',
+        variables: {},
+      },
+    } as unknown as NextApiRequest
+    const res = createResponse()
+    await handler(req, res)
+
+    expect(res.setHeader).toHaveBeenCalledWith(
+      'cache-control',
+      'no-cache, no-store'
     )
   })
 })

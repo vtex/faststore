@@ -23,45 +23,47 @@ const located = `vtex_segment=${Buffer.from(
 ).toString('base64')}`
 const otherKey = locationKeyOf({ 'zip-code': '20040-000', country: 'BRA' })
 
-describe('GraphqlVtexContextFactory cache scope', () => {
-  it('starts private when v names another location than the segment', async () => {
+describe('GraphqlVtexContextFactory location flag', () => {
+  it('flags a v that names another location than the segment', async () => {
     const factory = await GraphqlVtexContextFactory(options({ enabled: true }))
 
     const ctx = factory({ headers: { cookie: located }, v: otherKey })
 
-    expect(ctx.cacheControl).toEqual({ scope: 'private' })
+    expect(ctx.locationOutsideCacheKey).toBe(true)
+    // Mutations keep the no-store core gives operations without directives
+    expect(ctx.cacheControl).toBeUndefined()
   })
 
-  it('starts private for a located segment without v', async () => {
+  it('flags a located segment without v', async () => {
     const factory = await GraphqlVtexContextFactory(options({ enabled: true }))
 
     const ctx = factory({ headers: { cookie: located } })
 
-    expect(ctx.cacheControl).toEqual({ scope: 'private' })
+    expect(ctx.locationOutsideCacheKey).toBe(true)
   })
 
-  it('sets no scope when v is the key of the segment', async () => {
+  it('does not flag a v that is the key of the segment', async () => {
     const factory = await GraphqlVtexContextFactory(options({ enabled: true }))
     const key = locationKeyOf({ 'zip-code': '01310-000', country: 'BRA' })
 
     const ctx = factory({ headers: { cookie: located }, v: key })
 
-    expect(ctx.cacheControl).toBeUndefined()
+    expect(ctx.locationOutsideCacheKey).toBe(false)
   })
 
-  it('sets no scope on a store without Delivery Promise', async () => {
+  it('does not flag on a store without Delivery Promise', async () => {
     const factory = await GraphqlVtexContextFactory(options({ enabled: false }))
 
     const ctx = factory({ headers: { cookie: located }, v: otherKey })
 
-    expect(ctx.cacheControl).toBeUndefined()
+    expect(ctx.locationOutsideCacheKey).toBe(false)
   })
 
-  it('sets no scope for a server-side call without headers', async () => {
+  it('does not flag a server-side call without headers', async () => {
     const factory = await GraphqlVtexContextFactory(options({ enabled: true }))
 
     const ctx = factory({ headers: {} })
 
-    expect(ctx.cacheControl).toBeUndefined()
+    expect(ctx.locationOutsideCacheKey).toBe(false)
   })
 })
