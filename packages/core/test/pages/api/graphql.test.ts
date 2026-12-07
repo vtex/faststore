@@ -466,6 +466,40 @@ describe('/api/graphql cache-control for a located segment without v', () => {
     expect(cacheControlHeader(res)).toMatch(/^public, s-maxage=/)
   })
 
+  it('treats an empty v as no v', async () => {
+    const req = createRequest()
+    req.query.v = ''
+    req.headers.cookie = segmentCookie('zip-code=01001-000;country=BRA;')
+    const res = createResponse()
+    await handler(req, res)
+
+    expect(cacheControlHeader(res)).toMatch(/^private, s-maxage=/)
+  })
+
+  it('leaves POST requests alone, which the CDN does not cache', async () => {
+    mockExecuteWithCacheControl({ scope: 'public', sMaxAge: 120 })
+
+    const req = {
+      ...createRequest(),
+      method: 'POST',
+      body: {
+        operationName: 'ClientShippingSimulationQuery',
+        operationHash: 'hash',
+        variables: {},
+      },
+      headers: {
+        host: 'localhost:3000',
+        cookie: segmentCookie('zip-code=01001-000;country=BRA;'),
+      },
+    } as unknown as NextApiRequest
+    const res = createResponse()
+    await handler(req, res)
+
+    expect(cacheControlHeader(res)).toBe(
+      'public, s-maxage=120, stale-while-revalidate=0'
+    )
+  })
+
   it.each([
     ['has no zip-code', segmentCookie('country=BRA;')],
     ['has an empty zip-code', segmentCookie('zip-code=;country=BRA;')],
