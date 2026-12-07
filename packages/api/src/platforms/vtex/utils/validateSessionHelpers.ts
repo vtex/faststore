@@ -53,33 +53,100 @@ export const POSTAL_CODE_LOOKUP = {
   maxEntries: 10_000,
 } as const
 
-// Kept in insertion order, so the first key is the oldest one stored
-const postalCodeOutcomes = new Map<
-  string,
-  { outcome: PostalCodeLookup; expiresAt: number }
->()
-const runningPostalCodeLookups = new Map<string, Promise<PostalCodeLookup>>()
+interface LookupMemory<T> {
+  lookup(key: string, ask: () => Promise<T>): Promise<T>
+  reset(): void
+}
+
+/**
+ * Per-process memory of an upstream lookup: an outcome is kept for the time
+ * `ttlOf` gives it, at most `maxEntries` keys (the first stored is dropped
+ * first), and callers of a key whose lookup is running wait for that lookup.
+ * `ask` must never reject.
+ */
+function createLookupMemory<T>(ttlOf: (outcome: T) => number): LookupMemory<T> {
+  // Kept in insertion order, so the first key is the oldest one stored
+  const outcomes = new Map<string, { outcome: T; expiresAt: number }>()
+  const running = new Map<string, Promise<T>>()
+
+  const remember = (key: string, outcome: T) => {
+    outcomes.delete(key)
+
+    if (outcomes.size >= POSTAL_CODE_LOOKUP.maxEntries) {
+      const oldest = outcomes.keys().next()
+
+      if (!oldest.done) {
+        outcomes.delete(oldest.value)
+      }
+    }
+
+    outcomes.set(key, { outcome, expiresAt: Date.now() + ttlOf(outcome) })
+  }
+
+  return {
+    lookup(key, ask) {
+      const remembered = outcomes.get(key)
+
+      if (remembered && Date.now() <= remembered.expiresAt) {
+        return Promise.resolve(remembered.outcome)
+      }
+
+      const pending = running.get(key)
+
+      if (pending) {
+        return pending
+      }
+
+      const lookup = ask().then((outcome) => {
+        // A reset while this lookup ran leaves the memory as the reset left it
+        if (running.get(key) === lookup) {
+          running.delete(key)
+          remember(key, outcome)
+        }
+
+        return outcome
+      })
+
+      running.set(key, lookup)
+
+      return lookup
+    },
+    reset() {
+      outcomes.clear()
+      running.clear()
+    },
+  }
+}
 
 const TIME_LIMIT_REACHED = Symbol('timeLimitReached')
 
-function rememberPostalCodeOutcome(key: string, outcome: PostalCodeLookup) {
-  postalCodeOutcomes.delete(key)
+/** The answer, or `TIME_LIMIT_REACHED` when it does not arrive in time. */
+async function withTimeLimit<T>(
+  answer: Promise<T>,
+  timeLimitMs: number
+): Promise<T | typeof TIME_LIMIT_REACHED> {
+  let timer: ReturnType<typeof setTimeout> | undefined
 
-  if (postalCodeOutcomes.size >= POSTAL_CODE_LOOKUP.maxEntries) {
-    const oldest = postalCodeOutcomes.keys().next()
+  // An answer after the limit is discarded; its rejection must not go unhandled
+  answer.catch(() => {})
 
-    if (!oldest.done) {
-      postalCodeOutcomes.delete(oldest.value)
-    }
+  try {
+    const timeLimit = new Promise<typeof TIME_LIMIT_REACHED>((resolve) => {
+      timer = setTimeout(() => resolve(TIME_LIMIT_REACHED), timeLimitMs)
+    })
+
+    return await Promise.race([answer, timeLimit])
+  } finally {
+    clearTimeout(timer)
   }
-
-  const ttl =
-    outcome.status === 'failed'
-      ? POSTAL_CODE_LOOKUP.failureTtlMs
-      : POSTAL_CODE_LOOKUP.answerTtlMs
-
-  postalCodeOutcomes.set(key, { outcome, expiresAt: Date.now() + ttl })
 }
+
+const ttlOf = (outcome: { status: string }) =>
+  outcome.status === 'failed'
+    ? POSTAL_CODE_LOOKUP.failureTtlMs
+    : POSTAL_CODE_LOOKUP.answerTtlMs
+
+const postalCodeLookups = createLookupMemory<PostalCodeLookup>(ttlOf)
 
 /**
  * Asks Checkout once and never rejects. Adds no log line of its own; a failed
@@ -92,17 +159,11 @@ async function askCheckout(
   postalCode: string,
   timeLimitMs: number
 ): Promise<PostalCodeLookup> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-
   try {
-    const answer = clients.commerce.checkout.address({ postalCode, country })
-    // An answer after the limit is discarded; its rejection must not go unhandled
-    answer.catch(() => {})
-
-    const timeLimit = new Promise<typeof TIME_LIMIT_REACHED>((resolve) => {
-      timer = setTimeout(() => resolve(TIME_LIMIT_REACHED), timeLimitMs)
-    })
-    const address = await Promise.race([answer, timeLimit])
+    const address = await withTimeLimit(
+      clients.commerce.checkout.address({ postalCode, country }),
+      timeLimitMs
+    )
 
     if (address === TIME_LIMIT_REACHED) {
       return { status: 'failed' }
@@ -114,8 +175,6 @@ async function askCheckout(
       : { status: 'notRecognized' }
   } catch {
     return { status: 'failed' }
-  } finally {
-    clearTimeout(timer)
   }
 }
 
@@ -131,40 +190,70 @@ export function lookupPostalCode(
   postalCode: string,
   timeLimitMs: number = POSTAL_CODE_LOOKUP.timeLimitMs
 ): Promise<PostalCodeLookup> {
-  const key = `${country}:${postalCode}`
-  const remembered = postalCodeOutcomes.get(key)
-
-  if (remembered && Date.now() <= remembered.expiresAt) {
-    return Promise.resolve(remembered.outcome)
-  }
-
-  const running = runningPostalCodeLookups.get(key)
-
-  if (running) {
-    return running
-  }
-
-  const lookup = askCheckout(clients, country, postalCode, timeLimitMs).then(
-    (outcome) => {
-      // A reset while this lookup ran leaves the memory as the reset left it
-      if (runningPostalCodeLookups.get(key) === lookup) {
-        runningPostalCodeLookups.delete(key)
-        rememberPostalCodeOutcome(key, outcome)
-      }
-
-      return outcome
-    }
+  return postalCodeLookups.lookup(`${country}:${postalCode}`, () =>
+    askCheckout(clients, country, postalCode, timeLimitMs)
   )
-
-  runningPostalCodeLookups.set(key, lookup)
-
-  return lookup
 }
 
-/** Test helper: empties the memory and the running lookups. */
+export type RegionSellersLookup =
+  | { status: 'answered'; sellerIds: string[] }
+  | { status: 'failed' }
+
+const regionSellersLookups = createLookupMemory<RegionSellersLookup>(ttlOf)
+
+async function askRegion(
+  clients: GraphqlContext['clients'],
+  country: string,
+  postalCode: string,
+  salesChannel: string,
+  timeLimitMs: number
+): Promise<RegionSellersLookup> {
+  try {
+    const regions = await withTimeLimit(
+      clients.commerce.checkout.region({
+        postalCode,
+        geoCoordinates: null,
+        country,
+        salesChannel,
+      }),
+      timeLimitMs
+    )
+
+    if (regions === TIME_LIMIT_REACHED) {
+      return { status: 'failed' }
+    }
+
+    return {
+      status: 'answered',
+      sellerIds: regions?.[0]?.sellers.map(({ id }) => id) ?? [],
+    }
+  } catch {
+    return { status: 'failed' }
+  }
+}
+
+/**
+ * The sellers of the region of a postal code sent without coordinates, kept in
+ * process memory like `lookupPostalCode`, keyed by country, postal code and
+ * sales channel. Never rejects.
+ */
+export function lookupRegionSellers(
+  clients: GraphqlContext['clients'],
+  country: string,
+  postalCode: string,
+  salesChannel: string,
+  timeLimitMs: number = POSTAL_CODE_LOOKUP.timeLimitMs
+): Promise<RegionSellersLookup> {
+  return regionSellersLookups.lookup(
+    `${country}:${postalCode}:${salesChannel}`,
+    () => askRegion(clients, country, postalCode, salesChannel, timeLimitMs)
+  )
+}
+
+/** Test helper: empties both lookup memories and their running lookups. */
 export function resetPostalCodeLookups(): void {
-  postalCodeOutcomes.clear()
-  runningPostalCodeLookups.clear()
+  postalCodeLookups.reset()
+  regionSellersLookups.reset()
 }
 
 export function buildSessionSearchParams(
@@ -242,6 +331,36 @@ export async function resolveJwtClaims(
     customerId: isValidJwt ? jwt?.customerId : undefined,
     unitId: isValidJwt ? jwt?.unitId : undefined,
   }
+}
+
+/**
+ * The channel seller for an inferred postal code sent without coordinates:
+ * kept when its region has it, dropped when not, and kept when the lookup
+ * fails, since nothing says the region changed.
+ */
+export async function resolveSellerForInferredPostalCode(
+  clients: GraphqlContext['clients'],
+  channel: Required<Channel>,
+  postalCode: string,
+  country: string,
+  salesChannel: string
+): Promise<string | undefined> {
+  if (!channel.seller) {
+    return undefined
+  }
+
+  const lookup = await lookupRegionSellers(
+    clients,
+    country,
+    postalCode,
+    salesChannel
+  )
+
+  if (lookup.status === 'failed') {
+    return channel.seller
+  }
+
+  return lookup.sellerIds.includes(channel.seller) ? channel.seller : undefined
 }
 
 export async function resolveSellerInRegion(

@@ -5,7 +5,7 @@ import type {
   MutationValidateSessionArgs,
   StoreSession,
 } from '../../../__generated__/schema'
-import ChannelMarshal from '../utils/channel'
+import ChannelMarshal, { type Channel } from '../utils/channel'
 import { OTELLogger } from '../../../observability/telemetry'
 import { FastStoreError } from '../../errors'
 import {
@@ -33,6 +33,7 @@ import {
   resolveB2bUnitId,
   resolveInferredLocation,
   resolveJwtClaims,
+  resolveSellerForInferredPostalCode,
   resolveSellerInRegion,
 } from '../utils/validateSessionHelpers'
 
@@ -164,6 +165,70 @@ const locationKeyAfterSessionManager = (
   return locationKeyOf(getSegmentShippingFacets(segment))
 }
 
+/**
+ * The channel seller after this validation. With an inferred postal code, a
+ * failed region lookup keeps the seller, and without coordinates the lookup
+ * is kept in process memory. An approximate session validated without the
+ * inference keeps its seller too: the VTEX session still holds the synthetic
+ * CEP, and a seller once dropped would not come back, since the lookup needs
+ * one in the channel. A typed postal code keeps the lookup as it was.
+ */
+const resolveSeller = async ({
+  clients,
+  channel,
+  salesChannel,
+  postalCode,
+  inferredPostalCode,
+  geoCoordinates,
+  country,
+  isApproximate,
+}: {
+  clients: GraphqlContext['clients']
+  channel: Required<Channel>
+  salesChannel: string
+  postalCode: string
+  inferredPostalCode: string | undefined
+  geoCoordinates: StoreSession['geoCoordinates']
+  country: string
+  isApproximate: boolean
+}) => {
+  const incomingSeller = channel.seller || undefined
+
+  if (inferredPostalCode && !geoCoordinates) {
+    return resolveSellerForInferredPostalCode(
+      clients,
+      channel,
+      inferredPostalCode,
+      country,
+      salesChannel
+    )
+  }
+
+  if (inferredPostalCode) {
+    return resolveSellerInRegion(
+      clients,
+      channel,
+      inferredPostalCode,
+      geoCoordinates,
+      country,
+      salesChannel
+    ).catch(() => incomingSeller)
+  }
+
+  if (isApproximate && !geoCoordinates) {
+    return incomingSeller
+  }
+
+  return resolveSellerInRegion(
+    clients,
+    channel,
+    postalCode,
+    geoCoordinates,
+    country,
+    salesChannel
+  )
+}
+
 export const validateSession = async (
   _: any,
   { session: oldSession, search }: MutationValidateSessionArgs,
@@ -271,19 +336,17 @@ export const validateSession = async (
     }
   }
 
-  const sellerLookup = resolveSellerInRegion(
+  const sellerId = await resolveSeller({
     clients,
     channel,
-    requestPostalCode,
+    salesChannel:
+      params.get('sc') ?? store?.channel?.value ?? channel.salesChannel,
+    postalCode,
+    inferredPostalCode: applied?.postalCode,
     geoCoordinates,
     country,
-    params.get('sc') ?? store?.channel?.value ?? channel.salesChannel
-  )
-  // With the inferred postal code, a failed lookup leaves no seller from the
-  // region, as for a session without a location; a typed one still fails.
-  const sellerId = await (applied
-    ? sellerLookup.catch(() => undefined)
-    : sellerLookup)
+    isApproximate: !firstNonBlank(postalCode) && !!oldSession.locationKey,
+  })
 
   // Independent of the inference flag: with it off, a segment that already
   // has a zip-code still gets its key

@@ -37,11 +37,13 @@ const {
   getPreciseLocationData,
   INFERENCE_REPORT_RATE,
   lookupPostalCode,
+  lookupRegionSellers,
   POSTAL_CODE_LOOKUP,
   reportInferredLocation,
   resetPostalCodeLookups,
   resolveInferredLocation,
   resolveJwtClaims,
+  resolveSellerForInferredPostalCode,
   resolveSellerInRegion,
 } = await import(
   '../../../../../src/platforms/vtex/utils/validateSessionHelpers'
@@ -638,6 +640,162 @@ describe('lookupPostalCode', () => {
     } finally {
       process.off('unhandledRejection', unhandled)
     }
+  })
+})
+
+describe('lookupRegionSellers', () => {
+  const HOUR = 60 * 60 * 1_000
+  const MINUTE = 60 * 1_000
+
+  const clientsWith = (region: ReturnType<typeof vi.fn>) =>
+    ({ commerce: { checkout: { region } } }) as any
+
+  beforeEach(() => {
+    resetPostalCodeLookups()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('answers the sellers of the region and remembers them for an hour', async () => {
+    const region = vi
+      .fn()
+      .mockResolvedValue([{ id: 'r1', sellers: [{ id: 's1' }, { id: 's2' }] }])
+    const clients = clientsWith(region)
+
+    expect(await lookupRegionSellers(clients, 'BRA', '01310-000', '1')).toEqual(
+      { status: 'answered', sellerIds: ['s1', 's2'] }
+    )
+    expect(region).toHaveBeenCalledWith({
+      postalCode: '01310-000',
+      geoCoordinates: null,
+      country: 'BRA',
+      salesChannel: '1',
+    })
+
+    vi.advanceTimersByTime(HOUR)
+    await lookupRegionSellers(clients, 'BRA', '01310-000', '1')
+    expect(region).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(1)
+    await lookupRegionSellers(clients, 'BRA', '01310-000', '1')
+    expect(region).toHaveBeenCalledTimes(2)
+  })
+
+  it('answers no sellers for a postal code outside every region', async () => {
+    const clients = clientsWith(vi.fn().mockResolvedValue([]))
+
+    expect(await lookupRegionSellers(clients, 'BRA', '01310-000', '1')).toEqual(
+      { status: 'answered', sellerIds: [] }
+    )
+  })
+
+  it('remembers a failed lookup for a minute', async () => {
+    const region = vi.fn().mockRejectedValue(new Error('region down'))
+    const clients = clientsWith(region)
+
+    expect(await lookupRegionSellers(clients, 'BRA', '01310-000', '1')).toEqual(
+      { status: 'failed' }
+    )
+
+    vi.advanceTimersByTime(MINUTE)
+    await lookupRegionSellers(clients, 'BRA', '01310-000', '1')
+    expect(region).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(1)
+    await lookupRegionSellers(clients, 'BRA', '01310-000', '1')
+    expect(region).toHaveBeenCalledTimes(2)
+  })
+
+  it('fails a lookup that passes the time limit', async () => {
+    const clients = clientsWith(vi.fn(() => new Promise(() => {})))
+    const lookup = lookupRegionSellers(clients, 'BRA', '01310-000', '1')
+
+    await vi.advanceTimersByTimeAsync(POSTAL_CODE_LOOKUP.timeLimitMs)
+
+    expect(await lookup).toEqual({ status: 'failed' })
+  })
+
+  it('keeps one memory per sales channel', async () => {
+    const region = vi.fn().mockResolvedValue([{ id: 'r1', sellers: [] }])
+    const clients = clientsWith(region)
+
+    await lookupRegionSellers(clients, 'BRA', '01310-000', '1')
+    await lookupRegionSellers(clients, 'BRA', '01310-000', '2')
+
+    expect(region).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('resolveSellerForInferredPostalCode', () => {
+  const clientsWith = (region: ReturnType<typeof vi.fn>) =>
+    ({ commerce: { checkout: { region } } }) as any
+
+  beforeEach(() => {
+    resetPostalCodeLookups()
+  })
+
+  it('keeps the channel seller the region has', async () => {
+    const clients = clientsWith(
+      vi.fn().mockResolvedValue([{ id: 'r1', sellers: [{ id: 'seller-a' }] }])
+    )
+
+    expect(
+      await resolveSellerForInferredPostalCode(
+        clients,
+        baseChannel('1', 'seller-a'),
+        '01310-000',
+        'BRA',
+        '1'
+      )
+    ).toBe('seller-a')
+  })
+
+  it('drops the channel seller the region does not have', async () => {
+    const clients = clientsWith(
+      vi.fn().mockResolvedValue([{ id: 'r1', sellers: [{ id: 'seller-b' }] }])
+    )
+
+    expect(
+      await resolveSellerForInferredPostalCode(
+        clients,
+        baseChannel('1', 'seller-a'),
+        '01310-000',
+        'BRA',
+        '1'
+      )
+    ).toBeUndefined()
+  })
+
+  it('keeps the channel seller when the lookup fails', async () => {
+    const clients = clientsWith(vi.fn().mockRejectedValue(new Error('down')))
+
+    expect(
+      await resolveSellerForInferredPostalCode(
+        clients,
+        baseChannel('1', 'seller-a'),
+        '01310-000',
+        'BRA',
+        '1'
+      )
+    ).toBe('seller-a')
+  })
+
+  it('does not ask for a region when the channel has no seller', async () => {
+    const region = vi.fn()
+
+    expect(
+      await resolveSellerForInferredPostalCode(
+        clientsWith(region),
+        baseChannel('1', ''),
+        '01310-000',
+        'BRA',
+        '1'
+      )
+    ).toBeUndefined()
+    expect(region).not.toHaveBeenCalled()
   })
 })
 

@@ -1053,10 +1053,12 @@ describe('validateSession: inferred location and location key', () => {
   describe('region lookup for a seller channel', () => {
     const sellerSession = (
       regionId = '',
-      postalCode: string | null = null
+      postalCode: string | null = null,
+      locationKey: string | null = null
     ) => ({
       ...unlocated,
       postalCode,
+      locationKey,
       channel: ChannelMarshal.stringify({
         salesChannel: '1',
         regionId,
@@ -1065,7 +1067,7 @@ describe('validateSession: inferred location and location key', () => {
       }),
     })
 
-    it('goes on without a seller when the lookup with the synthetic CEP fails, logging no CEP', async () => {
+    it('keeps the seller when the lookup with the synthetic CEP fails, logging no CEP', async () => {
       const ctx = context()
       ctx.clients.commerce.checkout.region.mockRejectedValue(
         new Error('region down')
@@ -1083,7 +1085,7 @@ describe('validateSession: inferred location and location key', () => {
         expect.objectContaining({ postalCode: '01310-000' })
       )
       expect(result).toMatchObject({ postalCode: null, city: 'São Paulo' })
-      expect(JSON.parse(result!.channel!)).not.toHaveProperty('seller')
+      expect(JSON.parse(result!.channel!).seller).toBe('seller-a')
       for (const call of [...error.mock.calls, ...warn.mock.calls]) {
         expect(JSON.stringify(call)).not.toContain('01310')
       }
@@ -1120,6 +1122,71 @@ describe('validateSession: inferred location and location key', () => {
       const channel = JSON.parse(result!.channel!)
       expect(channel).not.toHaveProperty('seller')
       expect(channel.regionId).toBe('region-from-session')
+    })
+
+    it('asks the region of a synthetic CEP once per process', async () => {
+      const ctx = context()
+      ctx.clients.commerce.checkout.region.mockResolvedValue([
+        { sellers: [{ id: 'seller-a' }] },
+      ])
+
+      const first = await validateSession(
+        null,
+        { session: sellerSession(), search: '' },
+        ctx
+      )
+      const second = await validateSession(
+        null,
+        { session: sellerSession(), search: '' },
+        ctx
+      )
+
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(first!.channel!).seller).toBe('seller-a')
+      expect(JSON.parse(second!.channel!).seller).toBe('seller-a')
+    })
+
+    it('keeps the seller of an approximate session when a validation arrives without the header', async () => {
+      const ctx = context({ headers: {} })
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession('', null, SP_KEY), search: '' },
+        ctx
+      )
+
+      expect(sent(ctx).has('postalCode')).toBe(false)
+      expect(ctx.clients.commerce.checkout.region).not.toHaveBeenCalled()
+      expect(JSON.parse(result!.channel!).seller).toBe('seller-a')
+    })
+
+    it('keeps the seller of an approximate session while a failed lookup is remembered', async () => {
+      const ctx = context()
+      ctx.clients.commerce.checkout.address.mockRejectedValue(
+        new Error('checkout down')
+      )
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession('', null, SP_KEY), search: '' },
+        ctx
+      )
+
+      expect(sent(ctx).has('postalCode')).toBe(false)
+      expect(ctx.clients.commerce.checkout.region).not.toHaveBeenCalled()
+      expect(JSON.parse(result!.channel!).seller).toBe('seller-a')
+    })
+
+    it('still drops the seller of a session that has no location', async () => {
+      const ctx = context({ headers: {} })
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession(), search: '' },
+        ctx
+      )
+
+      expect(JSON.parse(result!.channel!)).not.toHaveProperty('seller')
     })
 
     it('still fails when the lookup with a typed postal code fails', async () => {
