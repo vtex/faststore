@@ -92,7 +92,8 @@ const envelopPromise = getEnvelop()
 
 export const execute = async <V extends Maybe<{ [key: string]: unknown }>, D>(
   options: ExecuteOptions<V>,
-  envelopContext = { headers: {} }
+  /** `v` is the request's cache-busting param, which the API checks against the segment. */
+  envelopContext: { headers: {}; v?: unknown } = { headers: {} }
 ): Promise<{
   data: D
   errors: unknown[]

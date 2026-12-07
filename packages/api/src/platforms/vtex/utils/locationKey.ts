@@ -1,3 +1,8 @@
+import {
+  getSegmentShippingFacets,
+  parseSegmentCookie,
+} from './intelligentSearchRequest'
+
 const LOCATION_FACETS = [
   'zip-code',
   'country',
@@ -63,4 +68,24 @@ export function locationKeyOf(
   })
 
   return hash(parts.join('|'))
+}
+
+/**
+ * Whether an answer computed for the request's `vtex_segment` would be cached
+ * by the CDN under a key that names another location. The location reaches
+ * the cache key only through `v`: the bare location key, or nothing for a
+ * segment without `zip-code`. A `v` with `::` carries a timestamp, so one
+ * browser alone uses it.
+ */
+export function isLocationOutsideCacheKey(
+  cookieHeader: string | undefined,
+  v: unknown
+): boolean {
+  if (typeof v === 'string' && v.includes('::')) return false
+
+  const key = locationKeyOf(
+    getSegmentShippingFacets(parseSegmentCookie(cookieHeader))
+  )
+
+  return (v || null) !== key
 }

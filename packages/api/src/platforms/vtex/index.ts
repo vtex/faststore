@@ -18,6 +18,8 @@ import { getResolvers as nativeGetResolvers } from './resolvers'
 import typeDefs from './typeDefs'
 import type { Channel } from './utils/channel'
 import ChannelMarshal from './utils/channel'
+import { isLocationOutsideCacheKey } from './utils/locationKey'
+import { isDeliveryPromiseEnabled } from './utils/validateSessionHelpers'
 
 export interface GraphqlContext {
   /** Request scope ID */
@@ -74,6 +76,15 @@ export const GraphqlVtexContextFactory = async (options: Options) => {
     ctx.account = options.account
     ctx.OTEL_ENABLED = options.OTEL_ENABLED
     ctx.discoveryConfig = options.discoveryConfig
+    // `v` is the request's cache-busting param. When it does not name the
+    // segment's location, the answer must not reach a shared CDN entry; the
+    // @cacheControl directives keep this scope private.
+    if (
+      isDeliveryPromiseEnabled(options.discoveryConfig) &&
+      isLocationOutsideCacheKey(ctx.headers?.cookie, ctx.v)
+    ) {
+      ctx.cacheControl = { scope: 'private' }
+    }
     // Build clients/loaders last: they capture `ctx` and read storage,
     // discoveryConfig, etc. at request time, so everything they may depend on
     // must already be assigned.

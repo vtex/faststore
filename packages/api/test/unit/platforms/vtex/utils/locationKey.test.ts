@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { locationKeyOf } from '../../../../../src/platforms/vtex/utils/locationKey'
+import {
+  isLocationOutsideCacheKey,
+  locationKeyOf,
+} from '../../../../../src/platforms/vtex/utils/locationKey'
 
 const base = {
   'zip-code': '01310-000',
@@ -69,5 +72,57 @@ describe('locationKeyOf', () => {
 
   it('returns a base-36 string', () => {
     expect(locationKeyOf(base)).toMatch(/^[0-9a-z]+$/)
+  })
+})
+
+describe('isLocationOutsideCacheKey', () => {
+  const cookie = (facets: string) =>
+    `vtex_segment=${Buffer.from(
+      JSON.stringify({ channel: '1', facets })
+    ).toString('base64')}`
+  const located = cookie('zip-code=01310-000;country=BRA;')
+  const key = locationKeyOf({ 'zip-code': '01310-000', country: 'BRA' })
+
+  it('is false for a segment without location and no v', () => {
+    expect(isLocationOutsideCacheKey(undefined, undefined)).toBe(false)
+    expect(isLocationOutsideCacheKey('other=1', undefined)).toBe(false)
+    expect(isLocationOutsideCacheKey(cookie('country=BRA;'), undefined)).toBe(
+      false
+    )
+    expect(
+      isLocationOutsideCacheKey(cookie('zip-code=;country=BRA;'), undefined)
+    ).toBe(false)
+    expect(isLocationOutsideCacheKey('vtex_segment=not-a-segment', '')).toBe(
+      false
+    )
+  })
+
+  it('is true for a located segment without v', () => {
+    expect(isLocationOutsideCacheKey(located, undefined)).toBe(true)
+    expect(isLocationOutsideCacheKey(located, '')).toBe(true)
+  })
+
+  it('is false when v is the key of the segment', () => {
+    expect(isLocationOutsideCacheKey(located, key)).toBe(false)
+  })
+
+  it('is true when v is the key of another location', () => {
+    const other = locationKeyOf({ 'zip-code': '20040-000', country: 'BRA' })
+
+    expect(isLocationOutsideCacheKey(located, other)).toBe(true)
+  })
+
+  it('is true when v is a key and the segment has no location', () => {
+    expect(isLocationOutsideCacheKey(undefined, key)).toBe(true)
+    expect(isLocationOutsideCacheKey(cookie('country=BRA;'), key)).toBe(true)
+  })
+
+  it('is false for a v with a timestamp, which one browser alone uses', () => {
+    expect(isLocationOutsideCacheKey(located, '1733580000000::01310-000')).toBe(
+      false
+    )
+    expect(isLocationOutsideCacheKey(undefined, '1733580000000::person')).toBe(
+      false
+    )
   })
 })

@@ -156,48 +156,6 @@ const hasVtexIdclientAutCookie = (request: NextApiRequest): boolean => {
   )
 }
 
-const ZIP_CODE_FACET_RE = /^zip-code=./
-
-/**
- * Whether the `vtex_segment` cookie carries a `zip-code` shipping facet. The
- * cookie is client-supplied base64 JSON, so one that does not decode counts as
- * having none.
- */
-const hasSegmentZipCode = (request: NextApiRequest): boolean => {
-  const token = parse(request.headers.cookie ?? '').vtex_segment
-  if (!token) {
-    return false
-  }
-
-  try {
-    const { facets } =
-      JSON.parse(Buffer.from(token, 'base64').toString('utf-8')) ?? {}
-
-    return (
-      typeof facets === 'string' &&
-      facets.split(';').some((pair) => ZIP_CODE_FACET_RE.test(pair))
-    )
-  } catch {
-    return false
-  }
-}
-
-/**
- * On a Delivery Promise store the answer depends on the segment's postal code,
- * which reaches the CDN cache key only through `v`. A GET sent without `v`
- * while the segment has a postal code (e.g. a query fired before the session
- * hydrates) is answered private, so the CDN does not serve that region's
- * answer to other visitors.
- */
-const isLocatedRequestWithoutV = (
-  request: NextApiRequest,
-  value: unknown
-): boolean =>
-  Boolean(discoveryConfig.deliveryPromise?.enabled) &&
-  request.method === 'GET' &&
-  !value &&
-  hasSegmentZipCode(request)
-
 /**
  * Responds to a GraphQL execution that returned errors: recovers the
  * upstream status from a FastStoreError when possible instead of collapsing
@@ -344,21 +302,21 @@ const assertValidateSessionTokenIsFresh = ({
  * Cache-Control for a successful response: the directives collected while
  * executing the operation when there are any, otherwise a default
  * `s-maxage`/`stale-while-revalidate` for GET queries and `no-store` for
- * everything else. `forcePrivate` turns a public scope into private.
+ * everything else.
  */
 const getSuccessCacheControl = ({
   request,
   operationName,
   cacheControl,
-  forcePrivate,
+  hasAuthCookie,
 }: {
   request: NextApiRequest
   operationName: string | undefined
   cacheControl: CacheControl | undefined
-  forcePrivate: boolean
+  hasAuthCookie: boolean
 }) => {
   if (cacheControl) {
-    return stringifyCacheControl(cacheControl, forcePrivate)
+    return stringifyCacheControl(cacheControl, hasAuthCookie)
   }
 
   if (
@@ -381,7 +339,7 @@ const getSuccessCacheControl = ({
       ? graphqlCacheControl.staleWhileRevalidate
       : DEFAULT_STALE_WHILE_REVALIDATE // 1 hour
 
-  const scope = forcePrivate ? 'private' : 'public'
+  const scope = hasAuthCookie ? 'private' : 'public'
   return `${scope}, s-maxage=${maxAge}, stale-while-revalidate=${staleWhileRevalidate}`
 }
 
@@ -433,7 +391,8 @@ const handler: NextApiHandler = async (request, response) => {
         variables: { ...variables, ...(value ? { v: value } : {}) },
         query,
       },
-      { headers: request.headers }
+      // The API answers private when `v` does not name the segment's location
+      { headers: request.headers, v: value }
     )
 
     const hasErrors = Array.isArray(errors) && errors.length > 0
@@ -443,15 +402,15 @@ const handler: NextApiHandler = async (request, response) => {
       return
     }
 
+    const hasAuthCookie = hasVtexIdclientAutCookie(request)
+
     response.setHeader(
       'cache-control',
       getSuccessCacheControl({
         request,
         operationName: operation.__meta__.operationName,
         cacheControl: extensions.cacheControl,
-        forcePrivate:
-          hasVtexIdclientAutCookie(request) ||
-          isLocatedRequestWithoutV(request, value),
+        hasAuthCookie,
       })
     )
 
