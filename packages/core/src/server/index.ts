@@ -92,17 +92,21 @@ const envelopPromise = getEnvelop()
 
 export const execute = async <V extends Maybe<{ [key: string]: unknown }>, D>(
   options: ExecuteOptions<V>,
-  envelopContext = { headers: {} }
+  /** `v` is the request's cache-busting param, which the API checks against the segment. */
+  envelopContext?: { headers: {}; v?: unknown }
 ): Promise<{
   data: D
   errors: unknown[]
   extensions: {
     cacheControl?: CacheControl
     cookies: Map<string, Record<string, string>> | null
+    /** On a Delivery Promise store, `v` does not name the segment's location. */
+    locationOutsideCacheKey: boolean
   }
 }> => {
   const { operation, variables, query: maybeQuery, locale } = options
   const { operationHash, operationName } = operation['__meta__']
+  const requestContext = envelopContext ?? { headers: {} }
 
   if (!persistedQueries.size) {
     const persistedQueriesLoaded = await import(
@@ -126,9 +130,9 @@ export const execute = async <V extends Maybe<{ [key: string]: unknown }>, D>(
     contextFactory,
     execute: run,
     schema,
-  } = enveloped(envelopContext)
+  } = enveloped(requestContext)
 
-  const contextValue = await contextFactory(envelopContext)
+  const contextValue = await contextFactory(requestContext)
 
   // Override the store-default locale with the per-request locale (if any) so
   // localization-aware resolvers read it from ctx.storage.locale. Resolvers that
@@ -156,6 +160,7 @@ export const execute = async <V extends Maybe<{ [key: string]: unknown }>, D>(
     extensions: {
       cookies: contextValue.storage.cookies,
       cacheControl: contextValue.cacheControl,
+      locationOutsideCacheKey: Boolean(contextValue.locationOutsideCacheKey),
     },
   }
 }

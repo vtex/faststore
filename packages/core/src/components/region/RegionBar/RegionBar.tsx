@@ -9,6 +9,7 @@ import { useOverrideComponents } from 'src/sdk/overrides/OverrideContext'
 import { textToTitleCase } from 'src/utils/utilities'
 import { getGlobalSettings } from 'src/utils/globalSettings'
 import { useCheckRegionState } from 'src/sdk/userLocation'
+import { useApproximateLocationLabel } from 'src/sdk/userLocation/useApproximateLocationLabel'
 
 import { deliveryPromise } from 'discovery.config'
 export interface RegionBarProps {
@@ -52,6 +53,7 @@ function RegionBar({
   } = useOverrideComponents<'RegionBar'>()
 
   const { city, postalCode } = useSession()
+  const approximateLabel = useApproximateLocationLabel()
   const regionBarRef = useRef<HTMLDivElement>(null)
   const { openPopover, openRegionSlider } = useUI()
   const { openModal } = useCheckRegionState(regionBarRef)
@@ -124,7 +126,7 @@ function RegionBar({
           openRegionSlider(regionSliderTypes.globalChangePickupPoint),
       }}
       {...RegionBarWrapper.props}
-      label={locationLabel ?? RegionBarWrapper.props.label}
+      label={approximateLabel ?? locationLabel ?? RegionBarWrapper.props.label}
       editLabel={editLabel ?? RegionBarWrapper.props.editLabel}
       // Dynamic props shouldn't be overridable
       // This decision can be reviewed later if needed

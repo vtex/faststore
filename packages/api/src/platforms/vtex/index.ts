@@ -18,6 +18,8 @@ import { getResolvers as nativeGetResolvers } from './resolvers'
 import typeDefs from './typeDefs'
 import type { Channel } from './utils/channel'
 import ChannelMarshal from './utils/channel'
+import { isLocationOutsideCacheKey } from './utils/locationKey'
+import { isDeliveryPromiseEnabled } from './utils/validateSessionHelpers'
 
 export interface GraphqlContext {
   /** Request scope ID */
@@ -60,6 +62,14 @@ export interface GraphqlContext {
   OTEL_ENABLED: boolean
   /** Discovery config passed from @faststore/core, including localization settings. */
   discoveryConfig?: Record<string, unknown>
+  /** The request's cache-busting `v` param, passed by @faststore/core. */
+  v?: unknown
+  /**
+   * On a Delivery Promise store, whether `v` does not name the location of the
+   * request's `vtex_segment`. Such an answer must not reach a shared CDN entry,
+   * so @faststore/core makes it private.
+   */
+  locationOutsideCacheKey?: boolean
 }
 
 export const GraphqlVtexContextFactory = async (options: Options) => {
@@ -74,6 +84,9 @@ export const GraphqlVtexContextFactory = async (options: Options) => {
     ctx.account = options.account
     ctx.OTEL_ENABLED = options.OTEL_ENABLED
     ctx.discoveryConfig = options.discoveryConfig
+    ctx.locationOutsideCacheKey =
+      isDeliveryPromiseEnabled(options.discoveryConfig) &&
+      isLocationOutsideCacheKey(ctx.headers?.cookie, ctx.v)
     // Build clients/loaders last: they capture `ctx` and read storage,
     // discoveryConfig, etc. at request time, so everything they may depend on
     // must already be assigned.

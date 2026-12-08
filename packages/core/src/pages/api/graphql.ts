@@ -302,21 +302,21 @@ const assertValidateSessionTokenIsFresh = ({
  * Cache-Control for a successful response: the directives collected while
  * executing the operation when there are any, otherwise a default
  * `s-maxage`/`stale-while-revalidate` for GET queries and `no-store` for
- * everything else.
+ * everything else. `forcePrivate` turns a public scope into private.
  */
 const getSuccessCacheControl = ({
   request,
   operationName,
   cacheControl,
-  hasAuthCookie,
+  forcePrivate,
 }: {
   request: NextApiRequest
   operationName: string | undefined
   cacheControl: CacheControl | undefined
-  hasAuthCookie: boolean
+  forcePrivate: boolean
 }) => {
   if (cacheControl) {
-    return stringifyCacheControl(cacheControl, hasAuthCookie)
+    return stringifyCacheControl(cacheControl, forcePrivate)
   }
 
   if (
@@ -339,7 +339,7 @@ const getSuccessCacheControl = ({
       ? graphqlCacheControl.staleWhileRevalidate
       : DEFAULT_STALE_WHILE_REVALIDATE // 1 hour
 
-  const scope = hasAuthCookie ? 'private' : 'public'
+  const scope = forcePrivate ? 'private' : 'public'
   return `${scope}, s-maxage=${maxAge}, stale-while-revalidate=${staleWhileRevalidate}`
 }
 
@@ -391,7 +391,8 @@ const handler: NextApiHandler = async (request, response) => {
         variables: { ...variables, ...(value ? { v: value } : {}) },
         query,
       },
-      { headers: request.headers }
+      // The API compares `v` with the location of the segment
+      { headers: request.headers, v: value }
     )
 
     const hasErrors = Array.isArray(errors) && errors.length > 0
@@ -401,15 +402,17 @@ const handler: NextApiHandler = async (request, response) => {
       return
     }
 
-    const hasAuthCookie = hasVtexIdclientAutCookie(request)
-
     response.setHeader(
       'cache-control',
       getSuccessCacheControl({
         request,
         operationName: operation.__meta__.operationName,
         cacheControl: extensions.cacheControl,
-        hasAuthCookie,
+        // A shared CDN entry must not get an answer for a shopper, or for a
+        // location other than the one in `v`
+        forcePrivate:
+          hasVtexIdclientAutCookie(request) ||
+          extensions.locationOutsideCacheKey,
       })
     )
 

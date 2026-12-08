@@ -10,6 +10,12 @@
         "description": "Regionalization options",
         "type": "object",
         "properties": {
+          "approximateLocationLabel": {
+            "title": "Approximate location label",
+            "type": "string",
+            "default": "Near %s",
+            "description": "The '%s' will be replaced by the city name."
+          },
           "inputField": {
             "title": "Postal Code Input Field",
             "type": "object",

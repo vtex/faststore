@@ -5,9 +5,14 @@ import type {
   MutationValidateSessionArgs,
   StoreSession,
 } from '../../../__generated__/schema'
-import ChannelMarshal from '../utils/channel'
+import ChannelMarshal, { type Channel } from '../utils/channel'
 import { OTELLogger } from '../../../observability/telemetry'
 import { FastStoreError } from '../../errors'
+import {
+  getSegmentShippingFacets,
+  parseSegmentCookie,
+} from '../utils/intelligentSearchRequest'
+import { locationKeyOf } from '../utils/locationKey'
 import {
   channelAfterSessionManager,
   isLocalizationEnabled,
@@ -21,9 +26,14 @@ import {
   buildMarketingData,
   buildPersonFromProfile,
   buildSessionSearchParams,
+  firstNonBlank,
   getPreciseLocationData,
+  isDeliveryPromiseEnabled,
+  reportInferredLocation,
   resolveB2bUnitId,
+  resolveInferredLocation,
   resolveJwtClaims,
+  resolveSellerForInferredPostalCode,
   resolveSellerInRegion,
 } from '../utils/validateSessionHelpers'
 
@@ -139,6 +149,82 @@ const fetchSessionData = async (
   }
 }
 
+/**
+ * The shipping facets of the segment in effect after the Session Manager call
+ * (the cookie it left in storage, else the request's).
+ */
+const segmentShippingAfterSessionManager = (
+  storage: GraphqlContext['storage'] | undefined,
+  cookie: string | undefined
+) => {
+  // Partial contexts (unit tests) build `storage` without `cookies`
+  const stored = storage?.cookies?.get('vtex_segment')?.value
+  const segment = parseSegmentCookie(stored ? `vtex_segment=${stored}` : cookie)
+
+  return getSegmentShippingFacets(segment)
+}
+
+/**
+ * The channel seller after this validation. Without coordinates, a postal
+ * code that is not in the session (the inferred one, else the `zip-code` of
+ * the segment of a session without postal code) is looked up in its region
+ * through the process memory. With coordinates, an inferred postal code is
+ * looked up as a typed one. In both cases a failed lookup keeps the seller,
+ * since a seller once dropped would not come back: the lookup needs one in
+ * the channel. Any other session keeps the lookup as it was.
+ */
+const resolveSeller = async ({
+  clients,
+  channel,
+  salesChannel,
+  postalCode,
+  inferredPostalCode,
+  segmentPostalCode,
+  geoCoordinates,
+  country,
+}: {
+  clients: GraphqlContext['clients']
+  channel: Required<Channel>
+  salesChannel: string
+  postalCode: string
+  inferredPostalCode: string | undefined
+  segmentPostalCode: string | undefined
+  geoCoordinates: StoreSession['geoCoordinates']
+  country: string
+}) => {
+  const postalCodeNotInSession = inferredPostalCode || segmentPostalCode
+
+  if (postalCodeNotInSession && !geoCoordinates) {
+    return resolveSellerForInferredPostalCode(
+      clients,
+      channel,
+      postalCodeNotInSession,
+      country,
+      salesChannel
+    )
+  }
+
+  if (inferredPostalCode) {
+    return resolveSellerInRegion(
+      clients,
+      channel,
+      inferredPostalCode,
+      geoCoordinates,
+      country,
+      salesChannel
+    ).catch(() => channel.seller || undefined)
+  }
+
+  return resolveSellerInRegion(
+    clients,
+    channel,
+    postalCode,
+    geoCoordinates,
+    country,
+    salesChannel
+  )
+}
+
 export const validateSession = async (
   _: any,
   { session: oldSession, search }: MutationValidateSessionArgs,
@@ -175,6 +261,33 @@ export const validateSession = async (
     geoCoordinates = preciseLocation.geoCoordinates
   }
 
+  // Read before the parameters: the token's unit id stops the inference
+  const { customerId, unitId } = await resolveJwtClaims(
+    clients,
+    headers?.cookie,
+    account
+  )
+
+  const inferredLocation = await resolveInferredLocation({
+    clients,
+    headers,
+    discoveryConfig,
+    session: { postalCode, country, b2b: oldSession.b2b },
+    unitId,
+  })
+
+  if (inferredLocation) {
+    reportInferredLocation(inferredLocation)
+  }
+
+  // An applied inference gives Session Manager and the seller lookup the
+  // synthetic CEP, and the session only its city, kept even if Session
+  // Manager then fails.
+  const applied =
+    inferredLocation?.outcome === 'applied' ? inferredLocation : null
+  const requestPostalCode = applied?.postalCode ?? postalCode
+  city = applied?.city ?? city
+
   /**
    * The Session Manager API (https://developers.vtex.com/docs/api-reference/session-manager-api#patch-/api/sessions) adds the query params to the session public namespace.
    * This is used by Checkout (checkout-session) and Intelligent Search (search-session)
@@ -182,17 +295,12 @@ export const validateSession = async (
   const params = buildSessionSearchParams(
     search,
     channel,
-    postalCode,
+    requestPostalCode,
     country,
     geoCoordinates,
     oldSession.locale
   )
   const marketingData = buildMarketingData(params, oldSession.marketingData)
-  const { customerId, unitId } = await resolveJwtClaims(
-    clients,
-    headers?.cookie,
-    account
-  )
 
   const { sessionData, salesChannelSource, rejectedSalesChannel } =
     await fetchSessionData(
@@ -224,14 +332,28 @@ export const validateSession = async (
     }
   }
 
-  const sellerId = await resolveSellerInRegion(
+  // Independent of the inference flag: with it off, a segment that already
+  // has a zip-code still gets its key and, without coordinates, its seller is
+  // checked against that zip-code's region. Read from the segment in effect
+  // after the Session Manager call, never from the `locationKey` the client
+  // sends.
+  const segmentShipping =
+    isDeliveryPromiseEnabled(discoveryConfig) && !firstNonBlank(postalCode)
+      ? segmentShippingAfterSessionManager(storage, headers?.cookie)
+      : {}
+  const locationKey = locationKeyOf(segmentShipping)
+
+  const sellerId = await resolveSeller({
     clients,
     channel,
+    salesChannel:
+      params.get('sc') ?? store?.channel?.value ?? channel.salesChannel,
     postalCode,
+    inferredPostalCode: applied?.postalCode,
+    segmentPostalCode: segmentShipping['zip-code'],
     geoCoordinates,
     country,
-    params.get('sc') ?? store?.channel?.value ?? channel.salesChannel
-  )
+  })
 
   const person = buildPersonFromProfile(profile)
   // A rejection belongs to the shopper it was recorded for: forget it when
@@ -279,9 +401,16 @@ export const validateSession = async (
         geoCoordinates) ||
       null,
     city,
+    locationKey,
   }
 
-  if (deepEquals(oldSession, newSession)) {
+  // A session persisted before `locationKey` existed compares as `null`
+  if (
+    deepEquals(
+      { ...oldSession, locationKey: oldSession.locationKey ?? null },
+      newSession
+    )
+  ) {
     return null
   }
 
