@@ -20,7 +20,7 @@ import {
 } from '../session'
 import { syncSessionWithValidatedCart } from '../session/syncSalesChannelFromOrderForm'
 import { createValidationStore, useStore } from '../useStore'
-import { reconcileCartMessages } from './reconcileCartMessages'
+import { reconcileCart } from './reconcileCart'
 import { waitForSessionValidated } from './waitForSessionValidated'
 
 export interface CartItem
@@ -192,7 +192,7 @@ const defaultCartStore = createCartStore<Cart>(
   storeConfig.cart,
   onValidate,
   'fs::cart',
-  { reconcile: reconcileCartMessages }
+  { reconcile: reconcileCart }
 )
 
 export const cartStore = {
