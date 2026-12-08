@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.12.2-dev.1](https://github.com/vtex/faststore/compare/v4.12.2-dev.0...v4.12.2-dev.1) (2026-12-08)
+
+### Bug Fixes
+
+- **core:** correct PDP og:type and breadcrumb, SEO fallbacks and retired sitelinks markup ([#3599](https://github.com/vtex/faststore/issues/3599)) ([ac5f250](https://github.com/vtex/faststore/commit/ac5f25037b75fe2b88447896e5b1ea51adc8d647)), closes [vtex/faststore#3458](https://github.com/vtex/faststore/issues/3458)
+
 ## [4.12.2-dev.0](https://github.com/vtex/faststore/compare/v4.12.1-dev.0...v4.12.2-dev.0) (2026-12-02)
 
 **Note:** Version bump only for package @faststore/core
