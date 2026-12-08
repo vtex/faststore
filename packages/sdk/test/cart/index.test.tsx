@@ -1,7 +1,12 @@
 import { set } from 'idb-keyval'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { type Cart, type CartItem, createCartStore } from '../../src'
+import {
+  type Cart,
+  type CartItem,
+  type Reconcile,
+  createCartStore,
+} from '../../src'
 import { waitFor } from '../waitFor'
 
 const item: CartItem = {
@@ -118,5 +123,56 @@ describe('getItem', () => {
   it('should not get non existing items from cart', () => {
     store.addItem(item)
     expect(store.getItem('notInCart')).toBeUndefined()
+  })
+})
+
+describe('reconcile', () => {
+  type CartWithMessages = Cart<CartItem> & { messages?: { text: string }[] }
+
+  const keepMessages: Reconcile<CartWithMessages> = (fromIDB, current) => ({
+    ...fromIDB,
+    messages: current.messages,
+  })
+
+  const createReconciledStore = (namespace: string) =>
+    createCartStore<CartWithMessages>(initialCart, undefined, namespace, {
+      reconcile: keepMessages,
+    })
+
+  it('drops persisted messages on hydration', async () => {
+    const namespace = 'fs::cart::reconcile-hydrate'
+    await set(namespace, {
+      id: 'idb',
+      items: [item],
+      messages: [{ text: 'Freight type has changed' }],
+    })
+
+    const reconciled = createReconciledStore(namespace)
+
+    await waitFor(() => expect(reconciled.read().id).toBe('idb'))
+    expect(reconciled.read().items).toEqual([item])
+    expect(reconciled.read().messages).toBeUndefined()
+  })
+
+  it('keeps the in-memory messages reference on focus sync', async () => {
+    const namespace = 'fs::cart::reconcile-focus'
+    await set(namespace, { id: 'idb', items: [] })
+
+    const reconciled = createReconciledStore(namespace)
+    await waitFor(() => expect(reconciled.read().id).toBe('idb'))
+
+    const messages = [{ text: 'Freight type has changed' }]
+    reconciled.set({ ...reconciled.read(), messages })
+
+    // Another tab adds an item; IDB also holds a copy of the same messages.
+    await set(namespace, {
+      id: 'idb',
+      items: [item],
+      messages: [{ text: 'Freight type has changed' }],
+    })
+    window.dispatchEvent(new Event('focus'))
+
+    await waitFor(() => expect(reconciled.read().items).toEqual([item]))
+    expect(reconciled.read().messages).toBe(messages)
   })
 })
