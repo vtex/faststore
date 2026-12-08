@@ -41,4 +41,23 @@ describe('reconcileCartMessages', () => {
     expect(result.items).toEqual([item])
     expect(result.messages).toBe(messages)
   })
+
+  it('does not throw when the store has no value yet', () => {
+    const fromIDB: Cart = { id: 'order-1', items: [item] }
+
+    expect(reconcileCartMessages(fromIDB, undefined)).toEqual({
+      id: 'order-1',
+      items: [item],
+      messages: undefined,
+    })
+  })
+
+  it('passes a nullish IDB payload through unchanged', () => {
+    const current: Cart = { id: '', items: [] }
+
+    expect(reconcileCartMessages(null as unknown as Cart, current)).toBeNull()
+    expect(
+      reconcileCartMessages(undefined as unknown as Cart, undefined)
+    ).toBeUndefined()
+  })
 })
