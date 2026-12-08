@@ -20,6 +20,7 @@ import {
 } from '../session'
 import { syncSessionWithValidatedCart } from '../session/syncSalesChannelFromOrderForm'
 import { createValidationStore, useStore } from '../useStore'
+import { reconcileCartMessages } from './reconcileCartMessages'
 import { waitForSessionValidated } from './waitForSessionValidated'
 
 export interface CartItem
@@ -187,7 +188,12 @@ const validateCart = async (cart: Cart): Promise<Cart | null> => {
 }
 
 const [validationStore, onValidate] = createValidationStore(validateCart)
-const defaultCartStore = createCartStore<Cart>(storeConfig.cart, onValidate)
+const defaultCartStore = createCartStore<Cart>(
+  storeConfig.cart,
+  onValidate,
+  'fs::cart',
+  { reconcile: reconcileCartMessages }
+)
 
 export const cartStore = {
   ...defaultCartStore,
