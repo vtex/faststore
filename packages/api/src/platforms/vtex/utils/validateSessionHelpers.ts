@@ -334,9 +334,10 @@ export async function resolveJwtClaims(
 }
 
 /**
- * The channel seller for an inferred postal code sent without coordinates:
- * kept when its region has it, dropped when not, and kept when the lookup
- * fails, since nothing says the region changed.
+ * The channel seller for a postal code that is not in the session (inferred,
+ * or the `zip-code` of the segment), sent without coordinates: kept when its
+ * region has it, dropped when not, and kept when the lookup fails, since
+ * nothing says the region changed.
  */
 export async function resolveSellerForInferredPostalCode(
   clients: GraphqlContext['clients'],

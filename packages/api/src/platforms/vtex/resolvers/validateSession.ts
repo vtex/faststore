@@ -150,11 +150,10 @@ const fetchSessionData = async (
 }
 
 /**
- * The location key: a hash of the shipping facets of the segment in effect
- * after the Session Manager call (the cookie it left in storage, else the
- * request's).
+ * The shipping facets of the segment in effect after the Session Manager call
+ * (the cookie it left in storage, else the request's).
  */
-const locationKeyAfterSessionManager = (
+const segmentShippingAfterSessionManager = (
   storage: GraphqlContext['storage'] | undefined,
   cookie: string | undefined
 ) => {
@@ -162,17 +161,17 @@ const locationKeyAfterSessionManager = (
   const stored = storage?.cookies?.get('vtex_segment')?.value
   const segment = parseSegmentCookie(stored ? `vtex_segment=${stored}` : cookie)
 
-  return locationKeyOf(getSegmentShippingFacets(segment))
+  return getSegmentShippingFacets(segment)
 }
 
 /**
- * The channel seller after this validation. With an inferred postal code, a
- * failed region lookup keeps the seller, and without coordinates the lookup
- * is kept in process memory. An approximate session (no postal code, and a
- * segment that still holds the synthetic CEP) validated without the inference
- * keeps its seller too, since a seller once dropped would not come back: the
- * lookup needs one in the channel. A typed postal code keeps the lookup as it
- * was.
+ * The channel seller after this validation. Without coordinates, a postal
+ * code that is not in the session (the inferred one, else the `zip-code` of
+ * the segment of a session without postal code) is looked up in its region
+ * through the process memory. With coordinates, an inferred postal code is
+ * looked up as a typed one. In both cases a failed lookup keeps the seller,
+ * since a seller once dropped would not come back: the lookup needs one in
+ * the channel. Any other session keeps the lookup as it was.
  */
 const resolveSeller = async ({
   clients,
@@ -180,26 +179,26 @@ const resolveSeller = async ({
   salesChannel,
   postalCode,
   inferredPostalCode,
+  segmentPostalCode,
   geoCoordinates,
   country,
-  isApproximate,
 }: {
   clients: GraphqlContext['clients']
   channel: Required<Channel>
   salesChannel: string
   postalCode: string
   inferredPostalCode: string | undefined
+  segmentPostalCode: string | undefined
   geoCoordinates: StoreSession['geoCoordinates']
   country: string
-  isApproximate: boolean
 }) => {
-  const incomingSeller = channel.seller || undefined
+  const postalCodeNotInSession = inferredPostalCode || segmentPostalCode
 
-  if (inferredPostalCode && !geoCoordinates) {
+  if (postalCodeNotInSession && !geoCoordinates) {
     return resolveSellerForInferredPostalCode(
       clients,
       channel,
-      inferredPostalCode,
+      postalCodeNotInSession,
       country,
       salesChannel
     )
@@ -213,11 +212,7 @@ const resolveSeller = async ({
       geoCoordinates,
       country,
       salesChannel
-    ).catch(() => incomingSeller)
-  }
-
-  if (isApproximate && !geoCoordinates) {
-    return incomingSeller
+    ).catch(() => channel.seller || undefined)
   }
 
   return resolveSellerInRegion(
@@ -338,11 +333,15 @@ export const validateSession = async (
   }
 
   // Independent of the inference flag: with it off, a segment that already
-  // has a zip-code still gets its key
-  const locationKey =
+  // has a zip-code still gets its key and, without coordinates, its seller is
+  // checked against that zip-code's region. Read from the segment in effect
+  // after the Session Manager call, never from the `locationKey` the client
+  // sends.
+  const segmentShipping =
     isDeliveryPromiseEnabled(discoveryConfig) && !firstNonBlank(postalCode)
-      ? locationKeyAfterSessionManager(storage, headers?.cookie)
-      : null
+      ? segmentShippingAfterSessionManager(storage, headers?.cookie)
+      : {}
+  const locationKey = locationKeyOf(segmentShipping)
 
   const sellerId = await resolveSeller({
     clients,
@@ -351,10 +350,9 @@ export const validateSession = async (
       params.get('sc') ?? store?.channel?.value ?? channel.salesChannel,
     postalCode,
     inferredPostalCode: applied?.postalCode,
+    segmentPostalCode: segmentShipping['zip-code'],
     geoCoordinates,
     country,
-    // From the segment Session Manager answered, never from the client
-    isApproximate: locationKey !== null,
   })
 
   const person = buildPersonFromProfile(profile)

@@ -1174,12 +1174,15 @@ describe('validateSession: inferred location and location key', () => {
       expect(JSON.parse(result!.channel!).seller).toBe('seller-a')
     })
 
-    it('keeps the seller of an approximate session when a validation arrives without the header', async () => {
+    it('keeps the seller of an approximate session that the region of the segment CEP has, without the header', async () => {
       // The VTEX session still holds the synthetic CEP
       const ctx = context({
         headers: {},
         cookie: `vtex_segment=${segment(SP_FACETS)}`,
       })
+      ctx.clients.commerce.checkout.region.mockResolvedValue([
+        { sellers: [{ id: 'seller-a' }] },
+      ])
 
       const result = await validateSession(
         null,
@@ -1188,15 +1191,44 @@ describe('validateSession: inferred location and location key', () => {
       )
 
       expect(sent(ctx).has('postalCode')).toBe(false)
-      expect(ctx.clients.commerce.checkout.region).not.toHaveBeenCalled()
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({
+          postalCode: '01310-000',
+          geoCoordinates: null,
+        })
+      )
       // Unchanged: the client keeps its channel, seller included
       expect(result).toBeNull()
     })
 
-    it('keeps the seller of an approximate session while a failed lookup is remembered', async () => {
-      const ctx = context({ cookie: `vtex_segment=${segment(SP_FACETS)}` })
-      ctx.clients.commerce.checkout.address.mockRejectedValue(
-        new Error('checkout down')
+    it('drops the seller of an approximate session that the region of the segment CEP does not have', async () => {
+      const ctx = context({
+        headers: {},
+        cookie: `vtex_segment=${segment(SP_FACETS)}`,
+      })
+      ctx.clients.commerce.checkout.region.mockResolvedValue([
+        { sellers: [{ id: 'seller-b' }] },
+      ])
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession('', null, SP_KEY), search: '' },
+        ctx
+      )
+
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({ postalCode: '01310-000' })
+      )
+      expect(JSON.parse(result!.channel!)).not.toHaveProperty('seller')
+    })
+
+    it('keeps the seller of an approximate session when the region lookup with the segment CEP fails', async () => {
+      const ctx = context({
+        headers: {},
+        cookie: `vtex_segment=${segment(SP_FACETS)}`,
+      })
+      ctx.clients.commerce.checkout.region.mockRejectedValue(
+        new Error('region down')
       )
 
       const result = await validateSession(
@@ -1205,9 +1237,137 @@ describe('validateSession: inferred location and location key', () => {
         ctx
       )
 
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({ postalCode: '01310-000' })
+      )
+      expect(result).toBeNull()
+    })
+
+    it('checks the seller against the region of the segment CEP while a failed lookup is remembered', async () => {
+      const ctx = context({ cookie: `vtex_segment=${segment(SP_FACETS)}` })
+      ctx.clients.commerce.checkout.address.mockRejectedValue(
+        new Error('checkout down')
+      )
+      ctx.clients.commerce.checkout.region.mockResolvedValue([
+        { sellers: [{ id: 'seller-a' }] },
+      ])
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession('', null, SP_KEY), search: '' },
+        ctx
+      )
+
       expect(sent(ctx).has('postalCode')).toBe(false)
-      expect(ctx.clients.commerce.checkout.region).not.toHaveBeenCalled()
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({ postalCode: '01310-000' })
+      )
+      expect(result).toBeNull()
+    })
+
+    it('answers the segment CEP from the region the inference remembered, without a new request', async () => {
+      // The inference stores a region that does not have seller-a
+      const inferred = context()
+      sessionManagerSets(inferred, segment(SP_FACETS))
+      inferred.clients.commerce.checkout.region.mockResolvedValue([
+        { sellers: [{ id: 'seller-b' }] },
+      ])
+      await validateSession(
+        null,
+        { session: sellerSession(), search: '' },
+        inferred
+      )
+
+      const withoutHeader = context({
+        headers: {},
+        cookie: `vtex_segment=${segment(SP_FACETS)}`,
+      })
+      withoutHeader.clients.commerce.checkout.region.mockResolvedValue([
+        { sellers: [{ id: 'seller-a' }] },
+      ])
+      const result = await validateSession(
+        null,
+        { session: sellerSession('', null, SP_KEY), search: '' },
+        withoutHeader
+      )
+
+      expect(inferred.clients.commerce.checkout.region).toHaveBeenCalledTimes(1)
+      expect(
+        withoutHeader.clients.commerce.checkout.region
+      ).not.toHaveBeenCalled()
+      expect(result).not.toBeNull()
+      expect(JSON.parse(result!.channel!)).not.toHaveProperty('seller')
+    })
+
+    it('with the flag off, drops the seller that the region of the segment zip-code does not have', async () => {
+      const ctx = context({
+        discoveryConfig: FLAG_OFF,
+        headers: {},
+        cookie: `vtex_segment=${segment(TYPED_FACETS)}`,
+      })
+      ctx.clients.commerce.checkout.region.mockResolvedValue([
+        { sellers: [{ id: 'seller-b' }] },
+      ])
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession(), search: '' },
+        ctx
+      )
+
+      expect(sent(ctx).has('postalCode')).toBe(false)
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({
+          postalCode: '04538-133',
+          geoCoordinates: null,
+        })
+      )
+      expect(result!.locationKey).toBe(TYPED_KEY)
+      expect(JSON.parse(result!.channel!)).not.toHaveProperty('seller')
+    })
+
+    it('with the flag off, keeps the seller that the region of the segment zip-code has', async () => {
+      const ctx = context({
+        discoveryConfig: FLAG_OFF,
+        headers: {},
+        cookie: `vtex_segment=${segment(TYPED_FACETS)}`,
+      })
+      ctx.clients.commerce.checkout.region.mockResolvedValue([
+        { sellers: [{ id: 'seller-a' }] },
+      ])
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession('', null, TYPED_KEY), search: '' },
+        ctx
+      )
+
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({ postalCode: '04538-133' })
+      )
       // Unchanged: the client keeps its channel, seller included
+      expect(result).toBeNull()
+    })
+
+    it('with the flag off, keeps the seller when the region lookup with the segment zip-code fails', async () => {
+      const ctx = context({
+        discoveryConfig: FLAG_OFF,
+        headers: {},
+        cookie: `vtex_segment=${segment(TYPED_FACETS)}`,
+      })
+      ctx.clients.commerce.checkout.region.mockRejectedValue(
+        new Error('region down')
+      )
+
+      const result = await validateSession(
+        null,
+        { session: sellerSession('', null, TYPED_KEY), search: '' },
+        ctx
+      )
+
+      expect(ctx.clients.commerce.checkout.region).toHaveBeenCalledWith(
+        expect.objectContaining({ postalCode: '04538-133' })
+      )
       expect(result).toBeNull()
     })
 
