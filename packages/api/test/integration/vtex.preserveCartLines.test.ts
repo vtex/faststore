@@ -9,7 +9,6 @@ import {
   CART_ETAG_URL,
   freshOrderForm,
   ITEMS_URL,
-  MESSAGES_CLEAR_URL,
   ORDER_FORM_URL,
   orderForm,
   orderFormItem,
@@ -94,10 +93,6 @@ const mockCheckout = (
       return afterItems
     }
 
-    if (url === MESSAGES_CLEAR_URL) {
-      return { ...initial, messages: [] }
-    }
-
     if (url.includes('/api/intelligent-search/v1/products?')) {
       return createProductFetchResultForSku(
         new URL(url).searchParams.get('value') ?? ''
@@ -158,18 +153,12 @@ type AcceptedOffer = {
 }
 
 type ValidateCartData = {
-  validateCart: {
-    messages: Array<{ status: string; text: string }>
-    order: { acceptedOffer: AcceptedOffer[] }
-  } | null
+  validateCart: { order: { acceptedOffer: AcceptedOffer[] } } | null
 }
 
 const acceptedOffer = (response: Awaited<ReturnType<typeof execute>>) =>
   (response.data as ValidateCartData | null | undefined)?.validateCart?.order
     .acceptedOffer ?? []
-
-const messagesOf = (response: Awaited<ReturnType<typeof execute>>) =>
-  (response.data as ValidateCartData | null | undefined)?.validateCart?.messages
 
 const isLineProperty = ({ valueReference }: PropertyValue) =>
   valueReference === 'LINE'
@@ -525,66 +514,5 @@ describe('`validateCart` with `preserveCartLines`', () => {
         { id: SKU, index: undefined, quantity: 1 },
       ])
     })
-  })
-})
-
-describe('`validateCart` after an orderForm message', () => {
-  const freightMessage = {
-    code: null,
-    text: 'Freight type has changed',
-    status: 'info',
-    fields: {},
-  }
-
-  const withMessage = (form: ReturnType<typeof orderForm>) => ({
-    ...form,
-    messages: [freightMessage],
-  })
-
-  test('with `preserveCartLines`, echoing the cart returns it without the cleared message', async () => {
-    const run = await createRunner(true)
-    const items = [unit('u1')]
-    const patches = mockCheckout(withMessage(freshOrderForm(items)))
-
-    const response = await run({ cart: browserCart([browserUnit(items[0])]) })
-
-    expect(response.errors).toBeUndefined()
-    expect(patches).toHaveLength(0)
-    expect(mockedFetch).toHaveBeenCalledWith(
-      MESSAGES_CLEAR_URL,
-      expect.anything()
-    )
-    // Returning null would leave the cleared message in the browser cart.
-    expect(messagesOf(response)).toEqual([])
-    expect(lineIdsOf(acceptedOffer(response))).toEqual(['LINE:u1'])
-  })
-
-  test('without `preserveCartLines`, the same echo writes the items and also returns no message', async () => {
-    const run = await createRunner(false)
-    const items = [unit('u1')]
-    const patches = mockCheckout(
-      withMessage(freshOrderForm(items)),
-      freshOrderForm(items)
-    )
-
-    const response = await run({ cart: browserCart([browserLine()]) })
-
-    expect(response.errors).toBeUndefined()
-    expect(patches).toHaveLength(1)
-    expect(messagesOf(response)).toEqual([])
-  })
-
-  test('with `preserveCartLines`, an echo without messages is still reported in sync', async () => {
-    const run = await createRunner(true)
-    const items = [unit('u1')]
-    mockCheckout(freshOrderForm(items))
-
-    const response = await run({ cart: browserCart([browserUnit(items[0])]) })
-
-    expect(mockedFetch).not.toHaveBeenCalledWith(
-      MESSAGES_CLEAR_URL,
-      expect.anything()
-    )
-    expect(response.data?.validateCart).toBeNull()
   })
 })

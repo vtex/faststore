@@ -18,7 +18,6 @@ const CHECKOUT_BASE = `https://storeframework.vtexcommercestable.com.br/api/chec
 export const ORDER_FORM_URL = `${CHECKOUT_BASE}?refreshOutdatedData=true`
 export const ITEMS_URL = `${CHECKOUT_BASE}/items?allowOutdatedData=paymentData&sc=1`
 export const CART_ETAG_URL = `${CHECKOUT_BASE}/customData/faststore/cartEtag`
-export const MESSAGES_CLEAR_URL = `${CHECKOUT_BASE}/messages/clear`
 
 export const SKU = '10'
 export const SKU_NAME = 'Sample product'
