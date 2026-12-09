@@ -646,7 +646,8 @@ const cartWhenSalesChannelAdoptedOrNull = (
 /**
  * Cart for a validation that wrote nothing. With `preserveCartLines`, the
  * browser may still hold Checkout lines renewed meanwhile: hand it the current
- * ones, or its next validation would not find them.
+ * ones, or its next validation would not find them. The same goes for messages
+ * this validation cleared: nothing else returns a cart that drops them.
  */
 const cartWhenItemsUnchanged = (
   order: IStoreOrder,
@@ -654,8 +655,19 @@ const cartWhenItemsUnchanged = (
   skuLoader: GraphqlContext['loaders']['skuLoader'],
   shouldSplitItem: boolean | null | undefined,
   adoptedSalesChannel: string | null,
-  preserveLines: boolean
+  preserveLines: boolean,
+  clearedMessages: boolean
 ) => {
+  if (clearedMessages) {
+    return orderFormToCart(
+      { ...form, messages: [] },
+      skuLoader,
+      shouldSplitItem,
+      adoptedSalesChannel,
+      preserveLines
+    )
+  }
+
   if (preserveLines && !equals(order, form, preserveLines)) {
     return orderFormToCart(
       form,
@@ -828,7 +840,9 @@ export const validateCart = async (
 
   // Clear messages so it doesn't keep populating toasts on a loop
   // In the next validateCart mutation it will only have messages if a new message is created on orderForm
-  if (orderForm.messages.length !== 0) {
+  const clearedMessages = orderForm.messages.length !== 0
+
+  if (clearedMessages) {
     await clearOrderFormMessages(orderNumber, ctx)
   }
 
@@ -893,7 +907,8 @@ export const validateCart = async (
     : { updateShipping: false }
 
   // If there are no item/shipping changes: still return the cart when we
-  // adopted the orderForm SC so the client can align `fs::session`.
+  // adopted the orderForm SC so the client can align `fs::session`, or when
+  // the browser may still hold the messages cleared above.
   if (changes.length === 0 && !updateShipping) {
     return cartWhenItemsUnchanged(
       order,
@@ -901,7 +916,8 @@ export const validateCart = async (
       skuLoader,
       shouldSplitItem,
       adoptedSalesChannel,
-      preserveLines
+      preserveLines,
+      clearedMessages
     )
   }
 
