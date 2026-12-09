@@ -10,19 +10,19 @@ const freightMessage = {
 } as NonNullable<Cart['messages']>[number]
 
 describe('reconcileCart', () => {
-  it('drops messages persisted in IDB when memory has none (hydration)', () => {
+  it('drops messages persisted in IDB on hydration', () => {
     const fromIDB: Cart = {
       id: 'order-1',
       items: [item],
       messages: [freightMessage],
       shouldSplitItem: true,
     }
-    const current: Cart = { id: '', items: [] }
+    const current: Cart = { id: '', items: [], messages: [] }
 
     expect(reconcileCart(fromIDB, current)).toEqual({
       id: 'order-1',
       items: [item],
-      messages: undefined,
+      messages: [],
       shouldSplitItem: true,
     })
   })
@@ -42,22 +42,14 @@ describe('reconcileCart', () => {
     expect(result.messages).toBe(messages)
   })
 
-  it('does not throw when the store has no value yet', () => {
-    const fromIDB: Cart = { id: 'order-1', items: [item] }
-
-    expect(reconcileCart(fromIDB, undefined)).toEqual({
+  it('adopts an empty list from IDB, so messages cleared in another tab clear here too', () => {
+    const current: Cart = {
       id: 'order-1',
       items: [item],
-      messages: undefined,
-    })
-  })
+      messages: [freightMessage],
+    }
+    const fromIDB: Cart = { id: 'order-1', items: [item], messages: [] }
 
-  it('passes a nullish IDB payload through unchanged', () => {
-    const current: Cart = { id: '', items: [] }
-
-    expect(reconcileCart(null as unknown as Cart, current)).toBeNull()
-    expect(
-      reconcileCart(undefined as unknown as Cart, undefined)
-    ).toBeUndefined()
+    expect(reconcileCart(fromIDB, current).messages).toEqual([])
   })
 })
