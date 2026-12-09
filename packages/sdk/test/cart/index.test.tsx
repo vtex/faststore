@@ -175,4 +175,30 @@ describe('reconcile', () => {
     await waitFor(() => expect(reconciled.read().items).toEqual([item]))
     expect(reconciled.read().messages).toBe(messages)
   })
+
+  it('takes the messages a validation returns after a focus sync', async () => {
+    const namespace = 'fs::cart::reconcile-validate'
+    await set(namespace, { id: 'idb', items: [] })
+
+    const validated = [{ text: 'Freight type has changed' }]
+    const onValidate = async (cart: CartWithMessages) =>
+      cart.items.length > 0 && cart.messages !== validated
+        ? { ...cart, messages: validated }
+        : null
+
+    const reconciled = createCartStore<CartWithMessages>(
+      initialCart,
+      onValidate,
+      namespace,
+      { reconcile: keepMessages }
+    )
+    await waitFor(() => expect(reconciled.read().id).toBe('idb'))
+
+    // Another tab adds an item; validating the synced cart returns a message.
+    await set(namespace, { id: 'idb', items: [item] })
+    window.dispatchEvent(new Event('focus'))
+
+    await waitFor(() => expect(reconciled.read().messages).toBe(validated))
+    expect(reconciled.read().items).toEqual([item])
+  })
 })
