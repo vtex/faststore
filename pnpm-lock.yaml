@@ -486,9 +486,6 @@ importers:
       "@lexical/rich-text":
         specifier: ^0.34.0
         version: 0.34.0
-      "@lhci/cli":
-        specifier: ^0.15.1
-        version: 0.15.1(encoding@0.1.13)
       "@qwik.dev/partytown":
         specifier: ^0.14.0
         version: 0.14.0
@@ -580,6 +577,9 @@ importers:
       "@envelop/testing":
         specifier: "catalog:"
         version: 10.1.1(@envelop/core@5.5.1)(@envelop/types@5.2.1)(graphql@16.11.0)
+      "@lhci/cli":
+        specifier: ^0.15.1
+        version: 0.15.1(encoding@0.1.13)
       "@testing-library/cypress":
         specifier: ^10.0.1
         version: 10.1.0(cypress@12.17.4)
