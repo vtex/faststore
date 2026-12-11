@@ -137,10 +137,6 @@ function Page({
 
   const itemsPerPage = settings?.productGallery?.itemsPerPage ?? ITEMS_PER_PAGE
 
-  if (!searchParams) {
-    return null
-  }
-
   const [effectiveSearchTerm, setEffectiveSearchTerm] = useState<
     string | undefined
   >(() => searchTerm ?? undefined)
@@ -157,6 +153,17 @@ function Page({
     settings?.seo,
     locale
   )
+
+  // Stable between renders, so SearchWrapper can memoize on the object itself.
+  const serverData = useMemo(
+    () => ({ title: seoData.title, searchTerm: effectiveSearchTerm }),
+    [seoData.title, effectiveSearchTerm]
+  )
+
+  // After every hook, so they run in the same order on every render.
+  if (!searchParams) {
+    return null
+  }
 
   return (
     <SearchProvider
@@ -184,10 +191,7 @@ function Page({
       <SearchWrapper
         itemsPerPage={itemsPerPage}
         searchContentType={searchContentType}
-        serverData={{
-          title: seoData.title,
-          searchTerm: effectiveSearchTerm,
-        }}
+        serverData={serverData}
         globalSections={globalSections}
         globalSettings={globalSettings}
       />
