@@ -8,6 +8,12 @@ vi.mock('next/router', () => ({
   useRouter: () => ({ isPreview: false }),
 }))
 
+// useTTI keeps polling with setTimeout after the test ends; in CI that timer
+// can fire once the DOM environment is torn down ("window is not defined").
+vi.mock('src/sdk/performance/useTTI', () => ({
+  default: () => ({ isInteractive: false }),
+}))
+
 /**
  * The page content is the `main` landmark: what sits between the global
  * sections before and after `Children` (header and footer) stays outside it.
