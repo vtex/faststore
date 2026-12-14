@@ -1,5 +1,5 @@
 import { Button } from '@faststore/ui'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import LinkButton from 'src/components/ui/LinkButton'
 import {
@@ -11,17 +11,10 @@ import {
   PRICE_REQUIRES_LOGIN,
 } from 'src/sdk/cart/priceLine'
 import {
-  blockPriceRetry,
-  clearPriceRetry,
-  PRICE_RETRY_WINDOW_MS,
-  readPriceRetry,
-  registerPriceRetryFailure,
-  type PriceRetryState,
-} from 'src/sdk/cart/priceRetry'
+  PRICE_CALCULATING_LABEL,
+  usePriceRetry,
+} from 'src/sdk/cart/usePriceRetry'
 
-const CALCULATING_LABEL = 'Calculating your price…'
-const RETRY_LABEL = 'Try again'
-const countdownLabel = (seconds: number) => `Try again in ${seconds}s`
 const PDP_REQUEST_FAILED =
   "We couldn't calculate a price for this product right now."
 
@@ -43,9 +36,15 @@ const DiscoveryPriceMessage = ({
   onRetry,
 }: DiscoveryPriceMessageProps) => {
   const [signInHref, setSignInHref] = useState('/login')
-  const [retryState, setRetryState] = useState<PriceRetryState | null>(null)
-  const [requesting, setRequesting] = useState(false)
-  const [now, setNow] = useState(() => Date.now())
+  const {
+    requesting,
+    canRetry,
+    retry,
+    label: retryLabel,
+  } = usePriceRetry({
+    retryKey,
+    onRetry,
+  })
 
   useEffect(() => {
     if (layout !== 'details') {
@@ -57,67 +56,6 @@ const DiscoveryPriceMessage = ({
     setSignInHref(`/login?returnUrl=${encodeURIComponent(returnUrl)}`)
   }, [layout])
 
-  // The stored state is read after mount, so the first client render matches
-  // the server HTML.
-  useEffect(() => {
-    setRetryState(retryKey ? readPriceRetry(retryKey) : null)
-    setRequesting(false)
-  }, [retryKey])
-
-  useEffect(() => {
-    if (!retryState) {
-      return
-    }
-
-    const id = window.setInterval(() => setNow(Date.now()), 250)
-
-    return () => window.clearInterval(id)
-  }, [retryState])
-
-  const retryActive =
-    !!retryState && now - retryState.windowStartedAt < PRICE_RETRY_WINDOW_MS
-
-  useEffect(() => {
-    if (retryState && !retryActive && retryKey) {
-      clearPriceRetry(retryKey)
-      setRetryState(null)
-    }
-  }, [retryState, retryActive, retryKey])
-
-  const cooldownMs =
-    retryActive && retryState ? Math.max(0, retryState.nextRetryAt - now) : 0
-  const cooling = cooldownMs > 0
-  const canRetry = !requesting && !cooling
-
-  const retry = useCallback(async () => {
-    if (!onRetry || !retryKey || requesting || cooling) {
-      return
-    }
-
-    setRequesting(true)
-
-    try {
-      const available = await onRetry()
-
-      if (available) {
-        clearPriceRetry(retryKey)
-        setRetryState(null)
-      } else {
-        setNow(Date.now())
-        setRetryState(registerPriceRetryFailure(retryKey))
-      }
-    } catch (error) {
-      setNow(Date.now())
-      setRetryState(
-        (error as { status?: number } | undefined)?.status === 429
-          ? blockPriceRetry(retryKey)
-          : registerPriceRetryFailure(retryKey)
-      )
-    } finally {
-      setRequesting(false)
-    }
-  }, [onRetry, retryKey, requesting, cooling])
-
   const text = discoveryPriceText(priceState, formatted, variant)
 
   if (variant === 'listing' || priceState?.available !== false) {
@@ -127,7 +65,7 @@ const DiscoveryPriceMessage = ({
   const requestFailed = priceState.reasonKey === PRICE_REQUEST_FAILED
   const requiresLogin = priceState.reasonKey === PRICE_REQUIRES_LOGIN
   const sentence = requesting
-    ? CALCULATING_LABEL
+    ? PRICE_CALCULATING_LABEL
     : layout === 'details' && requestFailed
       ? PDP_REQUEST_FAILED
       : text
@@ -148,9 +86,7 @@ const DiscoveryPriceMessage = ({
             disabled={!canRetry}
             onClick={retry}
           >
-            {cooling
-              ? countdownLabel(Math.ceil(cooldownMs / 1000))
-              : RETRY_LABEL}
+            {retryLabel}
           </Button>
         )}
       </div>
