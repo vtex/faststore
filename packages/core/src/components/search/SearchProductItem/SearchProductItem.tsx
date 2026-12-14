@@ -12,11 +12,9 @@ import { type Dispatch, type SetStateAction, useMemo, useState } from 'react'
 
 import type { ProductSummary_ProductFragment } from '@generated/graphql'
 import type { NavbarProps } from 'src/components/sections/Navbar'
+import DiscoveryPriceMessage from 'src/components/product/DiscoveryPriceMessage/DiscoveryPriceMessage'
 import { Image } from 'src/components/ui/Image'
-import {
-  discoveryPriceText,
-  presentDiscoveryOffer,
-} from 'src/sdk/cart/discoveryPrice'
+import { presentDiscoveryOffer } from 'src/sdk/cart/discoveryPrice'
 import { useBuyButton } from 'src/sdk/cart/useBuyButton'
 import { useOverrideComponents } from 'src/sdk/overrides/OverrideContext'
 import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
@@ -164,12 +162,13 @@ function SearchProductItem({
         price={{
           value: presented.spot,
           listPrice: listPrice,
-          formatter: (value, variant) =>
-            discoveryPriceText(
-              presented.priceState,
-              formatPrice(value),
-              variant
-            ),
+          formatter: (value, variant) => (
+            <DiscoveryPriceMessage
+              priceState={presented.priceState}
+              formatted={formatPrice(value)}
+              variant={variant}
+            />
+          ),
         }}
         onValidateBlur={(min, max, quantity) =>
           pushToast({

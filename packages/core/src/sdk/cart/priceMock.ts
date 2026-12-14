@@ -1,4 +1,4 @@
-import type { CartPriceState } from './priceLine'
+import { PRICE_REQUEST_FAILED, type CartPriceState } from './priceLine'
 
 type MockableCartItem = {
   price: number
@@ -9,6 +9,7 @@ type MockableCartItem = {
 export const PRICE_MOCK_NAMES = [
   'missing',
   'unavailable',
+  'request-error',
   'gift',
   'priced',
   'pdp-divergence',
@@ -22,6 +23,7 @@ const isPriceMockName = (value: string | null): value is PriceMockName =>
 // Local validation only. In the browser console, then reload:
 // localStorage.setItem('fsPriceMock', 'missing')
 // localStorage.setItem('fsPriceMock', 'unavailable')
+// localStorage.setItem('fsPriceMock', 'request-error')
 // localStorage.setItem('fsPriceMock', 'gift')
 // localStorage.setItem('fsPriceMock', 'priced')
 // localStorage.setItem('fsPriceMock', 'pdp-divergence')
@@ -60,6 +62,16 @@ const applyOne = <T extends MockableCartItem>(
       priceState: {
         available: false,
         reasonKey: 'PRICE_REQUIRES_LOGIN',
+      },
+    }
+  }
+
+  if (mock === 'request-error') {
+    return {
+      ...item,
+      priceState: {
+        available: false,
+        reasonKey: PRICE_REQUEST_FAILED,
       },
     }
   }

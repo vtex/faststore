@@ -30,6 +30,16 @@ describe('price mock', () => {
     })
   })
 
+  it('marks a request failure without changing the number', () => {
+    expect(applyPriceMock([item], 'request-error')[0]).toEqual({
+      ...item,
+      priceState: {
+        available: false,
+        reasonKey: 'PRICE_REQUEST_FAILED',
+      },
+    })
+  })
+
   it('turns the line into an available gift', () => {
     expect(applyPriceMock([item], 'gift')[0]).toMatchObject({
       price: 0,
@@ -59,5 +69,6 @@ describe('price mock', () => {
     )
 
     expect(source).toContain('pdp-divergence')
+    expect(source).toContain('request-error')
   })
 })

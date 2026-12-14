@@ -5,6 +5,7 @@ import { PRICE_MOCK_NAMES, type PriceMockName } from 'src/sdk/cart/priceMock'
 const MOCK_LABELS: Record<PriceMockName, string> = {
   missing: 'sem priceState',
   unavailable: 'indisponível',
+  'request-error': 'problema de request',
   gift: 'brinde 0',
   priced: 'preço > 0',
   'pdp-divergence': 'PDP ≠ carrinho',
