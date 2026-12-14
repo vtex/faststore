@@ -12,12 +12,6 @@
     background: var(--fs-body-bkg);
   }
 
-  main {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
   .layout__section {
     margin-top: var(--fs-spacing-4);
     margin-bottom: var(--fs-spacing-4);

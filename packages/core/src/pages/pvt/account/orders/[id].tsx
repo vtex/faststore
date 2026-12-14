@@ -74,13 +74,13 @@ export default function OrderDetailsPage({
         >
           <BeforeSection />
           <OrderDetailsPageShell>
-            <main data-fs-order-details-content>
+            <div data-fs-order-details-content>
               <RenderSectionsBase
                 skipLazyLoading
                 sections={pageSections}
                 components={ACCOUNT_COMPONENTS}
               />
-            </main>
+            </div>
           </OrderDetailsPageShell>
           <AfterSection />
         </Layout>

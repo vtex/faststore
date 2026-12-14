@@ -31,7 +31,7 @@ export default function OrderDetails({ order }: OrderDetailsProps) {
     <OrderDetailsPageShell>
       <OrderDetailsHeader order={order} />
 
-      <main data-fs-order-details-content>
+      <div data-fs-order-details-content>
         <OrderedByCard
           clientProfileData={order.clientProfileData}
           shopper={order.shopper}
@@ -86,7 +86,7 @@ export default function OrderDetails({ order }: OrderDetailsProps) {
             currencyCode={order.storePreferencesData.currencyCode}
           />
         )}
-      </main>
+      </div>
     </OrderDetailsPageShell>
   )
 }
