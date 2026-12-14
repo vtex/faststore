@@ -1,9 +1,17 @@
 import '@testing-library/jest-dom/vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const buyOnClick = vi.hoisted(() => vi.fn())
+
+vi.mock('next/router', () => ({
+  useRouter: () => ({
+    asPath: '/headphone/p',
+    locale: 'en-US',
+    defaultLocale: 'en-US',
+  }),
+}))
 
 vi.mock('src/sdk/cart/useBuyButton', () => ({
   useBuyButton: () => ({
@@ -111,6 +119,7 @@ const renderSettings = (
       usePriceWithTaxes?: boolean
       taxesLabel?: string
     }
+    onRetryPrice?: () => Promise<boolean>
   } = {}
 ) =>
   render(
@@ -123,37 +132,60 @@ const renderSettings = (
       setQuantity={() => {}}
       notAvailableButtonTitle="Unavailable"
       taxesConfiguration={options.taxesConfiguration}
+      onRetryPrice={options.onRetryPrice}
     />
   )
 
 beforeEach(() => {
   buyOnClick.mockClear()
   window.localStorage.removeItem('fsPriceMock')
+  window.sessionStorage.clear()
   clearShownPrices()
 })
 
 describe('ProductDetailsSettings discovery price', () => {
-  it('shows the login phrase, an empty list price, and a buy button that does not add', () => {
-    renderSettings()
+  it('shows the login phrase with a sign-in link and hides purchase controls', () => {
+    const { container } = renderSettings()
 
     expect(screen.getByText('Sign in to see the price')).toBeInTheDocument()
-    const listPrice = screen.getByTestId('list-price')
-    expect(listPrice).not.toHaveTextContent('R$')
-    expect(listPrice).not.toHaveTextContent('Sign in to see the price')
-    expect(listPrice).not.toHaveTextContent('Calculating')
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/login?returnUrl=')
+    )
+    expect(screen.queryByTestId('buy-button')).not.toBeInTheDocument()
+    expect(container.querySelector('[data-fs-quantity-selector]')).toBeNull()
+  })
 
-    const button = screen.getByTestId('buy-button')
-    expect(button).toBeDisabled()
-    fireEvent.click(button)
-    expect(buyOnClick).not.toHaveBeenCalled()
+  it('shows the request failure phrase and hides purchase controls', () => {
+    const { container } = renderSettings(
+      product({
+        priceState: {
+          available: false,
+          reasonKey: 'PRICE_REQUEST_FAILED',
+        },
+      })
+    )
+
+    expect(
+      screen.getByText(
+        "We couldn't calculate a price for this product right now."
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('buy-button')).not.toBeInTheDocument()
+    expect(container.querySelector('[data-fs-quantity-selector]')).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: /Try again/ })
+    ).not.toBeInTheDocument()
   })
 
   it('shows the generic phrase when the reason is empty', () => {
-    renderSettings(product({ priceState: { available: false, reasonKey: '' } }))
+    const { container } = renderSettings(
+      product({ priceState: { available: false, reasonKey: '' } })
+    )
 
     expect(screen.getByText('Calculating')).toBeInTheDocument()
-    expect(screen.getByTestId('list-price')).not.toHaveTextContent('R$')
-    expect(screen.getByTestId('buy-button')).toBeDisabled()
+    expect(screen.queryByTestId('buy-button')).not.toBeInTheDocument()
+    expect(container.querySelector('[data-fs-quantity-selector]')).toBeNull()
   })
 
   it('keeps a zero available price and an enabled buy button', () => {
@@ -248,5 +280,175 @@ describe('ProductDetailsSettings shown price', () => {
     })
 
     expect(previousShownPrice('sku-1', 0, null)).toBe(10)
+  })
+})
+
+describe('ProductDetailsSettings price retry', () => {
+  const requestFailed = () =>
+    product({
+      priceState: {
+        available: false,
+        reasonKey: 'PRICE_REQUEST_FAILED',
+      },
+    })
+
+  const flush = () =>
+    act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+  it('sends one request per click and holds a two second cooldown', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const onRetryPrice = vi.fn().mockResolvedValue(false)
+
+      renderSettings(requestFailed(), { onRetryPrice })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(onRetryPrice).toHaveBeenCalledTimes(1)
+
+      await flush()
+
+      const cooling = screen.getByRole('button', { name: 'Try again in 2s' })
+      expect(cooling).toBeDisabled()
+
+      fireEvent.click(cooling)
+      expect(onRetryPrice).toHaveBeenCalledTimes(1)
+
+      act(() => {
+        vi.advanceTimersByTime(2_000)
+      })
+
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows the loading label while the request is in flight', async () => {
+    let resolveRetry: (available: boolean) => void = () => {}
+    const onRetryPrice = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveRetry = resolve
+        })
+    )
+
+    renderSettings(requestFailed(), { onRetryPrice })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(screen.getByText('Calculating your price…')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Try again/ })
+    ).not.toBeInTheDocument()
+
+    await act(async () => {
+      resolveRetry(false)
+      await Promise.resolve()
+    })
+  })
+
+  it('stops after three attempts and reopens after the window', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const onRetryPrice = vi.fn().mockResolvedValue(false)
+
+      renderSettings(requestFailed(), { onRetryPrice })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await flush()
+      act(() => {
+        vi.advanceTimersByTime(2_000)
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await flush()
+      act(() => {
+        vi.advanceTimersByTime(4_000)
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await flush()
+
+      expect(onRetryPrice).toHaveBeenCalledTimes(3)
+      expect(
+        screen.getByRole('button', { name: /Try again in \d+s/ })
+      ).toBeDisabled()
+
+      act(() => {
+        vi.advanceTimersByTime(60_000)
+      })
+
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('clears the cooldown when the price becomes available', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const onRetryPrice = vi.fn().mockResolvedValue(true)
+
+      renderSettings(requestFailed(), { onRetryPrice })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await flush()
+
+      expect(window.sessionStorage.getItem('fsPriceRetry:sku-1')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('blocks at once when the upstream rate limits', async () => {
+    vi.useFakeTimers()
+
+    try {
+      const onRetryPrice = vi.fn().mockRejectedValue({ status: 429 })
+
+      renderSettings(requestFailed(), { onRetryPrice })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      await flush()
+
+      expect(onRetryPrice).toHaveBeenCalledTimes(1)
+      expect(
+        screen.getByRole('button', { name: /Try again in \d+s/ })
+      ).toBeDisabled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('restores the cooldown from the session storage', () => {
+    vi.useFakeTimers()
+
+    try {
+      const now = Date.now()
+
+      window.sessionStorage.setItem(
+        'fsPriceRetry:sku-1',
+        JSON.stringify({
+          attempts: 2,
+          windowStartedAt: now,
+          nextRetryAt: now + 4_000,
+        })
+      )
+
+      renderSettings(requestFailed(), { onRetryPrice: vi.fn() })
+
+      expect(
+        screen.getByRole('button', { name: 'Try again in 4s' })
+      ).toBeDisabled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

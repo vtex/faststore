@@ -10,6 +10,18 @@
   // --------------------------------------------------------
 
   display: flex;
-  align-items: center;
   column-gap: var(--fs-product-price-gap);
+  align-items: center;
+
+  &:has([data-fs-discovery-price-message]) {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+
+    [data-fs-price-variant="listing"] {
+      display: none;
+    }
+  }
 }

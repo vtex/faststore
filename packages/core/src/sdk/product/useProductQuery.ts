@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import { gql } from '@generated'
 import type {
@@ -10,6 +10,7 @@ import { request } from '../graphql/request'
 import { onErrorRetry } from '../graphql/retryPolicy'
 import { useQuery } from '../graphql/useQuery'
 import { useSession } from '../session'
+import { applyPriceMock, readPriceMock } from '../cart/priceMock'
 import { isProductNotFound } from './isProductNotFound'
 
 const query = gql(`
@@ -63,7 +64,7 @@ export const useProductQuery = <T extends ClientProductQueryQuery>(
     }
   }, [channel, locale, productID])
 
-  return useQuery<
+  const result = useQuery<
     ClientProductQueryQuery & T,
     ClientProductQueryQueryVariables
   >(query, variables, {
@@ -82,4 +83,28 @@ export const useProductQuery = <T extends ClientProductQueryQuery>(
       onErrorRetry(error, key, config, revalidate, opts)
     },
   })
+
+  const { mutate } = result
+
+  // One request per call. The shared retry policy is not used here, so a buyer
+  // click never hides extra requests. Returns whether the price the screen
+  // presents became available. The local mock is applied because it also runs
+  // on the rendered offer, so both agree on the outcome.
+  const retryPrice = useCallback(async () => {
+    const data = await fetchProduct<T>(variables)
+
+    await mutate(data, { revalidate: false })
+
+    const [rawOffer] = data?.product?.offers?.offers ?? []
+
+    if (!rawOffer) {
+      return false
+    }
+
+    const [offer] = applyPriceMock([rawOffer], readPriceMock())
+
+    return offer?.priceState?.available !== false
+  }, [mutate, variables])
+
+  return { ...result, retryPrice }
 }
