@@ -120,13 +120,16 @@ Ruling: PRs novos saem como draft. Os PRs 3592, 3613, 3614 e 1728 já estão abe
 | [tdd-frase-preco-minicart](../../tdds/tdd-frase-preco-minicart.md) | Reference | A frase e o mock do minicart. A descoberta ainda está de fora |
 | [adr-0001](../../adrs/adr-0001-contrato-do-price-state.md) | Binding | Sem origem, `available` é verdadeiro e `reasonKey` é nulo. `reasonKey` publicado segue `String` |
 | [adr-0002](../../adrs/adr-0002-brinde-nao-e-preco-indisponivel.md) | Binding | Brinde é preço 0 com `available` diferente de `false` |
+| [adr-0010](../../adrs/adr-0010-retry-de-preco-na-pdp.md) | Binding | Try again só na PDP, uma request por clique, 3 tentativas por SKU em 60 s |
 | [sessão](../../brainstorms/preco-externo-storefront/session.md) | Reference | `useOffer` e o HTML estático ficam no preço default. O total do pedido continua o totalizer |
 | [protótipo PR 6](https://github.com/vtex-prototypes/pricing-3p-protocol/pull/6) | Reference | Telas de `available: false` e os dois avisos de preço mudado. Último commit em 2026-11-13 |
 | [checkout PR 1728](https://github.com/vtex/vcs.checkout-ui/pull/1728) | Reference | A frase já está na linha do checkout. O pedido não é bloqueado e não há aviso de mudança |
 
 ## Open Questions
 
-Try again e Sign in estão desenhados no protótipo. Esta entrega não cria esses botões. Sem fase até alguém pedir.
+Try again e Sign in estão desenhados no protótipo. O Try again entrou fora das fases 1 a 4, só na PDP, pelo [adr-0010](../../adrs/adr-0010-retry-de-preco-na-pdp.md). Sign in continua em Open Questions.
+
+O Try again da PDP pede a oferta de novo, uma request por clique, com o botão desabilitado durante a request. Espera de 2 s e 4 s, limite de 3 tentativas por SKU em 60 s, estado em `sessionStorage` e bloqueio imediato em 429. O limite de requests fica no BFF e no upstream, por sessão e por IP. O frontend só evita cliques repetidos. Resposta de 2026-12-14. O botão simulado saiu do código nesta data.
 
 O teste com a conta beta, ou com Intelligent Search e Checkout locais, não é fase. A loja aponta `api.workspace` para a conta que já manda `priceState`. Sem essa conta, o mock local é a validação.
 
