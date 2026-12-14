@@ -45,6 +45,10 @@ export interface CartItemProps extends HTMLAttributes<HTMLDivElement> {
    */
   onQuantityChange?: (value: number) => void
   /**
+   * Content rendered in place of the price when the price is unavailable.
+   */
+  unavailablePrice?: ReactNode
+  /**
    * Price-change notice rendered under the actions row.
    */
   notice?: ReactNode
@@ -61,6 +65,7 @@ const CartItem = forwardRef<HTMLDivElement, CartItemProps>(function CartItem(
     useUnitMultiplier,
     children,
     removeBtnProps,
+    unavailablePrice,
     notice,
     ...otherProps
   },
@@ -88,12 +93,16 @@ const CartItem = forwardRef<HTMLDivElement, CartItemProps>(function CartItem(
           useUnitMultiplier={useUnitMultiplier}
           onChange={onQuantityChange}
         />
-        <ProductPrice
-          data-fs-cart-item-prices
-          listPrice={price?.listPrice ? price.listPrice : 0}
-          value={price?.value ? price.value : 0}
-          formatter={price?.formatter}
-        />
+        {unavailablePrice ? (
+          <div data-fs-cart-item-price-unavailable>{unavailablePrice}</div>
+        ) : (
+          <ProductPrice
+            data-fs-cart-item-prices
+            listPrice={price?.listPrice ? price.listPrice : 0}
+            value={price?.value ? price.value : 0}
+            formatter={price?.formatter}
+          />
+        )}
       </div>
       {notice ? <p data-fs-cart-item-price-notice>{notice}</p> : null}
     </article>

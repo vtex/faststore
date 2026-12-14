@@ -41,4 +41,25 @@ describe('CartItem price notice', () => {
       document.querySelector('[data-fs-cart-item-price-notice]')
     ).not.toBeInTheDocument()
   })
+
+  it('replaces the price with the unavailable content', () => {
+    render(
+      <CartItem
+        price={price}
+        quantity={1}
+        unavailablePrice={<span>We couldn&apos;t calculate it</span>}
+      />
+    )
+
+    const actions = document.querySelector('[data-fs-cart-item-actions]')
+
+    expect(document.querySelector('[data-fs-cart-item-prices]')).toBeNull()
+
+    const unavailable = document.querySelector(
+      '[data-fs-cart-item-price-unavailable]'
+    )
+
+    expect(unavailable).toHaveTextContent("We couldn't calculate it")
+    expect(actions).toContainElement(unavailable)
+  })
 })

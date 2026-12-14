@@ -1,0 +1,46 @@
+import { Button } from '@faststore/ui'
+import { useCallback } from 'react'
+
+import { retryCartPrice } from 'src/sdk/cart'
+import { PRICE_REQUEST_FAILED } from 'src/sdk/cart/priceLine'
+import {
+  PRICE_CALCULATING_LABEL,
+  usePriceRetry,
+} from 'src/sdk/cart/usePriceRetry'
+
+interface CartPriceNoticeProps {
+  sku: string
+  message: string
+  reasonKey?: string | null
+}
+
+// Replaces the price of the cart line. The request failure is the only reason
+// a buyer can ask for again: a login price has nothing to retry.
+const CartPriceNotice = ({ sku, message, reasonKey }: CartPriceNoticeProps) => {
+  const onRetry = useCallback(() => retryCartPrice(sku), [sku])
+  const { requesting, canRetry, retry, label } = usePriceRetry({
+    retryKey: `cart:${sku}`,
+    onRetry,
+  })
+
+  const sentence = requesting ? PRICE_CALCULATING_LABEL : message
+
+  return (
+    <>
+      <span data-fs-cart-item-price-unavailable-message>{sentence}</span>
+      {reasonKey === PRICE_REQUEST_FAILED && !requesting && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="small"
+          disabled={!canRetry}
+          onClick={retry}
+        >
+          {label}
+        </Button>
+      )}
+    </>
+  )
+}
+
+export default CartPriceNotice
