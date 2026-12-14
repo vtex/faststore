@@ -11,21 +11,25 @@ vi.mock(
   () => ({
     OrganizationSignInButton: ({
       icon,
-      isRepresentative,
+      isB2BBuyer,
     }: {
       icon: { alt: string; icon: string }
-      isRepresentative?: boolean
+      isB2BBuyer?: boolean
     }) => (
       <button
         type="button"
         data-testid="organization-signin"
         data-icon={icon.alt}
       >
-        {isRepresentative ? 'Representative' : 'Not representative'}
+        {isB2BBuyer ? 'B2B buyer' : 'Not a B2B buyer'}
       </button>
     ),
   })
 )
+
+vi.mock('../../../src/sdk/ui/useLink', () => ({
+  useLink: () => ({ resolveLink: (href: string) => href }),
+}))
 
 import { NavbarAccountArea } from '../../../src/components/navigation/Navbar/NavbarAccountArea'
 
@@ -85,7 +89,7 @@ describe('NavbarAccountArea', () => {
       <NavbarAccountArea
         isSignInResolved
         isOrganizationEnabled
-        isRepresentative
+        isB2BBuyer
         signInButton={signInButton}
         ButtonSignIn={ButtonSignInStub}
         skeletonAttr="data-fs-navbar-signin-skeleton"
@@ -93,7 +97,7 @@ describe('NavbarAccountArea', () => {
     )
 
     expect(screen.getByTestId('organization-signin')).toHaveTextContent(
-      'Representative'
+      'B2B buyer'
     )
     expect(screen.queryByTestId('storefront-signin')).toBeNull()
   })
@@ -111,5 +115,132 @@ describe('NavbarAccountArea', () => {
 
     expect(screen.getByTestId('storefront-signin')).toHaveTextContent('Sign in')
     expect(screen.queryByTestId('organization-signin')).toBeNull()
+  })
+
+  describe('Sign up entry', () => {
+    const signInWithSignUp = {
+      ...signInButton,
+      signUp: { enabled: true, label: 'Sign up', url: '/register' },
+    }
+
+    it('renders "Sign up" next to "Sign in" for a signed-out visitor', () => {
+      render(
+        <NavbarAccountArea
+          isSignInResolved
+          isOrganizationEnabled={false}
+          isSignedIn={false}
+          signInButton={signInWithSignUp}
+          ButtonSignIn={ButtonSignInStub}
+          skeletonAttr="data-fs-navbar-signin-skeleton"
+        />
+      )
+
+      expect(screen.getByRole('link', { name: 'Sign up' })).toHaveAttribute(
+        'href',
+        '/register'
+      )
+      expect(screen.getByTestId('storefront-signin')).toBeInTheDocument()
+    })
+
+    it('does not render "Sign up" at all for a signed-in shopper', () => {
+      render(
+        <NavbarAccountArea
+          isSignInResolved
+          isOrganizationEnabled={false}
+          isSignedIn
+          signInButton={signInWithSignUp}
+          ButtonSignIn={ButtonSignInStub}
+          skeletonAttr="data-fs-navbar-signin-skeleton"
+        />
+      )
+
+      expect(screen.queryByText('Sign up')).toBeNull()
+    })
+
+    it('does not render "Sign up" while the session is unresolved', () => {
+      render(
+        <NavbarAccountArea
+          isSignInResolved={false}
+          isOrganizationEnabled={false}
+          isSignedIn={false}
+          signInButton={signInWithSignUp}
+          ButtonSignIn={ButtonSignInStub}
+          skeletonAttr="data-fs-navbar-signin-skeleton"
+        />
+      )
+
+      expect(screen.queryByText('Sign up')).toBeNull()
+    })
+
+    it('does not render "Sign up" when it is disabled in the CMS', () => {
+      render(
+        <NavbarAccountArea
+          isSignInResolved
+          isOrganizationEnabled={false}
+          isSignedIn={false}
+          signInButton={{
+            ...signInButton,
+            signUp: { enabled: false, label: 'Sign up', url: '/register' },
+          }}
+          ButtonSignIn={ButtonSignInStub}
+          skeletonAttr="data-fs-navbar-signin-skeleton"
+        />
+      )
+
+      expect(screen.queryByText('Sign up')).toBeNull()
+      expect(screen.getByTestId('storefront-signin')).toBeInTheDocument()
+    })
+
+    it('does not render "Sign up" when "enabled" is absent', () => {
+      render(
+        <NavbarAccountArea
+          isSignInResolved
+          isOrganizationEnabled={false}
+          isSignedIn={false}
+          signInButton={{
+            ...signInButton,
+            signUp: { label: 'Sign up', url: '/register' },
+          }}
+          ButtonSignIn={ButtonSignInStub}
+          skeletonAttr="data-fs-navbar-signin-skeleton"
+        />
+      )
+
+      expect(screen.queryByText('Sign up')).toBeNull()
+      expect(screen.getByTestId('storefront-signin')).toBeInTheDocument()
+    })
+
+    it('renders "Sign up" when it is explicitly enabled in the CMS', () => {
+      render(
+        <NavbarAccountArea
+          isSignInResolved
+          isOrganizationEnabled={false}
+          isSignedIn={false}
+          signInButton={{
+            ...signInButton,
+            signUp: { enabled: true, label: 'Sign up', url: '/register' },
+          }}
+          ButtonSignIn={ButtonSignInStub}
+          skeletonAttr="data-fs-navbar-signin-skeleton"
+        />
+      )
+
+      expect(screen.getByRole('link', { name: 'Sign up' })).toBeInTheDocument()
+    })
+
+    it('does not render "Sign up" when it is not configured', () => {
+      render(
+        <NavbarAccountArea
+          isSignInResolved
+          isOrganizationEnabled={false}
+          isSignedIn={false}
+          signInButton={signInButton}
+          ButtonSignIn={ButtonSignInStub}
+          skeletonAttr="data-fs-navbar-signin-skeleton"
+        />
+      )
+
+      expect(screen.queryByText('Sign up')).toBeNull()
+    })
   })
 })

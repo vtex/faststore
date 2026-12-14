@@ -1,6 +1,7 @@
 import type {
   ServerListCardsQueryQuery,
   ServerListOrdersQueryQuery,
+  ServerListQuotesQueryQuery,
   ServerOrderDetailsQueryQuery,
   ServerProfileQueryQuery,
 } from '@generated/graphql'
@@ -29,18 +30,35 @@ export type AccountOrdersListPageData = {
   }
 }
 
+export type AccountQuotesPageData = {
+  listQuotes: ServerListQuotesQueryQuery['listUserQuotes']
+  total: number
+  perPage: number
+  filters: {
+    page: number
+    status: string[]
+    createdAtFrom: string
+    createdAtTo: string
+    expiresAtFrom: string
+    expiresAtTo: string
+    label: string
+  }
+}
+
 export type AccountCardsPageData = {
-  // Both partitioned from the same listCreditCards response by `origin`
-  // (spec my-account-cards-shared-listing-unblock) — one query, no dedup.
-  personalCards: NonNullable<
-    ServerListCardsQueryQuery['listCreditCards']
-  >['list']
-  sharedCards: NonNullable<ServerListCardsQueryQuery['listCreditCards']>['list']
+  // Each list comes from its own query (listPersonalCreditCards and
+  // listCreditCards), one saved-cards route per tab. No dedup.
+  personalCards: NonNullable<ServerListCardsQueryQuery['personalCards']>['list']
+  sharedCards: NonNullable<ServerListCardsQueryQuery['sharedCards']>['list']
   hasOrgAssociation: boolean
   // Gates the Personal tab (spec my-account-cards-gating-plan) — independent
   // of route access, which is never gated.
   canViewPersonalCards: boolean
+  // Whole-page failure (not attributable to one tab, or both tabs failed).
   hasError: boolean
+  // One tab's query failed while the other loaded.
+  personalHasError?: boolean
+  sharedHasError?: boolean
 }
 
 export type AccountOrderDetailsPageData = {
@@ -70,6 +88,7 @@ export type AccountPageData =
   | AccountSecurityPageData
   | AccountUserDetailsPageData
   | AccountCardsPageData
+  | AccountQuotesPageData
   | Record<string, never>
 
 export interface AccountPageContext extends PageGlobalContext {

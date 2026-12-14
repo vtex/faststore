@@ -2,7 +2,10 @@ import type { GraphqlContext, GraphqlResolver } from '..'
 import type { PromiseType } from '../../../typings/globals'
 import type { StoreImage, StoreProductImageArgs } from '../../..'
 import type { LocalizedProductEntry } from '../clients/catalog'
-import type { Attachment } from '../clients/commerce/types/OrderForm'
+import type {
+  Attachment,
+  OrderFormBundleItem,
+} from '../clients/commerce/types/OrderForm'
 import { canonicalFromProduct } from '../utils/canonical'
 import type { EnhancedCommercialOffer } from '../utils/enhanceCommercialOffer'
 import { enhanceCommercialOffer } from '../utils/enhanceCommercialOffer'
@@ -15,9 +18,10 @@ import { bestOfferFirst } from '../utils/productStock'
 import {
   attachmentToPropertyValue,
   attributeToPropertyValue,
+  lineToPropertyValue,
+  serviceToPropertyValue,
   VALUE_REFERENCES,
 } from '../utils/propertyValue'
-import { normalizeReleaseDate } from '../utils/releaseDate'
 import { slugify } from '../utils/slugify'
 import type { Query } from './query'
 
@@ -25,6 +29,10 @@ type QueryProduct = PromiseType<ReturnType<typeof Query.product>>
 
 export type Root = QueryProduct & {
   attachmentsValues?: Attachment[]
+  /** Services (Checkout `bundleItems`) applied to the cart line; cart context only. */
+  servicesValues?: OrderFormBundleItem[]
+  /** Checkout line `uniqueId`; cart context only, with `preserveCartLines`. */
+  lineId?: string
   unitMultiplier: number
 }
 
@@ -280,6 +288,8 @@ export const StoreProduct: Record<string, GraphqlResolver<Root>> & {
     variations: specifications = [],
     attachmentsValues = [],
     attributes = [],
+    servicesValues = [],
+    lineId,
   }) => {
     const propertyValueSpecifications = specifications.flatMap(
       ({ name, values }) =>
@@ -296,10 +306,14 @@ export const StoreProduct: Record<string, GraphqlResolver<Root>> & {
 
     const propertyValueAttributes = attributes.map(attributeToPropertyValue)
 
+    const propertyValueServices = servicesValues.map(serviceToPropertyValue)
+
     return [
       ...propertyValueSpecifications,
       ...propertyValueAttachments,
       ...propertyValueAttributes,
+      ...propertyValueServices,
+      ...(lineId ? [lineToPropertyValue(lineId)] : []),
     ]
   },
   hasSpecifications: ({ isVariantOf }) =>
@@ -308,8 +322,10 @@ export const StoreProduct: Record<string, GraphqlResolver<Root>> & {
     skuSpecifications ?? [],
   specificationGroups: ({ isVariantOf: { specificationGroups } }) =>
     specificationGroups,
-  releaseDate: ({ isVariantOf: { releaseDate } }) =>
-    normalizeReleaseDate(releaseDate),
+  // Passed through as Intelligent Search delivers it (epoch milliseconds for
+  // most accounts). Stores read this raw value; the PDP JSON-LD normalizes it
+  // on its own in `@faststore/core`.
+  releaseDate: ({ isVariantOf: { releaseDate } }) => releaseDate ?? '',
   advertisement: ({ isVariantOf: { advertisement } }) => advertisement,
   deliveryPromiseBadges: ({ isVariantOf: { deliveryPromisesBadges } }) =>
     deliveryPromisesBadges,

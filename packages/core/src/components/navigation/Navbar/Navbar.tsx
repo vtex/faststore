@@ -121,7 +121,7 @@ function Navbar({
   const scrollDirection = useScrollDirection()
   const { openNavbar, navbar: displayNavbar } = useUI()
   const { isDesktop } = useScreenResize()
-  const { b2b, isSessionReady, hasValidated } = useSession()
+  const { b2b, person, isSessionReady, hasValidated } = useSession()
   const isSignInResolved = isSignInAreaResolved({
     isSessionReady,
     hasValidated,
@@ -132,9 +132,9 @@ function Navbar({
   const isFaststoreMyAccountEnabled =
     storeConfig.experimental?.enableFaststoreMyAccount
 
-  const isRepresentative = b2b?.isRepresentative
+  const isB2BBuyer = Boolean(b2b)
 
-  const isOrganizationEnabled = isFaststoreMyAccountEnabled && isRepresentative
+  const isOrganizationEnabled = isFaststoreMyAccountEnabled && isB2BBuyer
   const isLocalizationEnabled =
     storeConfig.localization?.enabled &&
     localizationButton?.shouldDisplayLocalizationButton
@@ -185,6 +185,8 @@ function Navbar({
               loadingLabel={searchInput?.loadingLabel}
               searchHistoryTitle={searchInput?.searchHistoryTitle}
               searchTopTitle={searchInput?.searchTopTitle}
+              searchHistoryClearLabel={searchInput?.searchHistoryClearLabel}
+              searchProductsTitle={searchInput?.searchProductsTitle}
             />
           )}
 
@@ -222,6 +224,8 @@ function Navbar({
                 loadingLabel={searchInput?.loadingLabel}
                 searchHistoryTitle={searchInput?.searchHistoryTitle}
                 searchTopTitle={searchInput?.searchTopTitle}
+                searchHistoryClearLabel={searchInput?.searchHistoryClearLabel}
+                searchProductsTitle={searchInput?.searchProductsTitle}
               />
             )}
 
@@ -240,7 +244,8 @@ function Navbar({
               <NavbarAccountArea
                 isSignInResolved={isSignInResolved}
                 isOrganizationEnabled={isOrganizationEnabled}
-                isRepresentative={isRepresentative}
+                isB2BBuyer={isB2BBuyer}
+                isSignedIn={Boolean(person?.id)}
                 signInButton={signInButton}
                 ButtonSignIn={ButtonSignIn}
                 skeletonAttr="data-fs-navbar-signin-skeleton"

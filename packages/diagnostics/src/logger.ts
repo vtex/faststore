@@ -7,12 +7,12 @@ import { createChannelCredentials } from './credentials'
 export function getLoggerExporter() {
   const endpoint = globalThis.fsDiagnostics.OTLP_LOGGER_ENDPOINT
 
-  return new BatchLogRecordProcessor(
-    new OTLPLogExporter({
+  return new BatchLogRecordProcessor({
+    exporter: new OTLPLogExporter({
       credentials: createChannelCredentials(endpoint),
       url: endpoint,
-    })
-  )
+    }),
+  })
 }
 
 const SEVERITY = {

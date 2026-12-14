@@ -1,5 +1,5 @@
 import { SDKError } from '../utils/error'
-import { createStore } from './../store/composed'
+import { type CreateStoreOptions, createStore } from './../store/composed'
 
 export interface Item {
   id: string
@@ -14,9 +14,10 @@ export interface Cart<I extends Item> {
 export const createCartStore = <C extends Cart<Item>>(
   defaultCart: C,
   onValidate?: (value: C) => Promise<C | null>,
-  namespace = 'fs::cart'
+  namespace = 'fs::cart',
+  options?: CreateStoreOptions<C>
 ) => {
-  const store = createStore(defaultCart, namespace, onValidate)
+  const store = createStore(defaultCart, namespace, onValidate, options)
 
   const addItem = (item: Item) => {
     if (!item.id) {

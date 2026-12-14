@@ -1,5 +1,6 @@
 import {
   BadRequestError,
+  type CacheControl,
   UnauthorizedError,
   isFastStoreError,
   stringifyCacheControl,
@@ -10,7 +11,13 @@ import type { NextApiHandler, NextApiRequest } from 'next'
 import discoveryConfig from 'discovery.config'
 import { getJWTAutCookie } from 'src/utils/getCookie'
 import { getRequestHostname } from 'src/utils/getRequestHostname'
-import { isLocalHost } from 'src/utils/isLocalHost'
+import { shouldBypassRefreshTokenForRequest } from 'src/utils/shouldBypassRefreshToken'
+import {
+  HOST_ONLY_COOKIE_HOST_SUFFIXES,
+  isHostAllowed,
+  removeCookieDomain,
+  singleForwardedHost,
+} from 'src/utils/trustedForwardedHost'
 import { shouldForceRefreshTokenForValidateSession } from 'src/utils/validateSessionRefreshToken'
 import { execute } from '../../server'
 import { logger } from '@faststore/diagnostics'
@@ -19,7 +26,6 @@ const OTELLogger = logger('@faststore/core')
 
 const DEFAULT_MAX_AGE = 5 * 60 // 5 minutes
 const DEFAULT_STALE_WHILE_REVALIDATE = 60 * 60 // 1 hour
-const ALLOWED_HOST_SUFFIXES = ['localhost', '.vtex.app', '.localhost']
 
 /**
  * Recovers a FastStoreError from an execution error, whether it is the error
@@ -56,22 +62,10 @@ const shouldReplaceCookieDomain = ({
 }
 
 /**
- * Determines if host is eligible for domain normalization.
- */
-const isAllowedHost = ({
-  host,
-  allowList,
-}: {
-  host: string
-  allowList: string[]
-}) => {
-  const normalizedHost = host.toLowerCase()
-
-  return allowList.some((suffix) => normalizedHost.endsWith(suffix))
-}
-
-/**
- * Ensure the cookie domain matches the current host so the browser can store it.
+ * On allowlisted hosts (previews, localhost) the upstream cookie domain does not
+ * match the browser host, so the Domain attribute is dropped and the cookie
+ * becomes host-only. The host is never written into the cookie, so a forged
+ * x-forwarded-host cannot choose the cookie scope.
  */
 const normalizeSetCookieDomain = ({
   request,
@@ -85,20 +79,32 @@ const normalizeSetCookieDomain = ({
     return setCookie
   }
 
-  const host = getRequestHostname(request.headers.host)
+  // The preview ingress forwards a client-supplied x-forwarded-host as is, so
+  // it only decides whether the Domain is dropped, never which domain is used.
+  const forwardedHeader = request.headers['x-forwarded-host']
+  const forwardedHost = getRequestHostname(singleForwardedHost(forwardedHeader))
+  if (forwardedHeader && !forwardedHost) {
+    // The value is client-controllable, so it is not logged.
+    OTELLogger('warn', 'Ignoring multi-value or malformed x-forwarded-host')
+  }
+  const host =
+    forwardedHost &&
+    isHostAllowed(forwardedHost, HOST_ONLY_COOKIE_HOST_SUFFIXES)
+      ? forwardedHost
+      : getRequestHostname(request.headers.host)
   if (!host) {
     return setCookie
   }
   const cookieDomain = domainMatch[1]
 
   if (
-    !isAllowedHost({ host, allowList: ALLOWED_HOST_SUFFIXES }) ||
+    !isHostAllowed(host, HOST_ONLY_COOKIE_HOST_SUFFIXES) ||
     !shouldReplaceCookieDomain({ cookieDomain, host })
   ) {
     return setCookie
   }
 
-  return setCookie.replace(MATCH_DOMAIN_REGEXP, `; domain=${host}`)
+  return removeCookieDomain(setCookie)
 }
 
 const parseRequest = (request: NextApiRequest) => {
@@ -256,6 +262,87 @@ const respondToUnexpectedError = (
   response.status(500).end()
 }
 
+/**
+ * With `experimental.refreshToken` on, rejects a ValidateSession with 401 when
+ * the token needs a refresh, so the client runs the refresh-token flow first.
+ *
+ * Skipped on localhost and WebOps previews: neither proxies VTEX ID, so the
+ * refresh would fail and log out a manually injected auth cookie.
+ */
+const assertValidateSessionTokenIsFresh = ({
+  request,
+  operationName,
+  sessionRefreshAfter,
+}: {
+  request: NextApiRequest
+  operationName: string | undefined
+  sessionRefreshAfter: string | null | undefined
+}) => {
+  if (
+    operationName !== 'ValidateSession' ||
+    !discoveryConfig.experimental?.refreshToken ||
+    shouldBypassRefreshTokenForRequest(request.headers)
+  ) {
+    return
+  }
+
+  const jwt = getJWTAutCookie({
+    headers: request.headers,
+    account: discoveryConfig.api.storeId,
+  })
+
+  if (shouldForceRefreshTokenForValidateSession({ jwt, sessionRefreshAfter })) {
+    throw new UnauthorizedError(
+      'Unauthorized: Token expired. Please login again or refresh the page.'
+    )
+  }
+}
+
+/**
+ * Cache-Control for a successful response: the directives collected while
+ * executing the operation when there are any, otherwise a default
+ * `s-maxage`/`stale-while-revalidate` for GET queries and `no-store` for
+ * everything else.
+ */
+const getSuccessCacheControl = ({
+  request,
+  operationName,
+  cacheControl,
+  hasAuthCookie,
+}: {
+  request: NextApiRequest
+  operationName: string | undefined
+  cacheControl: CacheControl | undefined
+  hasAuthCookie: boolean
+}) => {
+  if (cacheControl) {
+    return stringifyCacheControl(cacheControl, hasAuthCookie)
+  }
+
+  if (
+    request.method !== 'GET' ||
+    !operationName?.toLowerCase()?.endsWith('query')
+  ) {
+    return 'no-cache, no-store'
+  }
+
+  const graphqlCacheControl = discoveryConfig?.experimental?.graphqlCacheControl
+
+  const maxAge =
+    graphqlCacheControl?.maxAge && graphqlCacheControl.maxAge > 0
+      ? graphqlCacheControl.maxAge
+      : DEFAULT_MAX_AGE // 5 minutes
+
+  const staleWhileRevalidate =
+    graphqlCacheControl?.staleWhileRevalidate &&
+    graphqlCacheControl.staleWhileRevalidate > 0
+      ? graphqlCacheControl.staleWhileRevalidate
+      : DEFAULT_STALE_WHILE_REVALIDATE // 1 hour
+
+  const scope = hasAuthCookie ? 'private' : 'public'
+  return `${scope}, s-maxage=${maxAge}, stale-while-revalidate=${staleWhileRevalidate}`
+}
+
 const handler: NextApiHandler = async (request, response) => {
   if (request.method !== 'POST' && request.method !== 'GET') {
     response.status(405).end()
@@ -282,29 +369,11 @@ const handler: NextApiHandler = async (request, response) => {
       operation?.__meta__?.operationHash
     )
 
-    const isLocal = isLocalHost(getRequestHostname(request.headers.host))
-
-    if (
-      !isLocal &&
-      operation.__meta__.operationName === 'ValidateSession' &&
-      discoveryConfig.experimental?.refreshToken
-    ) {
-      const jwt = getJWTAutCookie({
-        headers: request.headers,
-        account: discoveryConfig.api.storeId,
-      })
-
-      const shouldRefreshToken = shouldForceRefreshTokenForValidateSession({
-        jwt,
-        sessionRefreshAfter: variables?.session?.refreshAfter,
-      })
-
-      if (shouldRefreshToken) {
-        throw new UnauthorizedError(
-          'Unauthorized: Token expired. Please login again or refresh the page.'
-        )
-      }
-    }
+    assertValidateSessionTokenIsFresh({
+      request,
+      operationName: operation.__meta__.operationName,
+      sessionRefreshAfter: variables?.session?.refreshAfter,
+    })
 
     // Prevents to call ValidateSession or ValidateCartMutation without session (required) and get GraphQLError
     const doNotRun =
@@ -334,39 +403,15 @@ const handler: NextApiHandler = async (request, response) => {
 
     const hasAuthCookie = hasVtexIdclientAutCookie(request)
 
-    if (extensions.cacheControl) {
-      const cacheControl = stringifyCacheControl(
-        extensions.cacheControl,
-        hasAuthCookie
-      )
-      response.setHeader('cache-control', cacheControl)
-    } else if (
-      request.method === 'GET' &&
-      operation.__meta__.operationName?.toLowerCase()?.endsWith('query')
-    ) {
-      const maxAge =
-        discoveryConfig?.experimental?.graphqlCacheControl?.maxAge &&
-        discoveryConfig?.experimental?.graphqlCacheControl?.maxAge > 0
-          ? discoveryConfig.experimental.graphqlCacheControl.maxAge
-          : DEFAULT_MAX_AGE // 5 minutes
-
-      const staleWhileRevalidate =
-        discoveryConfig?.experimental?.graphqlCacheControl
-          ?.staleWhileRevalidate &&
-        discoveryConfig?.experimental?.graphqlCacheControl
-          ?.staleWhileRevalidate > 0
-          ? discoveryConfig.experimental.graphqlCacheControl
-              .staleWhileRevalidate
-          : DEFAULT_STALE_WHILE_REVALIDATE // 1 hour
-
-      const scope = hasAuthCookie ? 'private' : 'public'
-      response.setHeader(
-        'cache-control',
-        `${scope}, s-maxage=${maxAge}, stale-while-revalidate=${staleWhileRevalidate}`
-      )
-    } else {
-      response.setHeader('cache-control', 'no-cache, no-store')
-    }
+    response.setHeader(
+      'cache-control',
+      getSuccessCacheControl({
+        request,
+        operationName: operation.__meta__.operationName,
+        cacheControl: extensions.cacheControl,
+        hasAuthCookie,
+      })
+    )
 
     const setCookieValues = Array.from(extensions.cookies.values())
     if (setCookieValues.length > 0 && !hasErrors) {

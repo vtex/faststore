@@ -828,7 +828,10 @@ export type PickupPoints = {
   __typename?: 'PickupPoints';
   /** List of pickup point distances for the given location. */
   pickupPointDistances?: Maybe<Array<Maybe<PickupPointDistance>>>;
-  /** Hash of the pickup points data. */
+  /**
+   * Not returned by Intelligent Search pickup-point-availability. Always null.
+   * @deprecated Not returned by Intelligent Search pickup-point-availability. Always null.
+   */
   pickupPointsHash?: Maybe<Scalars['String']['output']>;
 };
 
@@ -935,8 +938,16 @@ export type Query = {
   hasAdHocCardAccess: Scalars['Boolean']['output'];
   /** Returns whether the current authenticated user belongs to a B2B organization unit. */
   isOrganizationMember: Scalars['Boolean']['output'];
-  /** Returns the list of saved credit cards for the current user. */
+  /**
+   * Returns the shared saved credit cards for the current user.
+   * Reads `GET /api/saved-cards/credit-card`, which does not return personal cards.
+   */
   listCreditCards?: Maybe<SavedCardListResult>;
+  /**
+   * Returns the personal saved credit cards for the current user.
+   * Reads `GET /api/saved-cards/credit-card/personal`.
+   */
+  listPersonalCreditCards?: Maybe<SavedCardListResult>;
   /** Returns the list of Orders that the User can view. */
   listUserOrders?: Maybe<UserOrderListMinimalResult>;
   /** Returns the list of Quotes that the authenticated Buyer can view. */
@@ -945,7 +956,7 @@ export type Query = {
   orderEntryOperation?: Maybe<StoreOrderEntryOperationStatus>;
   /** Returns the items in an orderForm by its ID. */
   orderFormItems: Array<StoreOrderFormCartItem>;
-  /** Returns a list of pickup points near to the given geo coordinates. */
+  /** Returns pickup points that have products available for the shopper location and sales channel. */
   pickupPoints?: Maybe<PickupPoints>;
   /** Returns the details of a product based on the specified locator. */
   product: StoreProduct;
@@ -1031,7 +1042,10 @@ export type QueryOrderFormItemsArgs = {
 
 
 export type QueryPickupPointsArgs = {
+  channel?: InputMaybe<Scalars['String']['input']>;
+  country?: InputMaybe<Scalars['String']['input']>;
   geoCoordinates?: InputMaybe<IStoreGeoCoordinates>;
+  postalCode?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -1354,6 +1368,7 @@ export type StoreB2B = {
   contractName?: Maybe<Scalars['String']['output']>;
   customerId: Scalars['String']['output'];
   firstName?: Maybe<Scalars['String']['output']>;
+  /** @deprecated Always true when `b2b` is set: a B2B session is identified by `unitId` and `customerId`. Check that `b2b` is not null instead. Scheduled for removal in the next major. */
   isRepresentative?: Maybe<Scalars['Boolean']['output']>;
   lastName?: Maybe<Scalars['String']['output']>;
   organizationManager?: Maybe<Scalars['Boolean']['output']>;
@@ -1817,7 +1832,7 @@ export type StoreProduct = {
   otherLocales?: Maybe<Array<StoreProductLocale>>;
   /** Product ID, such as [ISBN](https://www.isbn-international.org/content/what-isbn) or similar global IDs. */
   productID: Scalars['String']['output'];
-  /** The product's release date. Formatted using https://en.wikipedia.org/wiki/ISO_8601 */
+  /** The product's release date, passed through exactly as the catalog returns it, without validation or normalization. Usually epoch milliseconds (e.g. "1774224000000"), but some accounts store an ISO 8601 string, and the value may be empty. Parse and validate it before use. */
   releaseDate: Scalars['String']['output'];
   /** Array with review information. */
   review: Array<StoreReview>;
@@ -1840,6 +1855,15 @@ export type StoreProduct = {
 export type StoreProductImageArgs = {
   context?: InputMaybe<Scalars['String']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** A product cluster (collection) associated with a product group. */
+export type StoreProductCluster = {
+  __typename?: 'StoreProductCluster';
+  /** Product cluster ID. */
+  id: Scalars['String']['output'];
+  /** Product cluster name. */
+  name: Scalars['String']['output'];
 };
 
 /** Product connections, including pagination information and products returned by the query. */
@@ -1869,6 +1893,8 @@ export type StoreProductGroup = {
   hasVariant: Array<StoreProduct>;
   /** Product group name. */
   name: Scalars['String']['output'];
+  /** Product clusters (collections) the product group belongs to. */
+  productClusters: Array<StoreProductCluster>;
   /** Product group ID. */
   productGroupID: Scalars['String']['output'];
   /**

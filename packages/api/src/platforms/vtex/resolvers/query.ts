@@ -22,6 +22,7 @@ import type {
 import { recommendations } from './recommendations'
 import {
   BadRequestError,
+  type FastStoreError,
   ForbiddenError,
   NotFoundError,
   isForbiddenError,
@@ -44,6 +45,7 @@ import {
   resolveActiveContractIdFromSession,
   resolveDefaultContractId,
 } from '../utils/contract'
+import { assertProductInContractAssortment } from '../utils/contractAssortment'
 import { mutateChannelContext, mutateLocaleContext } from '../utils/contex'
 import { getAuthCookie, parseJwt } from '../utils/cookies'
 import { enhanceSku, type EnhancedSku } from '../utils/enhanceSku'
@@ -59,6 +61,10 @@ import { getCatalogLocale, isLocalizationEnabled } from '../utils/localization'
 import { isValidSkuId, pickBestSku } from '../utils/sku'
 import { slugify } from '../utils/slugify'
 import { resolveSort } from '../utils/sort'
+import {
+  firstNonBlank,
+  resolveB2bUnitId,
+} from '../utils/validateSessionHelpers'
 import { FACET_CROSS_SELLING_MAP } from './../utils/facets'
 import { StoreCollection } from './collection'
 import { getOrderEntryOperation } from './getOrderEntryOperation'
@@ -178,6 +184,28 @@ async function fetchProductBySlugFallback(
   return enhanceSku(pickBestSku(product.items), product)
 }
 
+/**
+ * Safe subset of a failed lookup's error for logging: the HTTP status and
+ * error type only. The message is left out because fetchAPI fills it with
+ * the raw upstream response body, which may carry customer data.
+ */
+const describeLookupError = (err: unknown) => ({
+  status: (err as FastStoreError)?.extensions?.status,
+  type: (err as FastStoreError)?.extensions?.type ?? (err as Error)?.name,
+})
+
+const toSavedCard = (card: SavedCard) => ({
+  accountId: card.accountId,
+  bin: card.bin,
+  cardNumber: card.cardNumber,
+  cardLabel: card.cardLabel,
+  paymentSystem: card.paymentSystem,
+  paymentSystemName: card.paymentSystemName,
+  isDefault: card.isDefault,
+  isActive: card.isActive,
+  origin: card.origin,
+})
+
 export const Query = {
   product: async (
     _: unknown,
@@ -202,25 +230,35 @@ export const Query = {
       loaders: { skuLoader },
     } = ctx
 
-    try {
-      const skuId = id ?? slug?.split('-').pop() ?? ''
+    const loadSku = async () => {
+      try {
+        const skuId = id ?? slug?.split('-').pop() ?? ''
 
-      if (!isValidSkuId(skuId)) {
-        throw new Error(INVALID_SKU_ID_ERROR)
+        if (!isValidSkuId(skuId)) {
+          throw new Error(INVALID_SKU_ID_ERROR)
+        }
+
+        const sku = await skuLoader.load(skuId)
+
+        await assertSkuMatchesSlug(ctx, sku, slug, locale)
+
+        return sku
+      } catch (err) {
+        if (!shouldFallbackToProductRoute(err)) {
+          throw err
+        }
+
+        return fetchProductBySlugFallback(ctx, slug)
       }
-
-      const sku = await skuLoader.load(skuId)
-
-      await assertSkuMatchesSlug(ctx, sku, slug, locale)
-
-      return sku
-    } catch (err) {
-      if (!shouldFallbackToProductRoute(err)) {
-        throw err
-      }
-
-      return fetchProductBySlugFallback(ctx, slug)
     }
+
+    const sku = await loadSku()
+
+    // Runs outside `loadSku` so its NotFoundError is not swallowed by the
+    // slug fallback, which would refetch and return the same product.
+    assertProductInContractAssortment(ctx, sku)
+
+    return sku
   },
   collection: (
     _: unknown,
@@ -595,25 +633,46 @@ export const Query = {
         throw new NotFoundError(`No order found for id ${orderId}`)
       }
 
-      let ruleForAuthorization: ProcessOrderAuthorizationRule | null = null
+      const purchaseAgentUserId =
+        order.purchaseAgentData?.purchaseAgents?.[0]?.userId
 
-      try {
+      const [ruleForAuthorization, shopperSearch] = await Promise.all([
         /**
-         * This endpoint could return a 404 error if has not an authorization
-         * for the order, so we catch the error and return null
-         * instead of throwing an error.
+         * This endpoint returns 404 when the order has no authorization, so
+         * any failure resolves to null instead of failing the order. Only
+         * failures other than 404 are logged.
          */
-        const commercialAuth =
-          await commerce.oms.getCommercialAuthorizationsByOrderId({ orderId })
-
-        ruleForAuthorization = extractRuleForAuthorization(commercialAuth)
-      } catch (err: any) {}
-
-      const shopperSearch =
-        (await commerce.masterData.getShopperById({
-          userId: order.purchaseAgentData?.purchaseAgents?.[0]?.userId ?? '',
-        })) ?? []
-      const shopper = shopperSearch[0] ?? {}
+        commerce.oms
+          .getCommercialAuthorizationsByOrderId({ orderId })
+          .then(extractRuleForAuthorization)
+          .catch((err): ProcessOrderAuthorizationRule | null => {
+            if (!isNotFoundError(err)) {
+              console.warn(
+                `[userOrder] failed to load the commercial authorization for order ${orderId}:`,
+                describeLookupError(err)
+              )
+            }
+            return null
+          }),
+        /**
+         * Orders not placed through the B2B checkout (e.g. headless order
+         * ingestion) have no purchase agent. The shopper only feeds the
+         * "Ordered by" card, which falls back to clientProfileData, so a
+         * missing agent or a failed lookup must not fail the whole order.
+         */
+        purchaseAgentUserId
+          ? commerce.masterData
+              .getShopperById({ userId: purchaseAgentUserId })
+              .catch((err) => {
+                console.warn(
+                  `[userOrder] failed to load the shopper for order ${orderId}:`,
+                  describeLookupError(err)
+                )
+                return null
+              })
+          : null,
+      ])
+      const shopper = shopperSearch?.[0]
 
       return {
         orderId: order.orderId,
@@ -712,19 +771,20 @@ export const Query = {
 
     const cards = await commerce.savedCards.listCreditCards()
 
-    return {
-      list: cards?.map((card: SavedCard) => ({
-        accountId: card.accountId,
-        bin: card.bin,
-        cardNumber: card.cardNumber,
-        cardLabel: card.cardLabel,
-        paymentSystem: card.paymentSystem,
-        paymentSystemName: card.paymentSystemName,
-        isDefault: card.isDefault,
-        isActive: card.isActive,
-        origin: card.origin,
-      })),
-    }
+    return { list: cards?.map(toSavedCard) }
+  },
+  listPersonalCreditCards: async (
+    _: unknown,
+    __: unknown,
+    ctx: GraphqlContext
+  ) => {
+    const {
+      clients: { commerce },
+    } = ctx
+
+    const cards = await commerce.savedCards.listPersonalCreditCards()
+
+    return { list: cards?.map(toSavedCard) }
   },
   hasAdHocCardAccess: async (_: unknown, __: unknown, ctx: GraphqlContext) => {
     const {
@@ -871,8 +931,8 @@ export const Query = {
       orgUnit: authentication?.unitName?.value ?? '',
     }
   },
-  // If isRepresentative, return b2b information.
-  // If not, return b2c user information
+  // Buyers with an organizational unit and a contract get the contract
+  // information. Everyone else gets the b2c user information.
   accountProfile: async (_: unknown, __: unknown, ctx: GraphqlContext) => {
     const {
       account,
@@ -886,7 +946,7 @@ export const Query = {
       return null
     }
 
-    if (jwt?.isRepresentative) {
+    if (resolveB2bUnitId(null, jwt.unitId)) {
       const sessionData = await commerce.session('').catch(() => null)
 
       if (!sessionData) {
@@ -897,13 +957,14 @@ export const Query = {
       const shopper = sessionData.namespaces.shopper ?? null
       const authentication = sessionData.namespaces.authentication ?? null
 
-      const contractId =
-        resolveActiveContractIdFromSession(sessionData) ||
-        jwt?.customerId?.trim() ||
-        ''
+      const contractId = firstNonBlank(
+        shopper?.activeContractId?.value,
+        authentication?.customerId?.value,
+        jwt.customerId
+      )
 
-      let contract = null
       if (contractId) {
+        let contract = null
         try {
           contract = await commerce.masterData.getContractById({ contractId })
         } catch (err) {
@@ -912,23 +973,21 @@ export const Query = {
             err
           )
         }
-      }
 
-      const shopperName =
-        `${(shopper?.firstName?.value ?? '').trim()} ${(shopper?.lastName?.value ?? '').trim()}`.trim()
-      const name =
-        resolveActiveContractDisplayName(contract, profile) || shopperName
+        const shopperName =
+          `${(shopper?.firstName?.value ?? '').trim()} ${(shopper?.lastName?.value ?? '').trim()}`.trim()
+        const name =
+          resolveActiveContractDisplayName(contract, profile) || shopperName
 
-      return {
-        name: name || '',
-        email:
-          profile?.email?.value || authentication?.storeUserEmail?.value || '',
-        id:
-          profile?.id?.value ||
-          authentication?.customerId?.value ||
-          jwt?.customerId?.trim() ||
-          '',
-        // createdAt: '',
+        return {
+          name: name || '',
+          email:
+            profile?.email?.value ||
+            authentication?.storeUserEmail?.value ||
+            '',
+          id: profile?.id?.value || contractId,
+          // createdAt: '',
+        }
       }
     }
 
@@ -1012,18 +1071,32 @@ export const Query = {
   },
   pickupPoints: async (
     _: unknown,
-    { geoCoordinates }: QueryPickupPointsArgs,
+    { geoCoordinates, postalCode, country, channel }: QueryPickupPointsArgs,
     ctx: GraphqlContext
   ) => {
     const {
-      clients: { commerce },
+      clients: { search },
     } = ctx
 
-    const result = await commerce.checkout.pickupPoints({
-      geoCoordinates,
+    if (channel) {
+      mutateChannelContext(ctx, channel)
+    }
+
+    const coordinates =
+      geoCoordinates?.longitude != null && geoCoordinates?.latitude != null
+        ? `${geoCoordinates.longitude},${geoCoordinates.latitude}`
+        : undefined
+
+    const result = await search.pickupPointAvailability({
+      postalCode: postalCode ?? undefined,
+      country: country ?? undefined,
+      coordinates,
     })
 
-    return result
+    return {
+      pickupPointDistances: result?.pickupPointDistances ?? [],
+      pickupPointsHash: null,
+    }
   },
   orderEntryOperation: getOrderEntryOperation,
   orderFormItems: getOrderFormItems,
