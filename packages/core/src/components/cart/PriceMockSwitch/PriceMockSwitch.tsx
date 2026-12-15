@@ -12,7 +12,7 @@ const PriceMockSwitchDev = () => {
   const [current, setCurrent] = useState('off')
 
   useEffect(() => {
-    setCurrent(window.localStorage.getItem('fsPriceMock') ?? 'off')
+    setCurrent(globalThis.localStorage.getItem('fsPriceMock') ?? 'off')
   }, [])
 
   return (
@@ -36,12 +36,12 @@ const PriceMockSwitchDev = () => {
           type="button"
           onClick={() => {
             if (id === 'off') {
-              window.localStorage.removeItem('fsPriceMock')
+              globalThis.localStorage.removeItem('fsPriceMock')
             } else {
-              window.localStorage.setItem('fsPriceMock', id)
+              globalThis.localStorage.setItem('fsPriceMock', id)
             }
 
-            window.location.reload()
+            globalThis.location.reload()
           }}
           style={{
             background: current === id ? '#fff' : '#2a2a2a',

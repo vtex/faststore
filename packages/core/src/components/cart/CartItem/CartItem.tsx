@@ -20,7 +20,7 @@ import {
   formatCartLinePrice,
 } from 'src/sdk/cart/priceLine'
 import type { CartPriceMessages } from 'src/sdk/cart/priceLine'
-import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
+import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
 import { useSession } from 'src/sdk/session'
 
 function useCartItemEvent() {
@@ -81,8 +81,10 @@ function CartItem({
   useUnitMultiplier = false,
   taxesConfiguration,
   priceMessages = DEFAULT_CART_PRICE_MESSAGES,
-}: Props) {
+}: Readonly<Props>) {
   const btnProps = useRemoveButton(item)
+
+  const formatPrice = usePriceFormatter()
 
   const { sendCartItemEvent } = useCartItemEvent()
 
@@ -120,7 +122,7 @@ function CartItem({
         formatter: (value, variant) =>
           formatCartLinePrice(
             item,
-            useFormattedPrice(value),
+            formatPrice(value),
             priceMessages,
             variant !== 'listing'
           ),
