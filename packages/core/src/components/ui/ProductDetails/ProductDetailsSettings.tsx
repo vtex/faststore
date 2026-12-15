@@ -164,7 +164,8 @@ function ProductDetailsSettings({
     // See full explanation on commit https://git.io/JyXV5.
     buySection = <AddToCartLoadingSkeleton loadingLabel={loadingLabel} />
   } else if (outOfStock) {
-    // Use <OutOfStock /> here once that component is ready.
+// The not-available button replaces the buy action while the product is
+    // out of stock.
     buySection = (
       <NotAvailableButton.Component>
         {notAvailableButtonTitle}
