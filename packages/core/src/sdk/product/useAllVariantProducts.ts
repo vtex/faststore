@@ -36,7 +36,7 @@ type FormattedVariantProduct = {
   listPrice: number
   priceWithTaxes: number
   listPriceWithTaxes: number
-  priceState?: DiscoveryPriceState
+  priceState?: Exclude<DiscoveryPriceState, undefined>
   priceLabel?: string
   specifications: Record<string, string>
 }

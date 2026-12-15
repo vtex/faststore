@@ -10,10 +10,12 @@ export type DiscoveryPriceState = Exclude<
   undefined
 >
 
+type DefinedDiscoveryPriceState = Exclude<DiscoveryPriceState, undefined>
+
 export interface DiscoveryOffer {
   price: number
   priceWithTaxes: number
-  priceState?: DiscoveryPriceState
+  priceState?: DefinedDiscoveryPriceState
 }
 
 export interface DiscoverySpot {
@@ -24,7 +26,7 @@ export interface DiscoverySpot {
 export interface PresentedDiscoveryOffer {
   spot: number
   spotWithTaxes: number
-  priceState?: DiscoveryPriceState
+  priceState?: DefinedDiscoveryPriceState
   canBuy: boolean
 }
 
@@ -101,7 +103,7 @@ export const toMatrixVariantPrice = (
 export const variantsForCart = <
   T extends {
     selectedCount: number
-    priceState?: DiscoveryPriceState
+    priceState?: DefinedDiscoveryPriceState
   },
 >(
   variants: T[]

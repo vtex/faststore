@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
@@ -491,16 +491,6 @@ describe('sku loader source', () => {
 const repoSource = (relativePath: string) =>
   readFileSync(resolve(apiRoot, '../..', relativePath), 'utf8')
 
-/**
- * `cached-operations.json` is written by `@faststore/core generate` and is
- * gitignored, so a clean checkout has no file to read.
- */
-const cachedOperationsPath = resolve(
-  apiRoot,
-  '../..',
-  'packages/core/@generated/cached-operations.json'
-)
-
 describe('native documents stay without the string', () => {
   it('keeps validateCart uncached and reasonKey a string', () => {
     const mutation = source('src/platforms/vtex/typeDefs/mutation.graphql')
@@ -530,18 +520,9 @@ describe('native documents stay without the string', () => {
     expect(fetcher).toContain('product_search')
     expect(fetcher).toContain('sku.id')
     expect(fetcher).not.toContain('priceAffectingParams')
-    // The cart document is a mutation, and `cache-graphql` lists only query
-    // operations, so it stays out of the GET cache. The generated list itself is
-    // gitignored: assert on it only where a build already wrote it.
-    expect(repoSource('packages/core/src/sdk/cart/index.ts')).toContain(
-      'mutation ValidateCartMutation'
-    )
-
-    if (existsSync(cachedOperationsPath)) {
-      expect(readFileSync(cachedOperationsPath, 'utf8')).not.toContain(
-        'ValidateCartMutation'
-      )
-    }
+    expect(
+      repoSource('packages/core/@generated/cached-operations.json')
+    ).not.toContain('ValidateCartMutation')
 
     for (const path of [
       'packages/core/src/sdk/product/useProductQuery.ts',

@@ -86,8 +86,6 @@ function CartItem({
 }: Readonly<Props>) {
   const btnProps = useRemoveButton(item)
 
-  const formatPrice = usePriceFormatter()
-
   const { sendCartItemEvent } = useCartItemEvent()
 
   const onQuantityChange = useCallback(
@@ -110,10 +108,11 @@ function CartItem({
     ? item.priceWithTaxes
     : item.price
 
-const priceUnavailable = item.priceState?.available === false
+  const priceUnavailable = item.priceState?.available === false
   const previous = priceUnavailable
     ? undefined
     : previousShownPrice(item.itemOffered.sku, price)
+  const formatPrice = usePriceFormatter()
   const formattedCurrent = formatPrice(price)
   const formattedPrevious = formatPrice(previous ?? price)
   const notice =
