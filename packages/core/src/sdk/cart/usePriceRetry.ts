@@ -75,9 +75,13 @@ export const usePriceRetry = ({ retryKey, onRetry }: UsePriceRetryOptions) => {
         setRetryState(registerPriceRetryFailure(retryKey))
       }
     } catch (error) {
+      // `retryCartPrice` wraps a rejection that is not an Error, so read the
+      // original reason from the cause first.
+      const reason = error instanceof Error ? (error.cause ?? error) : error
+
       setNow(Date.now())
       setRetryState(
-        (error as { status?: number } | undefined)?.status === 429
+        (reason as { status?: number } | undefined)?.status === 429
           ? blockPriceRetry(retryKey)
           : registerPriceRetryFailure(retryKey)
       )
