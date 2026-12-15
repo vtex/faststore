@@ -65,17 +65,29 @@ const cart = () => ({
 // `null`, as an API does when the browser cart is already valid.
 let priceAnswers: boolean[] = []
 
+// The next cart validation rejects with this value instead of answering.
+let priceFailure: unknown = null
+
 const validationCalls = () =>
   mockRequest.mock.calls.filter(([, variables]) => variables?.cart).length
 
 beforeEach(() => {
   window.localStorage.removeItem('fsPriceMock')
   priceAnswers = []
+  priceFailure = null
   mockRequest.mockReset()
   mockRequest.mockImplementation(
     async (_query, variables: { cart?: unknown } | undefined) => {
       if (!variables?.cart) {
         return { validateSession: null }
+      }
+
+      if (priceFailure) {
+        const failure = priceFailure
+
+        priceFailure = null
+
+        throw failure
       }
 
       const available = priceAnswers.shift()
@@ -129,6 +141,17 @@ describe('retryCartPrice', () => {
     expect(cartStore.read().items[0]?.priceState).toEqual({
       available: false,
       reasonKey: 'PRICE_REQUEST_FAILED',
+    })
+  })
+
+  it('forwards a failed validation instead of reading a stale price', async () => {
+    priceAnswers = [false]
+    await openCart()
+
+    priceFailure = { status: 429 }
+
+    await expect(retryCartPrice('sku-1')).rejects.toMatchObject({
+      status: 429,
     })
   })
 
