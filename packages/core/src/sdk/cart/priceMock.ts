@@ -33,7 +33,7 @@ export const readPriceMock = (): PriceMockName | null => {
     return null
   }
 
-if (!globalThis.window) {
+  if (!globalThis.window) {
     return null
   }
 
