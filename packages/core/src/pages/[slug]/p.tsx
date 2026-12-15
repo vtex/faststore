@@ -34,6 +34,7 @@ import {
   toProductJsonLdIdentifiers,
   toProductJsonLdOffer,
 } from 'src/utils/productJsonLd'
+import { stripHtml } from 'src/utils/stripHtml'
 
 import storeConfig from 'discovery.config'
 import {
@@ -146,10 +147,17 @@ function Page({
     settings?.seo?.titleTemplate ??
     pdpSeo?.titleTemplate ??
     storeSeo.titleTemplate
+  // Catalog descriptions can be HTML. Meta tags and structured data get plain
+  // text, not truncated.
   const description =
-    meta?.description ||
+    stripHtml(meta?.description) ||
     pdpSeo.descriptionTemplate.replace(/%s/g, () => title) ||
     storeSeo.description
+  // Structured data should match the visible content, so it uses the full
+  // product description rather than the meta description. Decoded text can
+  // contain `<`: next-seo escapes string values in the JSON-LD script (see
+  // test/pages/productJsonLd.test.tsx).
+  const productJsonLdDescription = stripHtml(product.description) || description
   let productPriceAmountMetatag = product.offers.lowPrice?.toString()
 
   if (
@@ -178,9 +186,14 @@ function Page({
   if (itemListElements.length !== 0) {
     const storeURL = getStoreURL(router.locale).replace(/\/$/, '')
 
+    const lastIndex = itemListElements.length - 1
+
     itemListElements = itemListElements.map(
-      ({ item: pathname, name, position }) => {
-        const pageUrl = storeURL + pathname
+      ({ item: pathname, name, position }, index) => {
+        // The last item is the product itself. Its breadcrumb path carries the
+        // SKU suffix, so use the canonical URL instead.
+        const pageUrl =
+          index === lastIndex ? meta.canonical : storeURL + pathname
 
         return { name, position, item: pageUrl }
       }
@@ -246,7 +259,7 @@ function Page({
         description={description}
         canonical={meta.canonical}
         openGraph={{
-          type: 'og:product',
+          type: 'product',
           url: meta.canonical,
           title,
           description,
@@ -309,7 +322,7 @@ function Page({
           settings?.seo?.mainEntityOfPage ?? ''
         }`}
         productName={title}
-        description={description}
+        description={productJsonLdDescription}
         brand={product.brand.name}
         sku={product.sku}
         // Omits empty identifiers and normalizes releaseDate to ISO 8601; see

@@ -33,6 +33,7 @@ vi.mock('../../../discovery.config', () => ({
   default: {
     secureSubdomain: 'https://secure.example.com',
     api: { storeId: 'teststore' },
+    cart: { id: '', items: [], messages: [] },
   },
 }))
 

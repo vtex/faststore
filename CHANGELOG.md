@@ -3,6 +3,38 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.12.2-dev.5](https://github.com/vtex/faststore/compare/v4.12.2-dev.4...v4.12.2-dev.5) (2026-12-15)
+
+## [4.12.1](https://github.com/vtex/faststore/compare/v4.12.1-dev.0...v4.12.1) (2026-12-02)
+
+**Note:** Version bump only for package faststore
+
+## [4.12.2-dev.4](https://github.com/vtex/faststore/compare/v4.12.2-dev.3...v4.12.2-dev.4) (2026-12-14)
+
+**Note:** Version bump only for package faststore
+
+## [4.12.2-dev.3](https://github.com/vtex/faststore/compare/v4.12.2-dev.2...v4.12.2-dev.3) (2026-12-10)
+
+**Note:** Version bump only for package faststore
+
+## [4.12.2-dev.2](https://github.com/vtex/faststore/compare/v4.12.2-dev.1...v4.12.2-dev.2) (2026-12-10)
+
+### Bug Fixes
+
+- **sdk,core:** keep cart messages toast from reappearing on tab switch (SO-742) ([#3630](https://github.com/vtex/faststore/issues/3630)) ([873d910](https://github.com/vtex/faststore/commit/873d910c7e2ba043bce155a01ee8c0b8faa9645d)), closes [#2118](https://github.com/vtex/faststore/issues/2118)
+
+## [4.12.2-dev.1](https://github.com/vtex/faststore/compare/v4.12.2-dev.0...v4.12.2-dev.1) (2026-12-08)
+
+### Bug Fixes
+
+- **core:** correct PDP og:type and breadcrumb, SEO fallbacks and retired sitelinks markup ([#3599](https://github.com/vtex/faststore/issues/3599)) ([ac5f250](https://github.com/vtex/faststore/commit/ac5f25037b75fe2b88447896e5b1ea51adc8d647)), closes [vtex/faststore#3458](https://github.com/vtex/faststore/issues/3458)
+
+## [4.12.2-dev.0](https://github.com/vtex/faststore/compare/v4.12.1-dev.0...v4.12.2-dev.0) (2026-12-02)
+
+**Note:** Version bump only for package faststore
+
+## [4.12.1-dev.0](https://github.com/vtex/faststore/compare/v4.12.0...v4.12.1-dev.0) (2026-12-01)
+
 ## [4.12.1](https://github.com/vtex/faststore/compare/v4.12.0...v4.12.1) (2026-12-02)
 
 **Note:** Version bump only for package faststore
