@@ -205,19 +205,24 @@ const validateCart = async (cart: Cart): Promise<Cart | null> => {
 // for a new one and reads the answer before the store applies it.
 let validationSeq = 0
 const validationListeners = new Set<
-  (seq: number, validated: Cart | null) => void
+  (seq: number, validated: Cart | null, error?: unknown) => void
 >()
 
 const validateCartTracked = async (cart: Cart): Promise<Cart | null> => {
   const seq = ++validationSeq
   let validated: Cart | null = null
+  let error: unknown
 
   try {
     validated = await validateCart(cart)
 
     return validated
+  } catch (err) {
+    error = err
+
+    throw err
   } finally {
-    validationListeners.forEach((listener) => listener(seq, validated))
+    validationListeners.forEach((listener) => listener(seq, validated, error))
   }
 }
 
@@ -248,14 +253,19 @@ export const cartStore = {
  */
 export const retryCartPrice = async (sku: string): Promise<boolean> => {
   const since = validationSeq
-  const validated = await new Promise<Cart | null>((resolve) => {
-    const listener = (seq: number, answer: Cart | null) => {
+  const validated = await new Promise<Cart | null>((resolve, reject) => {
+    const listener = (seq: number, answer: Cart | null, error?: unknown) => {
       if (seq <= since) {
         return
       }
 
       validationListeners.delete(listener)
-      resolve(answer)
+
+      if (error) {
+        reject(error)
+      } else {
+        resolve(answer)
+      }
     }
 
     validationListeners.add(listener)
