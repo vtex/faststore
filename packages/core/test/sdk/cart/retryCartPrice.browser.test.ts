@@ -151,7 +151,7 @@ describe('retryCartPrice', () => {
     priceFailure = { status: 429 }
 
     await expect(retryCartPrice('sku-1')).rejects.toMatchObject({
-      status: 429,
+      cause: { status: 429 },
     })
   })
 
