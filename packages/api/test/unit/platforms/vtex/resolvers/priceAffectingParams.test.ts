@@ -433,9 +433,9 @@ describe('Query.search priceAffectingParams', () => {
     )
 
     for (const edge of plainConnection.edges) {
-      expect(priceStateOf(offerFromSku(edge.node)).priceAffectingParams).toBe(
-        null
-      )
+      expect(
+        priceStateOf(offerFromSku(edge.node)).priceAffectingParams
+      ).toBeNull()
     }
 
     for (const sku of plainSuggestions.products) {
@@ -474,9 +474,9 @@ describe('queries that do not take the string', () => {
     expect(
       priceStateOf(offerFromSku(all.edges[0].node)).priceAffectingParams
     ).toBeNull()
-    expect(priceStateOf(offerFromSku(selected[0])).priceAffectingParams).toBe(
-      null
-    )
+    expect(
+      priceStateOf(offerFromSku(selected[0])).priceAffectingParams
+    ).toBeNull()
   })
 })
 
