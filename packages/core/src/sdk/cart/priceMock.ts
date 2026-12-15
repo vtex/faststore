@@ -19,11 +19,11 @@ export const readPriceMock = (): PriceMockName | null => {
     return null
   }
 
-  if (typeof window === 'undefined') {
+  if (typeof globalThis.window === 'undefined') {
     return null
   }
 
-  const value = window.localStorage.getItem('fsPriceMock')
+  const value = globalThis.localStorage.getItem('fsPriceMock')
 
   if (
     value === 'missing' ||
