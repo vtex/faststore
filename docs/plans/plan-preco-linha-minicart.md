@@ -21,7 +21,7 @@ A linha do minicart mostra preço, brinde ou motivo a partir do número e de `av
 
 | Area | Finding |
 |---|---|
-| `packages/api/src/typeDefs/offer.graphql` | `StoreOffer` tem `price: Float!` e não tem `priceState` |
+| `packages/api/src/platforms/vtex/typeDefs/offer.graphql` | `StoreOffer` tem `price: Float!` e não tem `priceState` |
 | `packages/api/src/platforms/vtex/resolvers/offer.ts` | `price` do item de busca usa `spotPrice ?? 0`. O item do OrderForm usa `sellingPrice / 100`. O resolver não lê `isGift` |
 | `packages/api/src/platforms/vtex/resolvers/validateCart.ts` | `getId` acrescenta `Gift` quando `price < 0.01`. `orderFormItemToOffer` copia `sellingPrice / 100` e não copia `isGift` |
 | `packages/api/src/platforms/vtex/clients/commerce/types/OrderForm.ts` | O item tem `isGift: boolean` e não tem `priceState` |
@@ -41,7 +41,7 @@ A linha do minicart mostra preço, brinde ou motivo a partir do número e de `av
 
 1. **Função do estado** — criar `resolvePriceState` e `priceReasonLabel` em `packages/api/src/platforms/vtex/utils/priceState.ts`. Sem campo de origem, o resultado é `{ available: true, reasonKey: null }`. Com `available: false`, devolve a chave recebida. `priceReasonLabel` devolve a frase de `PRICE_REQUIRES_LOGIN` e, para qualquer outra chave, `calculando`.
    **Verify:** `pnpm --filter @faststore/api test:unit -- test/unit/platforms/vtex/utils/priceState.test.ts`
-2. **Schema e resolver** — em `packages/api/src/typeDefs/offer.graphql`, adicionar `StoreOfferPriceState` com `available: Boolean!` e `reasonKey: String`, e `priceState: StoreOfferPriceState!` em `StoreOffer`. Os `Float!` permanecem. `offer.ts` implementa `priceState` com `resolvePriceState`. Incluir `StoreOfferPriceState` em `TYPES` de `packages/api/test/integration/schema.test.ts`.
+2. **Schema e resolver** — em `packages/api/src/platforms/vtex/typeDefs/offer.graphql`, adicionar `StoreOfferPriceState` com `available: Boolean!` e `reasonKey: String`, e `priceState: StoreOfferPriceState!` em `StoreOffer`. Os `Float!` permanecem. `offer.ts` implementa `priceState` com `resolvePriceState`. Incluir `StoreOfferPriceState` em `TYPES` de `packages/api/test/integration/schema.test.ts`.
    **Verify:** `pnpm --filter @faststore/api test:int -- test/integration/schema.test.ts`
 3. **Carrinho** — no fragmento `CartItem` de `packages/core/src/sdk/cart/index.ts`, pedir `priceState { available reasonKey }`. `isGift` passa a ser preço zero com `available` diferente de falso. Item sem `priceState` continua brinde quando o preço é zero. `total` soma zero quando `available` é falso. Rodar `pnpm --filter @faststore/core generate`.
    **Verify:** `pnpm --filter @faststore/core test -- test/sdk/cart/priceLine.test.ts`
