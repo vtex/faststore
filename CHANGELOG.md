@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.12.2-dev.5](https://github.com/vtex/faststore/compare/v4.12.2-dev.4...v4.12.2-dev.5) (2026-12-15)
+
+## [4.12.1](https://github.com/vtex/faststore/compare/v4.12.1-dev.0...v4.12.1) (2026-12-02)
+
+**Note:** Version bump only for package faststore
+
 ## [4.12.2-dev.4](https://github.com/vtex/faststore/compare/v4.12.2-dev.3...v4.12.2-dev.4) (2026-12-14)
 
 **Note:** Version bump only for package faststore
