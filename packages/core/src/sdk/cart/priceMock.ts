@@ -19,7 +19,7 @@ export const readPriceMock = (): PriceMockName | null => {
     return null
   }
 
-  if (typeof globalThis.window === 'undefined') {
+  if (!globalThis.window) {
     return null
   }
 
