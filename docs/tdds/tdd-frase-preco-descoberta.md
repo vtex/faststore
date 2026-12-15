@@ -8,7 +8,7 @@ PDP, prateleira e busca mostram a frase no lugar do preço de venda quando a ofe
 
 ## System Context
 
-O comprador vê a PDP, o card da prateleira e o item da busca. Cada um formata um número com `useFormattedPrice`. A oferta GraphQL já pode trazer `priceState`, porque `StoreOffer.priceState` repassa `root.priceState` para `resolvePriceState`. Os fragmentos dessas telas não pedem o campo.
+O comprador vê a PDP, o card da prateleira e o item da busca. Cada um formata um número com `useFormattedPrice`. A oferta GraphQL já pode trazer `priceState`, porque `StoreOffer.priceState` repassa `root.priceState` para `resolvePriceState`. Os fragmentos dessas telas pedem o campo.
 
 ```mermaid
 flowchart LR
@@ -35,10 +35,10 @@ flowchart LR
 | `ProductDetailsSettings` | Formata `price` e `listPrice` da primeira oferta e renderiza `BuyButton` | A PDP |
 | `ProductCard` | Formata `lowPrice` e o `listPrice` de `offers[0]` | Prateleira e listagem |
 | `SearchProductItem` | Formata `lowPrice` e abre a compra e a matriz de SKU | A busca |
-| `SKUMatrixSidebar` (planned, not yet implemented) | Aplica a mesma frase e desabilita a compra de cada variante | O preço da matriz aberta pela busca |
+| `SKUMatrixSidebar` | Aplica a mesma frase e desabilita a compra de cada variante | O preço da matriz aberta pela busca |
 | `applyPriceMock` | Fora de produção, troca `priceState` dos itens do carrinho a partir de `fsPriceMock` | O carrinho em desenvolvimento |
-| Mock da oferta da tela (planned, not yet implemented) | Grava o mesmo `fsPriceMock` na oferta que PDP, card e busca já leem | Nada em produção |
-| Compra desabilitada (planned, not yet implemented) | O botão de compra não adiciona o item quando `available` é `false` | A ação de compra da descoberta |
+| Mock da oferta da tela | Grava o mesmo `fsPriceMock` na oferta que PDP, card e busca já leem | Nada em produção |
+| Compra desabilitada | O botão de compra não adiciona o item quando `available` é `false` | A ação de compra da descoberta |
 
 ```mermaid
 flowchart TB
@@ -58,7 +58,7 @@ flowchart TB
 
 ### Número na descoberta
 
-`ProductCard` e `SearchProductItem` passam `lowPrice` para o formatter `useFormattedPrice`. `ProductDetailsSettings` passa `price` ou `priceWithTaxes`, vezes `unitMultiplier`. O preço de lista segue o mesmo formatter. `offers[0].availability` escolhe fora de estoque. Nenhum dos três lê `priceState`. Os fragmentos `ProductSummary_product`, `ProductDetailsFragment_product` e `ProductSKUMatrixSidebarFragment_product` não selecionam o campo.
+`ProductCard` e `SearchProductItem` passam `lowPrice` para o formatter `useFormattedPrice`. `ProductDetailsSettings` passa `price` ou `priceWithTaxes`, vezes `unitMultiplier`. O preço de lista segue o mesmo formatter. `offers[0].availability` escolhe fora de estoque. Os três leem `priceState` da oferta que renderizam: `ProductSummary_product` e `ProductSKUMatrixSidebarFragment_product` pedem o campo, e a PDP o recebe pela `ClientProductQuery`, porque `ProductDetailsFragment_product` continua sem ele.
 
 ```mermaid
 sequenceDiagram
@@ -68,7 +68,7 @@ sequenceDiagram
     Price-->>Slot: número
 ```
 
-### Frase na oferta indisponível (planned, not yet implemented)
+### Frase na oferta indisponível
 
 O slot lê `priceState` da oferta que já usa para lista e estoque, `offers[0]` no card e na busca, a primeira oferta na PDP. O preço de venda chama `formatCartLinePrice` com `showReason` verdadeiro e `DEFAULT_CART_PRICE_MESSAGES`. `PRICE_REQUIRES_LOGIN` usa `login`. Qualquer outra chave, inclusive vazia, usa `generic`. O preço de lista chama a mesma função com `showReason` falso e recebe `''`. `available` diferente de `false` devolve o número que a tela já mostrava. Preço 0 nesse caso continua 0.
 
@@ -82,7 +82,7 @@ sequenceDiagram
     Format-->>Slot: texto vazio
 ```
 
-### Compra desabilitada (planned, not yet implemented)
+### Compra desabilitada
 
 `ProductDetailsSettings` e `SearchProductItem` montam a compra com `useBuyButton`. `ProductCard` chama `onButtonClick` quando o card tem botão. Com `available === false`, esse controle fica desabilitado e não adiciona o item. `availability === OutOfStock` continua o botão de indisponível de estoque que já existe.
 
@@ -94,7 +94,7 @@ sequenceDiagram
     Slot-->>Buy: não chama
 ```
 
-### Mock local da oferta (planned, not yet implemented)
+### Mock local da oferta
 
 `readPriceMock` lê `fsPriceMock` e devolve `null` em produção e no servidor. Os modos desta fase são `missing`, `unavailable`, `gift` e `priced`, os mesmos de `applyPriceMock`. O mock grava o `priceState` correspondente na oferta renderizada antes do slot formatar. `unavailable` grava `available: false` e `PRICE_REQUIRES_LOGIN`. `missing` tira `priceState`. `gift` e `priced` gravam `available: true`. O modo `pdp-divergence` não entra aqui.
 
@@ -127,7 +127,7 @@ erDiagram
 | Interface | Direction | Contract |
 |---|---|---|
 | `StoreOffer.priceState` | Consumes | `resolvePriceState(root.priceState)` em `packages/api/src/platforms/vtex/resolvers/offer.ts` |
-| Fragmentos de PDP, card, busca e matriz | Consumes (planned, not yet implemented) | `priceState { available reasonKey }` na oferta que a tela já seleciona |
+| Fragmentos de PDP, card, busca e matriz | Consumes | `priceState { available reasonKey }` na oferta que a tela já seleciona |
 | `fsPriceMock` | Consumes | `missing`, `unavailable`, `gift`, `priced`. Ausente em produção |
 | `useOffer` | Consumes | `GET /api/intelligent-search/product_search?query=sku.id:`. Sem `priceState` |
 | `priceMessages` do minicart | Consumes | Só a seção do carrinho. A descoberta usa `DEFAULT_CART_PRICE_MESSAGES` |

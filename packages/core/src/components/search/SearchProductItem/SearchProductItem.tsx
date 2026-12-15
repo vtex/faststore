@@ -19,7 +19,7 @@ import {
 } from 'src/sdk/cart/discoveryPrice'
 import { useBuyButton } from 'src/sdk/cart/useBuyButton'
 import { useOverrideComponents } from 'src/sdk/overrides/OverrideContext'
-import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
+import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
 import { useProductLink } from 'src/sdk/product/useProductLink'
 import { sendAutocompleteClickEvent } from '../SearchDropdown'
 
@@ -128,6 +128,7 @@ function SearchProductItem({
     { price, priceWithTaxes, priceState },
     { spot: spotPrice, spotWithTaxes: priceWithTaxes }
   )
+  const formatPrice = usePriceFormatter()
 
   const buyProps = useBuyButton(
     {
@@ -166,7 +167,7 @@ function SearchProductItem({
           formatter: (value, variant) =>
             discoveryPriceText(
               presented.priceState,
-              useFormattedPrice(value),
+              formatPrice(value),
               variant
             ),
         }}
@@ -202,7 +203,7 @@ function SearchProductItem({
 
                   <UISKUMatrixSidebar.Component
                     overlayProps={{ className: styles.section }}
-                    formatter={useFormattedPrice}
+                    formatter={formatPrice}
                     columns={quickOrderSettings?.skuMatrix.columns}
                     product={product}
                     status={(status: string | null) =>

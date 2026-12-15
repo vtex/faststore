@@ -11,6 +11,7 @@ vi.mock('next/image', () => ({
 
 vi.mock('src/sdk/product/useFormattedPrice', () => ({
   useFormattedPrice: (price: number) => `R$ ${price}`,
+  usePriceFormatter: () => (price: number) => `R$ ${price}`,
 }))
 
 vi.mock('src/sdk/product/useProductLink', () => ({
