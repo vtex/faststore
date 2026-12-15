@@ -39,6 +39,7 @@ vi.mock('src/utils/globalSettings', () => ({
 
 vi.mock('src/sdk/product/useFormattedPrice', () => ({
   useFormattedPrice: (price: number) => `R$ ${price}`,
+  usePriceFormatter: () => (price: number) => `R$ ${price}`,
 }))
 
 import ProductCard from 'src/components/product/ProductCard'

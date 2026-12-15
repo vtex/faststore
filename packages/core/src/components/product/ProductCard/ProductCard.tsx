@@ -16,7 +16,7 @@ import {
   presentDiscoveryOffer,
 } from 'src/sdk/cart/discoveryPrice'
 import { useDeliveryPromise } from 'src/sdk/deliveryPromise'
-import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
+import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
 import { useProductLink } from 'src/sdk/product/useProductLink'
 import { getGlobalSettings } from 'src/utils/globalSettings'
 
@@ -141,6 +141,7 @@ function ProductCard({
     { price, priceWithTaxes, priceState },
     { spot: lowPrice, spotWithTaxes: lowPriceWithTaxes }
   )
+  const formatPrice = usePriceFormatter()
   const spotPrice = taxesConfiguration?.usePriceWithTaxes
     ? presented.spotWithTaxes
     : presented.spot
@@ -195,7 +196,7 @@ function ProductCard({
             formatter: (value, variant) =>
               discoveryPriceText(
                 presented.priceState,
-                useFormattedPrice(value),
+                formatPrice(value),
                 variant
               ),
           }}

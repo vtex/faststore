@@ -16,6 +16,7 @@ vi.mock('src/sdk/cart/useBuyButton', () => ({
 
 vi.mock('src/sdk/product/useFormattedPrice', () => ({
   useFormattedPrice: (price: number) => `R$ ${price}`,
+  usePriceFormatter: () => (price: number) => `R$ ${price}`,
 }))
 
 vi.mock('@faststore/ui', async () => {
