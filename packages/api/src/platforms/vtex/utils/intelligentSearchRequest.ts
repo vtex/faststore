@@ -326,6 +326,20 @@ function normalizePickupInPointShippingFacets(
   })
 }
 
+// Segment facet keys sent with the IS `and:` prefix, so they restrict the
+// page result (AND) instead of adding to the page's own filters (OR). Only
+// `productClusterIds` is validated by IS (e.g. the B2B contract assortment).
+const SEGMENT_AND_KEYS = new Set(['productClusterIds'])
+
+// `not:` values keep the plain key: IS rejects `and:<key>/not:<value>` when it
+// is combined with another `and:<key>` facet.
+const toSegmentPathFacet = (
+  facet: IntelligentSearchFacet
+): IntelligentSearchFacet =>
+  SEGMENT_AND_KEYS.has(facet.key) && !facet.value.startsWith('not:')
+    ? { ...facet, key: `and:${facet.key}` }
+    : facet
+
 function concatSelectedFacets(
   selectedFacets: IntelligentSearchFacet[],
   selectedFacetsFromSegment: IntelligentSearchFacet[]
@@ -335,7 +349,7 @@ function concatSelectedFacets(
 
   for (const facet of selectedFacetsFromSegment) {
     if (!hasShipping || facet.key !== 'shipping') {
-      result.push(facet)
+      result.push(toSegmentPathFacet(facet))
     }
   }
 

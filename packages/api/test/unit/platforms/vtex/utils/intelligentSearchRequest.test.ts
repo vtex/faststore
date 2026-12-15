@@ -486,7 +486,7 @@ describe('buildIntelligentSearchRequest', () => {
         },
       })
 
-      expect(request.path).toBe('brand/nike/productClusterIds/158/')
+      expect(request.path).toBe('brand/nike/and:productClusterIds/158/')
 
       expect(paramsToObject(request.params)).toEqual({
         from: '24',
@@ -517,9 +517,73 @@ describe('buildIntelligentSearchRequest', () => {
       })
 
       expect(request.path).toBe(
-        'category-1/furniture/productClusterIds/80182/productClusterIds/not%3A80183/'
+        'category-1/furniture/and:productClusterIds/80182/productClusterIds/not%3A80183/'
       )
       expect(paramsToObject(request.params).productClusterId).toBeUndefined()
+    })
+  })
+
+  describe('segment productClusterIds with the IS and: operator', () => {
+    const defaults = { locale: 'en-US', salesChannel: 1 }
+    const pageCollection = [{ key: 'productClusterIds', value: '137' }]
+
+    const pathFor = (
+      endpoint: 'product-search' | 'facets' | 'catalog-count',
+      segmentFacets: string | undefined,
+      selectedFacets = pageCollection
+    ) =>
+      buildIntelligentSearchRequest({
+        endpoint,
+        segment: segmentFacets === undefined ? {} : { facets: segmentFacets },
+        defaults,
+        args: { page: 0, count: 12, selectedFacets },
+      }).path
+
+    it.each(['product-search', 'facets', 'catalog-count'] as const)(
+      'restricts the page collection with the contract collection on %s',
+      (endpoint) => {
+        expect(pathFor(endpoint, 'productClusterIds=138;')).toBe(
+          'productClusterIds/137/and:productClusterIds/138/'
+        )
+      }
+    )
+
+    it('sends one and: facet per contract collection', () => {
+      expect(
+        pathFor(
+          'product-search',
+          'productClusterIds=142;productClusterIds=138;'
+        )
+      ).toBe(
+        'productClusterIds/137/and:productClusterIds/142/and:productClusterIds/138/'
+      )
+    })
+
+    it('keeps the plain key for a contract with exclusions only', () => {
+      expect(pathFor('product-search', 'productClusterIds=not:1870')).toBe(
+        'productClusterIds/137/productClusterIds/not%3A1870/'
+      )
+    })
+
+    it('never prefixes the page facets', () => {
+      expect(
+        pathFor('product-search', undefined, [
+          { key: 'productClusterIds', value: '137' },
+          { key: 'productClusterIds', value: '140' },
+        ])
+      ).toBe('productClusterIds/137/productClusterIds/140/')
+    })
+
+    it('leaves requests without segment facets unchanged', () => {
+      expect(pathFor('product-search', undefined)).toBe(
+        'productClusterIds/137/'
+      )
+    })
+
+    it('does not prefix other segment facet keys', () => {
+      expect(pathFor('product-search', 'brand=nike;')).toBe(
+        'productClusterIds/137/brand/nike/'
+      )
     })
   })
 
