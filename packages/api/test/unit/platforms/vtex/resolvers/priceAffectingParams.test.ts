@@ -295,7 +295,7 @@ describe('Query.product priceAffectingParams', () => {
     expect(fetchProduct).toHaveBeenCalledWith({ field: 'id', value: '55' })
     expect(
       priceStateOf(offerFromSku(fallbackResult)).priceAffectingParams
-    ).toBe(null)
+    ).toBeNull()
   })
 
   it('still lowers the hint from a raw priceState object when no string follows', async () => {
@@ -473,7 +473,7 @@ describe('queries that do not take the string', () => {
     })
     expect(
       priceStateOf(offerFromSku(all.edges[0].node)).priceAffectingParams
-    ).toBe(null)
+    ).toBeNull()
     expect(priceStateOf(offerFromSku(selected[0])).priceAffectingParams).toBe(
       null
     )
