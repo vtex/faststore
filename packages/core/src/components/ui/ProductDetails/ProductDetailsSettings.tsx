@@ -149,7 +149,7 @@ function ProductDetailsSettings({
        See full explanation on commit https://git.io/JyXV5. */
     buySection = <AddToCartLoadingSkeleton loadingLabel={loadingLabel} />
   } else if (outOfStock) {
-    // TODO: Adds <OutOfStock /> when component is ready to use
+    // Use <OutOfStock /> here once that component is ready.
     buySection = (
       <NotAvailableButton.Component>
         {notAvailableButtonTitle}

@@ -5,7 +5,10 @@ import {
 } from './priceLine'
 import { applyPriceMock, readPriceMock, type PriceMockName } from './priceMock'
 
-export type DiscoveryPriceState = CartPriceLine['priceState']
+export type DiscoveryPriceState = Exclude<
+  CartPriceLine['priceState'],
+  undefined
+>
 
 export interface DiscoveryOffer {
   price: number
@@ -28,7 +31,7 @@ export interface PresentedDiscoveryOffer {
 const rewritesNumber = (mock: PriceMockName | null) =>
   mock === 'gift' || mock === 'priced'
 
-const canBuyOffer = (priceState: DiscoveryPriceState) =>
+const canBuyOffer = (priceState: DiscoveryPriceState | undefined) =>
   priceState?.available !== false
 
 export const presentDiscoveryOffer = (
@@ -58,7 +61,7 @@ export const presentDiscoveryOffer = (
 }
 
 export const spotText = (
-  priceState: DiscoveryPriceState,
+  priceState: DiscoveryPriceState | undefined,
   formatted: string,
   showReason: boolean
 ) =>
@@ -70,7 +73,7 @@ export const spotText = (
   )
 
 export const discoveryPriceText = (
-  priceState: DiscoveryPriceState,
+  priceState: DiscoveryPriceState | undefined,
   formatted: string,
   variant?: string
 ) => spotText(priceState, formatted, variant !== 'listing')
