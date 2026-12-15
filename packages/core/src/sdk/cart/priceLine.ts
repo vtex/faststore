@@ -10,30 +10,34 @@ export const DEFAULT_CART_PRICE_MESSAGES: CartPriceMessages = {
   generic: 'Calculating',
 }
 
+export interface CartPriceState {
+  available: boolean
+  reasonKey?: string | null
+}
+
 export interface CartPriceLine {
   price: number
   quantity: number
-  priceState?: {
-    available: boolean
-    reasonKey?: string | null
-  } | null
+  priceState?: CartPriceState | null
 }
 
+const isPriceUnavailable = (item: Pick<CartPriceLine, 'priceState'>) =>
+  item.priceState?.available === false
+
 export const isGift = (item: Pick<CartPriceLine, 'price' | 'priceState'>) =>
-  item.price === 0 && item.priceState?.available !== false
+  item.price === 0 && !isPriceUnavailable(item)
 
 export const lineTotal = (item: CartPriceLine) =>
-  item.priceState?.available === false ? 0 : item.price * item.quantity
+  isPriceUnavailable(item) ? 0 : item.price * item.quantity
 
 export const lineTotalWithTaxes = (
   item: CartPriceLine & { priceWithTaxes: number }
-) =>
-  item.priceState?.available === false ? 0 : item.priceWithTaxes * item.quantity
+) => (isPriceUnavailable(item) ? 0 : item.priceWithTaxes * item.quantity)
 
 export const subtotalAmount = (
   item: Pick<CartPriceLine, 'priceState'>,
   amount: number
-) => (item.priceState?.available === false ? 0 : amount)
+) => (isPriceUnavailable(item) ? 0 : amount)
 
 export const formatCartLinePrice = (
   item: Pick<CartPriceLine, 'priceState'>,
@@ -41,12 +45,12 @@ export const formatCartLinePrice = (
   messages: CartPriceMessages = DEFAULT_CART_PRICE_MESSAGES,
   showReason = true
 ) => {
-  if (item.priceState?.available === false) {
+  if (isPriceUnavailable(item)) {
     if (!showReason) {
       return ''
     }
 
-    return item.priceState.reasonKey === PRICE_REQUIRES_LOGIN
+    return item.priceState?.reasonKey === PRICE_REQUIRES_LOGIN
       ? messages.login
       : messages.generic
   }

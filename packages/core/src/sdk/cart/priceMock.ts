@@ -1,10 +1,9 @@
+import type { CartPriceState } from './priceLine'
+
 type MockableCartItem = {
   price: number
   priceWithTaxes: number
-  priceState?: {
-    available: boolean
-    reasonKey?: string | null
-  } | null
+  priceState?: CartPriceState | null
 }
 
 export type PriceMockName = 'missing' | 'unavailable' | 'gift' | 'priced'
