@@ -64,11 +64,9 @@ const DiscoveryPriceMessage = ({
 
   const requestFailed = priceState.reasonKey === PRICE_REQUEST_FAILED
   const requiresLogin = priceState.reasonKey === PRICE_REQUIRES_LOGIN
-  const sentence = requesting
-    ? PRICE_CALCULATING_LABEL
-    : layout === 'details' && requestFailed
-      ? PDP_REQUEST_FAILED
-      : text
+  const failedSentence =
+    layout === 'details' && requestFailed ? PDP_REQUEST_FAILED : text
+  const sentence = requesting ? PRICE_CALCULATING_LABEL : failedSentence
 
   if (layout === 'details') {
     return (
@@ -99,5 +97,17 @@ const DiscoveryPriceMessage = ({
     </span>
   )
 }
+
+// Module scope, so the price atom receives a formatter that is not a component
+// defined inside the product card.
+export const discoveryPriceFormatter =
+  (priceState: DiscoveryPriceState, formatPrice: (price: number) => string) =>
+  (value: number, variant?: string) => (
+    <DiscoveryPriceMessage
+      priceState={priceState}
+      formatted={formatPrice(value)}
+      variant={variant}
+    />
+  )
 
 export default DiscoveryPriceMessage

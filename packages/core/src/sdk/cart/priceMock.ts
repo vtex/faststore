@@ -1,9 +1,9 @@
-import { PRICE_REQUEST_FAILED, type CartPriceState } from './priceLine'
+import { PRICE_REQUEST_FAILED, type CartPriceLine } from './priceLine'
 
 type MockableCartItem = {
   price: number
   priceWithTaxes: number
-  priceState?: CartPriceState | null
+  priceState?: Exclude<CartPriceLine['priceState'], undefined>
 }
 
 export const PRICE_MOCK_NAMES = [
@@ -18,7 +18,7 @@ export const PRICE_MOCK_NAMES = [
 export type PriceMockName = (typeof PRICE_MOCK_NAMES)[number]
 
 const isPriceMockName = (value: string | null): value is PriceMockName =>
-  PRICE_MOCK_NAMES.some((name) => name === value)
+  value !== null && (PRICE_MOCK_NAMES as readonly string[]).includes(value)
 
 // Local validation only. In the browser console, then reload:
 // localStorage.setItem('fsPriceMock', 'missing')
@@ -33,7 +33,7 @@ export const readPriceMock = (): PriceMockName | null => {
     return null
   }
 
-  if (!globalThis.window) {
+if (!globalThis.window) {
     return null
   }
 

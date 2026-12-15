@@ -57,7 +57,7 @@ function ProductDetailsSettings({
   invalidQuantityToastLabels,
   loadingLabel,
   onRetryPrice,
-}: ProductDetailsSettingsProps) {
+}: Readonly<ProductDetailsSettingsProps>) {
   const {
     BuyButton,
     Icon,
@@ -126,7 +126,9 @@ function ProductDetailsSettings({
       price,
       priceWithTaxes,
       priceState: (
-        product.offers.offers[0] as { priceState?: DiscoveryPriceState }
+        product.offers.offers[0] as {
+          priceState?: Exclude<DiscoveryPriceState, undefined>
+        }
       ).priceState,
     },
     {
@@ -150,17 +152,16 @@ function ProductDetailsSettings({
     (taxesConfiguration?.usePriceWithTaxes ? listPriceWithTaxes : listPrice) *
     multiplier
   const hidePurchase = !outOfStock && !presented.canBuy
-
   const formatPrice = usePriceFormatter()
 
   let buySection: ReactNode = null
 
   if (isValidating) {
-    /* NOTE:
-       A loading skeleton had to be used to avoid a Lighthouse's
-       non-composited animation violation due to the button transitioning its
-       background color when changing from its initial disabled to active state.
-       See full explanation on commit https://git.io/JyXV5. */
+    // NOTE:
+    // A loading skeleton had to be used to avoid a Lighthouse's
+    // non-composited animation violation due to the button transitioning its
+    // background color when changing from its initial disabled to active state.
+    // See full explanation on commit https://git.io/JyXV5.
     buySection = <AddToCartLoadingSkeleton loadingLabel={loadingLabel} />
   } else if (outOfStock) {
     // Use <OutOfStock /> here once that component is ready.
@@ -216,7 +217,7 @@ function ProductDetailsSettings({
                   data-fs-product-details-prices
                   value={sellingPrice}
                   listPrice={listingPrice}
-                  formatter={(value) => formatPrice(value)}
+                  formatter={formatPrice}
                   {...ProductPrice.props}
                 />
               )}
