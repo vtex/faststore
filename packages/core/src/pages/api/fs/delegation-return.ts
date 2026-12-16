@@ -7,6 +7,8 @@ import {
   isSecureRequest,
   resolveAuthCookieDomain,
 } from 'src/utils/authCookies'
+import { getIdentityBaseUrl } from 'src/utils/identityBaseUrl'
+import { relayUpstreamStatus } from 'src/utils/upstreamStatus'
 
 const DELEGATION_RETURN_TIMEOUT_MS = 30_000
 
@@ -45,7 +47,7 @@ const handler: NextApiHandler<DelegationReturnResult> = async (
 
   const account = storeConfig.api.storeId
   const an = encodeURIComponent(account)
-  const url = `https://${account}.myvtex.com${DELEGATION_RETURN_PATH}?an=${an}`
+  const url = `${getIdentityBaseUrl(account)}${DELEGATION_RETURN_PATH}?an=${an}`
 
   try {
     const returnResponse = await fetch(url, {
@@ -60,10 +62,7 @@ const handler: NextApiHandler<DelegationReturnResult> = async (
     })
 
     if (!returnResponse.ok) {
-      const unauthorized =
-        returnResponse.status === 401 || returnResponse.status === 403
-
-      response.status(unauthorized ? 403 : 502).json({
+      response.status(relayUpstreamStatus(returnResponse.status)).json({
         success: false,
         error: 'Failed to return from the delegated session',
       })

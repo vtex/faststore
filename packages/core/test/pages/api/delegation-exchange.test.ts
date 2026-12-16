@@ -125,26 +125,17 @@ describe('/api/fs/delegation-exchange', () => {
     expect(res.json).toHaveBeenCalledWith({ success: true })
   })
 
-  it.each([401, 403])(
-    'maps upstream %i to 403 without cookies',
+  it.each([401, 403, 404, 500])(
+    'relays upstream %i without cookies',
     async (status) => {
       fetchMock.mockResolvedValue({ ok: false, status } as Response)
       const { req, res } = createReqRes()
       await handler(req, res)
 
-      expect(res.status).toHaveBeenCalledWith(403)
+      expect(res.status).toHaveBeenCalledWith(status)
       expect(res.setHeader).not.toHaveBeenCalled()
     }
   )
-
-  it('maps other upstream failures to 502 without cookies', async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 500 } as Response)
-    const { req, res } = createReqRes()
-    await handler(req, res)
-
-    expect(res.status).toHaveBeenCalledWith(502)
-    expect(res.setHeader).not.toHaveBeenCalled()
-  })
 
   it('fails closed when no access token is returned', async () => {
     fetchMock.mockResolvedValue(okResponse({ tokenType: 'Bearer' }))

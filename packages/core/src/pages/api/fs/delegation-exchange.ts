@@ -7,6 +7,8 @@ import {
   isSecureRequest,
   resolveAuthCookieDomain,
 } from 'src/utils/authCookies'
+import { getIdentityBaseUrl } from 'src/utils/identityBaseUrl'
+import { relayUpstreamStatus } from 'src/utils/upstreamStatus'
 
 const DELEGATION_EXCHANGE_TIMEOUT_MS = 30_000
 const TOKEN_EXCHANGE_GRANT_TYPE =
@@ -63,7 +65,7 @@ const handler: NextApiHandler<DelegationExchangeResult> = async (
 
   const account = storeConfig.api.storeId
   const an = encodeURIComponent(account)
-  const url = `https://${account}.myvtex.com/api/authenticator/v1/storefront/token/delegation/exchange?an=${an}`
+  const url = `${getIdentityBaseUrl(account)}/api/authenticator/v1/storefront/token/delegation/exchange?an=${an}`
 
   try {
     const exchangeResponse = await fetch(url, {
@@ -84,10 +86,7 @@ const handler: NextApiHandler<DelegationExchangeResult> = async (
     })
 
     if (!exchangeResponse.ok) {
-      const unauthorized =
-        exchangeResponse.status === 401 || exchangeResponse.status === 403
-
-      response.status(unauthorized ? 403 : 502).json({
+      response.status(relayUpstreamStatus(exchangeResponse.status)).json({
         success: false,
         error: 'Failed to start the delegated session',
       })
