@@ -574,11 +574,32 @@ describe('buildIntelligentSearchRequest', () => {
       ).toBe('productClusterIds/137/productClusterIds/140/')
     })
 
-    it('leaves requests without segment facets unchanged', () => {
-      expect(pathFor('product-search', undefined)).toBe(
-        'productClusterIds/137/'
-      )
-    })
+    it.each([
+      [
+        'product-search',
+        'productClusterIds/137/?from=0&to=11&sc=1&locale=en-US&allowRedirect=false',
+      ],
+      [
+        'facets',
+        'productClusterIds/137/?from=0&to=11&sc=1&locale=en-US&allowRedirect=false',
+      ],
+      [
+        'catalog-count',
+        'productClusterIds/137/?sc=1&locale=en-US&allowRedirect=false',
+      ],
+    ] as const)(
+      'leaves %s requests without segment facets unchanged',
+      (endpoint, expected) => {
+        const request = buildIntelligentSearchRequest({
+          endpoint,
+          segment: {},
+          defaults,
+          args: { page: 0, count: 12, selectedFacets: pageCollection },
+        })
+
+        expect(`${request.path}?${request.params.toString()}`).toBe(expected)
+      }
+    )
 
     it('keeps shipping normalization working with the contract collection', () => {
       const request = buildIntelligentSearchRequest({
