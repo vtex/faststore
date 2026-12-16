@@ -400,7 +400,8 @@ const orderFormToCart = async (
   }
 }
 
-const getOrderFormEtag = (
+// Exported for tests only.
+export const getOrderFormEtag = (
   { items }: OrderForm,
   sessionJwt: SessionJwt | null
 ) => {
@@ -481,13 +482,36 @@ const isOrderFormStale = (form: OrderForm, sessionJwt: SessionJwt) => {
     return false
   }
 
-  // cartEtag written before vtex_session existed (first access race):
-  // same items, only the sessionId changed from empty to the new session
-  if (sessionJwt?.id && oldEtag === getOrderFormEtag(form, null)) {
+  if (isEtagFromBeforeSession(form, sessionJwt)) {
     return false
   }
 
   return true
+}
+
+/**
+ * Checks if cartEtag was written before the vtex_session cookie existed
+ * @description On a first visit, validateCart can run before the browser gets
+ * vtex_session, so cartEtag is stored with an empty sessionId. The next
+ * validateCart carries the session and the etag no longer matches, even though
+ * nobody else touched the cart. When the items are the same, this is that race
+ * and not a change made elsewhere, so the cart must not be treated as stale.
+ * Callers rewrite cartEtag with the real session right after, so this only
+ * holds for the first validateCart that carries the session.
+ */
+const isEtagFromBeforeSession = (
+  form: OrderForm,
+  sessionJwt: SessionJwt | null
+) => {
+  if (!sessionJwt?.id) {
+    return false
+  }
+
+  const oldEtag = form.customData?.customApps.find(
+    (app) => app.id === 'faststore'
+  )?.fields?.cartEtag
+
+  return oldEtag != null && oldEtag === getOrderFormEtag(form, null)
 }
 
 const clearOrderFormMessages = async (
@@ -854,6 +878,8 @@ export const validateCart = async (
   // If so, this means the user interacted with this cart elsewhere and expects
   // to see this new cart state instead of what's stored on the user's browser.
   const isStale = isOrderFormStale(orderForm, sessionJwt)
+  const etagFromBeforeSession =
+    !isStale && isEtagFromBeforeSession(orderForm, sessionJwt)
 
   if (isStale) {
     // Adopt the orderForm SC so subsequent checkout calls (etag, etc.) stay
@@ -908,6 +934,12 @@ export const validateCart = async (
   // If there are no item/shipping changes: still return the cart when we
   // adopted the orderForm SC so the client can align `fs::session`.
   if (changes.length === 0 && !updateShipping) {
+    // Bind the cart to the real session, so the empty-session etag is accepted
+    // only once. With changes, the etag is rewritten below.
+    if (etagFromBeforeSession) {
+      await setOrderFormEtag(orderForm, commerce, sessionJwt)
+    }
+
     return cartWhenItemsUnchanged(
       order,
       orderForm,
