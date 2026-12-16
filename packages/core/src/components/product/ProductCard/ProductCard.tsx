@@ -11,8 +11,12 @@ import type { ProductSummary_ProductFragment } from '@generated/graphql'
 import type { ImageProps } from 'next/image'
 import NextLink from 'next/link'
 import { Image } from 'src/components/ui/Image'
+import {
+  discoveryPriceText,
+  presentDiscoveryOffer,
+} from 'src/sdk/cart/discoveryPrice'
 import { useDeliveryPromise } from 'src/sdk/deliveryPromise'
-import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
+import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
 import { useProductLink } from 'src/sdk/product/useProductLink'
 import { getGlobalSettings } from 'src/utils/globalSettings'
 
@@ -100,7 +104,16 @@ function ProductCard({
     offers: {
       lowPrice,
       lowPriceWithTaxes,
-      offers: [{ listPrice: listPriceBase, availability, listPriceWithTaxes }],
+      offers: [
+        {
+          listPrice: listPriceBase,
+          availability,
+          listPriceWithTaxes,
+          price,
+          priceWithTaxes,
+          priceState,
+        },
+      ],
     },
     deliveryPromiseBadges,
   } = product
@@ -124,9 +137,14 @@ function ProductCard({
     [availability]
   )
 
+  const presented = presentDiscoveryOffer(
+    { price, priceWithTaxes, priceState },
+    { spot: lowPrice, spotWithTaxes: lowPriceWithTaxes }
+  )
+  const formatPrice = usePriceFormatter()
   const spotPrice = taxesConfiguration?.usePriceWithTaxes
-    ? lowPriceWithTaxes
-    : lowPrice
+    ? presented.spotWithTaxes
+    : presented.spot
   const listPrice = taxesConfiguration?.usePriceWithTaxes
     ? listPriceWithTaxes
     : listPriceBase
@@ -175,14 +193,22 @@ function ProductCard({
           price={{
             value: spotPrice,
             listPrice: listPrice,
-            formatter: useFormattedPrice,
+            formatter: (value, variant) =>
+              discoveryPriceText(
+                presented.priceState,
+                formatPrice(value),
+                variant
+              ),
           }}
           ratingValue={ratingValue}
           outOfStock={outOfStock}
           buttonLabel={buttonLabel}
           onButtonClick={onButtonClick}
+          buttonDisabled={!presented.canBuy}
           linkProps={linkProps}
-          showDiscountBadge={hasDiscount && showDiscountBadge}
+          showDiscountBadge={
+            hasDiscount && showDiscountBadge && presented.canBuy
+          }
           includeTaxes={taxesConfiguration?.usePriceWithTaxes}
           includeTaxesLabel={taxesConfiguration?.taxesLabel}
           sponsored={!!advertisement}
@@ -237,6 +263,10 @@ export const fragment = gql(`
         priceWithTaxes
         quantity
         priceToken
+        priceState {
+          available
+          reasonKey
+        }
         seller {
           identifier
         }

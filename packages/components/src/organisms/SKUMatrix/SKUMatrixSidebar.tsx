@@ -240,11 +240,15 @@ function SKUMatrixSidebar({
 
                   <TableCell align="right">
                     <div data-fs-sku-matrix-sidebar-table-price>
-                      <Price
-                        value={variantProduct.price}
-                        variant="spot"
-                        formatter={formatter}
-                      />
+                      {variantProduct.priceLabel ? (
+                        variantProduct.priceLabel
+                      ) : (
+                        <Price
+                          value={variantProduct.price}
+                          variant="spot"
+                          formatter={formatter}
+                        />
+                      )}
                     </div>
                   </TableCell>
 
@@ -258,7 +262,8 @@ function SKUMatrixSidebar({
                         max={variantProduct.inventory}
                         disabled={
                           !variantProduct.inventory ||
-                          variantProduct.availability === 'outOfStock'
+                          variantProduct.availability === 'outOfStock' ||
+                          variantProduct.priceState?.available === false
                         }
                         initial={variantProduct.selectedCount}
                         onChange={(value) =>
