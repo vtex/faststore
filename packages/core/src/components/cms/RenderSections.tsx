@@ -12,6 +12,7 @@ import type { Section } from '@vtex/client-cms'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import useTTI from 'src/sdk/performance/useTTI'
+import storeConfig from 'discovery.config'
 import { isContentPlatformSource } from 'src/server/content/utils'
 import COMPONENTS from './global/Components'
 import SectionBoundary from './SectionBoundary'
@@ -43,7 +44,23 @@ type RenderSectionsBaseProps = Props & {
    * whose lazy loading is load-bearing, so it must not be opted out wholesale.
    */
   skipLazyLoading?: boolean
+  /**
+   * MEASUREMENT ONLY (do not merge): the first `eagerCount` sections of this
+   * pass render without lazy loading. Sections that only open on demand
+   * (CartSidebar, RegionModal, RegionSlider) keep their own gating.
+   */
+  eagerCount?: number
 }
+
+/**
+ * MEASUREMENT ONLY (do not merge): scenario switch for the PR 4 measurement,
+ * read from the store's `discovery.config`:
+ *   experimental: { measureServerSections: { header: true, n: 2 } }
+ * `header` renders the global sections before `Children` on the server;
+ * `n` renders the first N page sections on the server.
+ */
+const measureServerSections: { header?: boolean; n?: number } =
+  storeConfig.experimental?.measureServerSections ?? {}
 
 const REGION_SLIDER_SECTION_NAME = 'RegionSlider'
 
@@ -174,6 +191,7 @@ export const RenderSectionsBase = ({
   components,
   isInteractive,
   skipLazyLoading,
+  eagerCount = 0,
 }: RenderSectionsBaseProps) => {
   return (
     <>
@@ -194,7 +212,9 @@ export const RenderSectionsBase = ({
 
         return (
           <SectionBoundary key={`cms-section-${name}-${index}`} name={name}>
-            {skipLazyLoading || data.skipLazyLoadingSection ? (
+            {skipLazyLoading ||
+            data.skipLazyLoadingSection ||
+            (index < eagerCount && !SECTIONS_OUT_OF_VIEWPORT.includes(name)) ? (
               <Component {...sectionProps} />
             ) : (
               <LazyLoadingSection
@@ -254,6 +274,7 @@ function RenderSections({
           sections={firstSections}
           components={components}
           isInteractive={isInteractive}
+          eagerCount={measureServerSections.header ? firstSections.length : 0}
         />
       )}
       {augmentedSections.length > 0 && (
@@ -261,6 +282,7 @@ function RenderSections({
           sections={augmentedSections}
           components={components}
           isInteractive={isInteractive}
+          eagerCount={measureServerSections.n ?? 0}
         />
       )}
       {children}
