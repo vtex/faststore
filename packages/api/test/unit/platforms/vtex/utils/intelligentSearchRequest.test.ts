@@ -580,6 +580,27 @@ describe('buildIntelligentSearchRequest', () => {
       )
     })
 
+    it('keeps shipping normalization working with the contract collection', () => {
+      const request = buildIntelligentSearchRequest({
+        endpoint: 'product-search',
+        segment: { facets: 'pickupPoint=segment-store;productClusterIds=138;' },
+        defaults,
+        args: {
+          page: 0,
+          count: 12,
+          selectedFacets: [
+            ...pageCollection,
+            { key: 'shipping', value: 'pickup-in-point-my-store-id' },
+          ],
+        },
+      })
+
+      expect(request.path).toBe(
+        'productClusterIds/137/shipping/pickup-in-point/and:productClusterIds/138/'
+      )
+      expect(paramsToObject(request.params).pickupPoint).toBe('my-store-id')
+    })
+
     it('does not prefix other segment facet keys', () => {
       expect(pathFor('product-search', 'brand=nike;')).toBe(
         'productClusterIds/137/brand/nike/'

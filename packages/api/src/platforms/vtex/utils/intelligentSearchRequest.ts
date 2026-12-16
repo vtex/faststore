@@ -326,17 +326,24 @@ function normalizePickupInPointShippingFacets(
   })
 }
 
+/** Segment facet key carrying the B2B contract assortment (collections). */
+export const PRODUCT_CLUSTER_IDS_KEY = 'productClusterIds'
+
+/** Prefix of an excluded value in a segment facet (`productClusterIds=not:Y`). */
+export const EXCLUDED_FACET_VALUE_PREFIX = 'not:'
+
 // Segment facet keys sent with the IS `and:` prefix, so they restrict the
 // page result (AND) instead of adding to the page's own filters (OR). Only
 // `productClusterIds` is validated by IS (e.g. the B2B contract assortment).
-const SEGMENT_AND_KEYS = new Set(['productClusterIds'])
+const SEGMENT_AND_KEYS = new Set([PRODUCT_CLUSTER_IDS_KEY])
 
 // `not:` values keep the plain key: IS rejects `and:<key>/not:<value>` when it
 // is combined with another `and:<key>` facet.
 const toSegmentPathFacet = (
   facet: IntelligentSearchFacet
 ): IntelligentSearchFacet =>
-  SEGMENT_AND_KEYS.has(facet.key) && !facet.value.startsWith('not:')
+  SEGMENT_AND_KEYS.has(facet.key) &&
+  !facet.value.startsWith(EXCLUDED_FACET_VALUE_PREFIX)
     ? { ...facet, key: `and:${facet.key}` }
     : facet
 
