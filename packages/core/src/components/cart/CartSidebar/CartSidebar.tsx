@@ -193,6 +193,34 @@ function CartSidebar({
     [items, gifts]
   )
 
+  // A zero subtotal would lie about the order, so the totals step aside while
+  // any line has no price. Checkout waits for the same price.
+  const hasUnavailablePrice = useMemo(
+    () => items.some((item) => item.priceState?.available === false),
+    [items]
+  )
+
+  const checkoutButton = (
+    <UIButton
+      variant="primary"
+      icon={
+        !isValidating && (
+          <Icon
+            name={checkoutButtonIcon}
+            aria-label={checkoutButtonIconAlt}
+            width={18}
+            height={18}
+          />
+        )
+      }
+      iconPosition="right"
+      {...btnProps}
+      disabled={btnProps.disabled || hasUnavailablePrice}
+    >
+      {isValidating ? checkoutLoadingLabel : checkoutLabel}
+    </UIButton>
+  )
+
   // The mini cart shelf does not mount until the cart has at least one item,
   // so empty carts never fetch — including context-agnostic campaigns. The
   // element is only inserted in the non-empty footer below.
@@ -269,40 +297,26 @@ function CartSidebar({
 
               <UICartSidebarFooter>
                 {recommendationShelf}
-                <OrderSummary
-                  subTotal={
-                    taxesConfiguration?.usePriceWithTaxes
-                      ? subTotalWithTaxes
-                      : subTotal
-                  }
-                  total={
-                    taxesConfiguration?.usePriceWithTaxes
-                      ? totalWithTaxes
-                      : total
-                  }
-                  includeTaxes={taxesConfiguration?.usePriceWithTaxes}
-                  includeTaxesLabel={taxesConfiguration?.taxesLabel}
-                  numberOfItems={totalItems}
-                  checkoutButton={
-                    <UIButton
-                      variant="primary"
-                      icon={
-                        !isValidating && (
-                          <Icon
-                            name={checkoutButtonIcon}
-                            aria-label={checkoutButtonIconAlt}
-                            width={18}
-                            height={18}
-                          />
-                        )
-                      }
-                      iconPosition="right"
-                      {...btnProps}
-                    >
-                      {isValidating ? checkoutLoadingLabel : checkoutLabel}
-                    </UIButton>
-                  }
-                />
+                {hasUnavailablePrice ? (
+                  checkoutButton
+                ) : (
+                  <OrderSummary
+                    subTotal={
+                      taxesConfiguration?.usePriceWithTaxes
+                        ? subTotalWithTaxes
+                        : subTotal
+                    }
+                    total={
+                      taxesConfiguration?.usePriceWithTaxes
+                        ? totalWithTaxes
+                        : total
+                    }
+                    includeTaxes={taxesConfiguration?.usePriceWithTaxes}
+                    includeTaxesLabel={taxesConfiguration?.taxesLabel}
+                    numberOfItems={totalItems}
+                    checkoutButton={checkoutButton}
+                  />
+                )}
               </UICartSidebarFooter>
             </>
           )}

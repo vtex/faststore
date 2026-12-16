@@ -1,18 +1,32 @@
-import type { CartPriceState } from './priceLine'
+import { PRICE_REQUEST_FAILED, type CartPriceLine } from './priceLine'
 
 type MockableCartItem = {
   price: number
   priceWithTaxes: number
-  priceState?: CartPriceState | null
+  priceState?: Exclude<CartPriceLine['priceState'], undefined>
 }
 
-export type PriceMockName = 'missing' | 'unavailable' | 'gift' | 'priced'
+export const PRICE_MOCK_NAMES = [
+  'missing',
+  'unavailable',
+  'request-error',
+  'gift',
+  'priced',
+  'pdp-divergence',
+] as const
+
+export type PriceMockName = (typeof PRICE_MOCK_NAMES)[number]
+
+const isPriceMockName = (value: string | null): value is PriceMockName =>
+  value !== null && (PRICE_MOCK_NAMES as readonly string[]).includes(value)
 
 // Local validation only. In the browser console, then reload:
 // localStorage.setItem('fsPriceMock', 'missing')
 // localStorage.setItem('fsPriceMock', 'unavailable')
+// localStorage.setItem('fsPriceMock', 'request-error')
 // localStorage.setItem('fsPriceMock', 'gift')
 // localStorage.setItem('fsPriceMock', 'priced')
+// localStorage.setItem('fsPriceMock', 'pdp-divergence')
 // localStorage.removeItem('fsPriceMock')
 export const readPriceMock = (): PriceMockName | null => {
   if (process.env.NODE_ENV === 'production') {
@@ -25,12 +39,7 @@ export const readPriceMock = (): PriceMockName | null => {
 
   const value = globalThis.localStorage.getItem('fsPriceMock')
 
-  if (
-    value === 'missing' ||
-    value === 'unavailable' ||
-    value === 'gift' ||
-    value === 'priced'
-  ) {
+  if (isPriceMockName(value)) {
     return value
   }
 
@@ -57,6 +66,16 @@ const applyOne = <T extends MockableCartItem>(
     }
   }
 
+  if (mock === 'request-error') {
+    return {
+      ...item,
+      priceState: {
+        available: false,
+        reasonKey: PRICE_REQUEST_FAILED,
+      },
+    }
+  }
+
   if (mock === 'gift') {
     return {
       ...item,
@@ -64,6 +83,10 @@ const applyOne = <T extends MockableCartItem>(
       priceWithTaxes: 0,
       priceState: { available: true, reasonKey: null },
     }
+  }
+
+  if (mock === 'pdp-divergence') {
+    return item
   }
 
   return {
