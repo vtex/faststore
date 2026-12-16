@@ -559,6 +559,15 @@ describe('buildIntelligentSearchRequest', () => {
       )
     })
 
+    // IS treats several `and:` facets of the same key, and a comma-separated
+    // value, as "any of" among themselves and AND with the page facets — the
+    // same any-of semantics as the PDP check in contractAssortment.ts.
+    it('sends a comma-separated contract value as a single and: facet', () => {
+      expect(pathFor('product-search', 'productClusterIds=142,138;')).toBe(
+        'productClusterIds/137/and:productClusterIds/142%2C138/'
+      )
+    })
+
     it('keeps the plain key for a contract with exclusions only', () => {
       expect(pathFor('product-search', 'productClusterIds=not:1870')).toBe(
         'productClusterIds/137/productClusterIds/not%3A1870/'
