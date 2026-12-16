@@ -1,16 +1,16 @@
 /**
- * Ticket #1496756 (hmbrasil) — race between validateCart and vtex_session.
+ * Race between validateCart and the vtex_session cookie on a first visit.
  *
- * A new visitor's first validateCart runs before the vtex_session cookie
+ * A new visitor's first validateCart can run before the vtex_session cookie
  * exists, so cartEtag is stored with an empty sessionId. The next
- * validateCart (add-to-cart) already carries the cookie, the etag no longer
- * matches and the browser item is discarded.
+ * validateCart (add-to-cart) already carries the cookie, and the browser item
+ * must not be discarded because of the etag mismatch.
  */
 import { execute, parse } from 'graphql'
 
 import type { Options } from '../../src'
 import { getContextFactory, getSchema } from '../../src'
-import { md5 } from '../../src/platforms/vtex/utils/md5'
+import { getOrderFormEtag } from '../../src/platforms/vtex/resolvers/validateCart'
 import { salesChannelStaleFetch } from '../mocks/salesChannel'
 import {
   checkoutOrderFormValidFetch,
@@ -96,16 +96,9 @@ jest.mock('../../src/platforms/vtex/clients/fetch.ts', () => ({
 
 // ---- helpers -----------------------------------------------------------------
 const etagFor = (sessionId: string, items: ServerItem[]) =>
-  md5(
-    JSON.stringify({
-      sessionId,
-      items: items.map((i) => ({
-        id: i.id,
-        quantity: i.quantity,
-        seller: i.seller,
-        attachments: [],
-      })),
-    })
+  getOrderFormEtag(
+    { items: items.map((i) => ({ ...i, attachments: [] })) } as any,
+    sessionId ? ({ id: sessionId } as any) : null
   )
 
 const sessionCookie = (id: string) =>
@@ -165,9 +158,29 @@ test('race: etag stored before vtex_session existed must not drop the added item
   expect(itemsPatched()).toBe(true)
   expect(state.items).toEqual([item])
   expect(res.data?.validateCart?.order.acceptedOffer).toHaveLength(1)
+  // etag is now bound to the real session
+  expect(state.etag).toBe(etagFor('session-A', [item]))
 })
 
-test('control (PR 3091): etag from another session is still treated as stale', async () => {
+test('race without item changes: etag is rebound to the session, so the fallback is accepted only once', async () => {
+  // first access: validateCart without vtex_session (empty cart)
+  state.etag = etagFor('', [])
+
+  // next validateCart with the cookie and still no items
+  const first = await run(sessionCookie('session-A'), [])
+
+  expect(first.errors).toBeUndefined()
+  expect(state.etag).toBe(etagFor('session-A', []))
+
+  // another session reaching the same cart is treated as stale again (#3091)
+  const other = await run(sessionCookie('session-B'), [item])
+
+  expect(other.errors).toBeUndefined()
+  expect(itemsPatched()).toBe(false)
+  expect(state.items).toEqual([])
+})
+
+test('control (#3091): etag from another session is still treated as stale', async () => {
   state.etag = etagFor('session-OTHER', [])
 
   const res = await run(sessionCookie('session-A'), [item])
