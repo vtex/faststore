@@ -68,6 +68,8 @@ describe('RenderSections main landmark', () => {
     const mains = container.querySelectorAll('main')
 
     expect(mains).toHaveLength(1)
+    // The @faststore/ui base styles target the core landmark by this attribute.
+    expect(mains[0].hasAttribute('data-fs-main')).toBe(true)
     expect(mains[0].textContent).toContain('page section')
     expect(mains[0].textContent).toContain('page children')
   })

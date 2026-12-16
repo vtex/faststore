@@ -12,6 +12,21 @@
     background: var(--fs-body-bkg);
   }
 
+  main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  // The page landmark rendered by @faststore/core. Kept out of the rule above,
+  // which stays for stores that render their own <main>: flex and
+  // overflow: hidden would break position: sticky and margin collapsing
+  // between sections.
+  [data-fs-main] {
+    display: block;
+    overflow: visible;
+  }
+
   .layout__section {
     margin-top: var(--fs-spacing-4);
     margin-bottom: var(--fs-spacing-4);

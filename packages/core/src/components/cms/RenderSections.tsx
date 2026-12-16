@@ -262,7 +262,7 @@ function RenderSections({
         `main` has no layout of its own in `@faststore/ui`, so it does not
         change spacing or `position: sticky` inside it.
       */}
-      <main>
+      <main data-fs-main>
         {augmentedSections.length > 0 && (
           <RenderSectionsBase
             sections={augmentedSections}
