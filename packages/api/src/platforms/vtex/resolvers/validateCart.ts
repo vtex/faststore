@@ -400,7 +400,10 @@ const orderFormToCart = async (
   }
 }
 
-const getOrderFormEtag = ({ items }: OrderForm, sessionJwt: SessionJwt) => {
+const getOrderFormEtag = (
+  { items }: OrderForm,
+  sessionJwt: SessionJwt | null
+) => {
   // Only include critical item properties in etag to avoid false positives
   // when prices or availability change due to regionalization
 
@@ -474,7 +477,17 @@ const isOrderFormStale = (form: OrderForm, sessionJwt: SessionJwt) => {
 
   const newEtag = getOrderFormEtag(form, sessionJwt)
 
-  return newEtag !== oldEtag
+  if (newEtag === oldEtag) {
+    return false
+  }
+
+  // cartEtag written before vtex_session existed (first access race):
+  // same items, only the sessionId changed from empty to the new session
+  if (sessionJwt?.id && oldEtag === getOrderFormEtag(form, null)) {
+    return false
+  }
+
+  return true
 }
 
 const clearOrderFormMessages = async (
