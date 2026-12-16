@@ -601,6 +601,31 @@ describe('buildIntelligentSearchRequest', () => {
       expect(paramsToObject(request.params).pickupPoint).toBe('my-store-id')
     })
 
+    it('restricts a lowercase productclusterids page facet with the contract collection', () => {
+      expect(
+        pathFor('product-search', 'productClusterIds=138;', [
+          { key: 'productclusterids', value: '137' },
+        ])
+      ).toBe('productclusterids/137/and:productClusterIds/138/')
+    })
+
+    it('ignores an empty contract collection', () => {
+      expect(pathFor('product-search', 'productClusterIds=;')).toBe(
+        'productClusterIds/137/'
+      )
+    })
+
+    it('trims the contract value and leaves exclusions with spaces as they are today', () => {
+      expect(
+        pathFor(
+          'product-search',
+          'productClusterIds= 138;productClusterIds= not:1870'
+        )
+      ).toBe(
+        'productClusterIds/137/and:productClusterIds/138/productClusterIds/-not%3A1870/'
+      )
+    })
+
     it('does not prefix other segment facet keys', () => {
       expect(pathFor('product-search', 'brand=nike;')).toBe(
         'productClusterIds/137/brand/nike/'

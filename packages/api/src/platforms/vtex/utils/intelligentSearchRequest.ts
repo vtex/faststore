@@ -338,14 +338,23 @@ export const EXCLUDED_FACET_VALUE_PREFIX = 'not:'
 const SEGMENT_AND_KEYS = new Set([PRODUCT_CLUSTER_IDS_KEY])
 
 // `not:` values keep the plain key: IS rejects `and:<key>/not:<value>` when it
-// is combined with another `and:<key>` facet.
+// is combined with another `and:<key>` facet. The value is trimmed before the
+// check, like the PDP assortment check does, so ` not:Y` is never prefixed.
 const toSegmentPathFacet = (
   facet: IntelligentSearchFacet
-): IntelligentSearchFacet =>
-  SEGMENT_AND_KEYS.has(facet.key) &&
-  !facet.value.startsWith(EXCLUDED_FACET_VALUE_PREFIX)
-    ? { ...facet, key: `and:${facet.key}` }
-    : facet
+): IntelligentSearchFacet => {
+  const value = facet.value.trim()
+
+  if (
+    !SEGMENT_AND_KEYS.has(facet.key) ||
+    !value ||
+    value.startsWith(EXCLUDED_FACET_VALUE_PREFIX)
+  ) {
+    return facet
+  }
+
+  return { key: `and:${facet.key}`, value }
+}
 
 function concatSelectedFacets(
   selectedFacets: IntelligentSearchFacet[],
