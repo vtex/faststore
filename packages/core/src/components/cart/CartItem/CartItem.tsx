@@ -15,7 +15,12 @@ import type { AnalyticsItem } from 'src/sdk/analytics/types'
 import type { CartItem as ICartItem } from 'src/sdk/cart'
 import { cartStore } from 'src/sdk/cart'
 import { useRemoveButton } from 'src/sdk/cart/useRemoveButton'
-import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
+import {
+  DEFAULT_CART_PRICE_MESSAGES,
+  formatCartLinePrice,
+} from 'src/sdk/cart/priceLine'
+import type { CartPriceMessages } from 'src/sdk/cart/priceLine'
+import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
 import { useSession } from 'src/sdk/session'
 
 function useCartItemEvent() {
@@ -68,14 +73,18 @@ interface Props {
     usePriceWithTaxes?: boolean
     taxesLabel?: string
   }
+  priceMessages?: CartPriceMessages
 }
 
 function CartItem({
   item,
   useUnitMultiplier = false,
   taxesConfiguration,
-}: Props) {
+  priceMessages = DEFAULT_CART_PRICE_MESSAGES,
+}: Readonly<Props>) {
   const btnProps = useRemoveButton(item)
+
+  const formatPrice = usePriceFormatter()
 
   const { sendCartItemEvent } = useCartItemEvent()
 
@@ -110,7 +119,13 @@ function CartItem({
       price={{
         value: price,
         listPrice: useUnitMultiplier ? listPrice * unitMultiplier : listPrice,
-        formatter: useFormattedPrice,
+        formatter: (value, variant) =>
+          formatCartLinePrice(
+            item,
+            formatPrice(value),
+            priceMessages,
+            variant !== 'listing'
+          ),
       }}
       quantity={item.quantity}
       onQuantityChange={onQuantityChange}
