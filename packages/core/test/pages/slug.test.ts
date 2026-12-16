@@ -59,6 +59,10 @@ const run = (slug: string[]) =>
   getStaticProps({ params: { slug }, previewData: undefined } as any)
 
 describe('[...slug] getStaticProps', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
   beforeEach(() => {
     mockExecute.mockReset()
     mockFetchServerManyProducts.mockReset()
