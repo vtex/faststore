@@ -3,12 +3,11 @@ import type { ProductCluster } from '../clients/search/types/ProductSearchResult
 import type { GraphqlContext } from '../index'
 import type { EnhancedSku } from './enhanceSku'
 import {
+  EXCLUDED_FACET_VALUE_PREFIX as EXCLUDED_PREFIX,
   getSegmentExtraFacets,
+  PRODUCT_CLUSTER_IDS_KEY,
   parseSegmentCookie,
 } from './intelligentSearchRequest'
-
-const PRODUCT_CLUSTER_IDS_KEY = 'productClusterIds'
-const EXCLUDED_PREFIX = 'not:'
 
 export interface ProductClusterRestriction {
   allowed: Set<string>

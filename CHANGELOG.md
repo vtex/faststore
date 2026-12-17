@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.12.3-dev.2](https://github.com/vtex/faststore/compare/v4.12.3-dev.1...v4.12.3-dev.2) (2026-12-16)
+
+### Bug Fixes
+
+- **api:** restrict page results by segment productClusterIds with IS and: operator ([db0a8be](https://github.com/vtex/faststore/commit/db0a8be627cd84a466be22925af39c8abc7b6fb5))
+- **api:** trim segment productClusterIds before applying the and: prefix ([5097634](https://github.com/vtex/faststore/commit/50976342763c15a65d48bf521a26bbe266e349d6))
+
 ## [4.12.3-dev.1](https://github.com/vtex/faststore/compare/v4.12.3-dev.0...v4.12.3-dev.1) (2026-12-15)
 
 ### Bug Fixes
