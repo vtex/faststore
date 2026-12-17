@@ -1,11 +1,23 @@
 import type { PropsWithChildren } from 'react'
-import React, { createContext, useEffect, useMemo } from 'react'
+import React, {
+  createContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react'
+import deepEquals from 'fast-deep-equal'
 
 import type { State as SearchState } from '../types'
 import {
   useSearchState,
   type UseSearchState,
 } from './globalState/useSearchState'
+import {
+  getProviderKey,
+  type ProviderSnapshot,
+  ProviderSnapshotContext,
+} from './providerSnapshot'
 
 export interface SearchContext extends UseSearchState {}
 
@@ -19,6 +31,11 @@ type Props = Partial<
   }
 >
 
+// Layout effects run before the children's passive effects and before paint,
+// so the store is in sync with the props before anything else reads it.
+const useIsomorphicLayoutEffect =
+  typeof globalThis.window === 'undefined' ? useEffect : useLayoutEffect
+
 export const Provider = ({
   children,
   itemsPerPage,
@@ -26,24 +43,44 @@ export const Provider = ({
   shouldResetInfiniteScroll,
   ...rest
 }: PropsWithChildren<Props>) => {
-  const globalSearchStateValue = useSearchState()
+  const key = getProviderKey(rest, itemsPerPage)
+  const appliedKey = useRef<string | null>(null)
+  const latestRest = useRef(rest)
+  latestRest.current = rest
 
-  useEffect(() => {
+  const snapshot = useMemo<ProviderSnapshot>(
+    () => ({ state: rest, itemsPerPage, key, appliedKey }),
+    // `rest` is a new object on every render; `key` tracks its content.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key]
+  )
+
+  useIsomorphicLayoutEffect(() => {
     return useSearchState.subscribe(() => {
-      onChange?.(globalSearchStateValue.serializedState())
+      onChange?.(useSearchState.getState().serializedState())
     })
   }, [onChange])
 
-  useEffect(() => {
-    const { itemsPerPage: stateItemsPerPage } = useSearchState.getState()
-    itemsPerPage &&
-      itemsPerPage !== stateItemsPerPage &&
-      globalSearchStateValue.setItemsPerPage(itemsPerPage)
-  }, [itemsPerPage])
+  // Apply the props to the global store in a single update, so subscribers
+  // (and `onChange`) never see a partially applied state.
+  useIsomorphicLayoutEffect(() => {
+    const current = useSearchState.getState()
+    const nextState = { ...current.state, ...latestRest.current }
+    const nextItemsPerPage =
+      itemsPerPage && itemsPerPage !== current.itemsPerPage
+        ? itemsPerPage
+        : current.itemsPerPage
+    const stateChanged = deepEquals(current.state, nextState) === false
 
-  useEffect(() => {
-    globalSearchStateValue.setState(rest)
-  }, [rest.term, rest.sort, rest.selectedFacets, rest.page])
+    if (stateChanged || nextItemsPerPage !== current.itemsPerPage) {
+      useSearchState.setState({
+        ...(stateChanged ? { state: nextState } : {}),
+        itemsPerPage: nextItemsPerPage,
+      })
+    }
+
+    appliedKey.current = key
+  }, [key])
 
   // Stable, content-based key for the search "content" (term/sort/facets).
   // `parseSearchState` produces a new `selectedFacets` array on every URL parse
@@ -61,7 +98,7 @@ export const Provider = ({
 
   useEffect(() => {
     if (shouldResetInfiniteScroll) {
-      globalSearchStateValue.resetInfiniteScroll(rest.page ?? 0)
+      useSearchState.getState().resetInfiniteScroll(rest.page ?? 0)
     }
     // `rest.page` is intentionally excluded from deps: the reset must happen
     // only when the search content (term/sort/facets) changes, not when the
@@ -71,5 +108,9 @@ export const Provider = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchContentKey, shouldResetInfiniteScroll])
 
-  return <>{children}</>
+  return (
+    <ProviderSnapshotContext.Provider value={snapshot}>
+      {children}
+    </ProviderSnapshotContext.Provider>
+  )
 }
