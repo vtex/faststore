@@ -1,6 +1,6 @@
 import { NextSeo } from 'next-seo'
 import dynamic from 'next/dynamic'
-import { Suspense, useEffect, useState, type MouseEvent } from 'react'
+import { Suspense, useEffect, useMemo, useState, type MouseEvent } from 'react'
 
 import { useSearch } from '@faststore/sdk'
 import { useUI } from '@faststore/ui'
@@ -178,6 +178,48 @@ function ProductGallery({
     )
   }, [pages, term, sort, selectedFacets, hasProductsLoaded])
 
+  const compareLabel = productComparison?.labels?.compareButton
+
+  // The page grids are memoized so the state updates this component makes
+  // right after mounting (useScreenResize in a layout effect,
+  // useDelayedPagination and the reserved height in effects) do not reach the
+  // per-page Suspense boundaries while they are still hydrating. When the
+  // gallery is server-rendered, such an update makes React throw error #421
+  // and discard the server HTML of the boundary.
+  const galleryPages = useMemo(
+    () =>
+      pages.map((page) => (
+        <GalleryPageHeightLock key={`gallery-page-${page}`} page={page}>
+          {hasProductsLoaded ? (
+            <Suspense
+              fallback={<ProductGridSkeleton loading count={itemsPerPage} />}
+            >
+              <ProductGalleryPage
+                page={page}
+                title={title}
+                productCard={productCard}
+                itemsPerPage={itemsPerPage}
+                firstPage={pages[0]}
+                shouldShowComparison={showComparisonProducts}
+                compareLabel={compareLabel}
+              />
+            </Suspense>
+          ) : (
+            <ProductGridSkeleton loading count={itemsPerPage} />
+          )}
+        </GalleryPageHeightLock>
+      )),
+    [
+      pages,
+      hasProductsLoaded,
+      itemsPerPage,
+      title,
+      productCard,
+      showComparisonProducts,
+      compareLabel,
+    ]
+  )
+
   return (
     <section data-testid="product-gallery" data-fs-product-listing>
       {searchTerm && (
@@ -354,29 +396,7 @@ function ProductGallery({
                 GalleryPageHeightLock keeps the last measured page height while
                 skeletons are shown so the list does not collapse — including
                 the initial !hasProductsLoaded frame. */}
-            {pages.map((page) => (
-              <GalleryPageHeightLock key={`gallery-page-${page}`} page={page}>
-                {hasProductsLoaded ? (
-                  <Suspense
-                    fallback={
-                      <ProductGridSkeleton loading count={itemsPerPage} />
-                    }
-                  >
-                    <ProductGalleryPage
-                      page={page}
-                      title={title}
-                      productCard={productCard}
-                      itemsPerPage={itemsPerPage}
-                      firstPage={pages[0]}
-                      shouldShowComparison={showComparisonProducts}
-                      compareLabel={productComparison?.labels?.compareButton}
-                    />
-                  </Suspense>
-                ) : (
-                  <ProductGridSkeleton loading count={itemsPerPage} />
-                )}
-              </GalleryPageHeightLock>
-            ))}
+            {galleryPages}
             {/* Add link to next page. This helps on SEO */}
             {next !== false && (
               <div data-fs-product-listing-pagination="bottom">
