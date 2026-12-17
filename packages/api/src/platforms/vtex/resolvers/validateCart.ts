@@ -400,8 +400,7 @@ const orderFormToCart = async (
   }
 }
 
-// Exported for tests only.
-export const getOrderFormEtag = (
+const getOrderFormEtag = (
   { items }: OrderForm,
   sessionJwt: SessionJwt | null
 ) => {
@@ -439,7 +438,7 @@ export const getOrderFormEtag = (
 const setOrderFormEtag = async (
   form: OrderForm,
   commerce: GraphqlContext['clients']['commerce'],
-  sessionJwt: SessionJwt
+  sessionJwt: SessionJwt | null
 ) => {
   try {
     const orderForm = await commerce.checkout.setCustomData({
@@ -459,18 +458,18 @@ const setOrderFormEtag = async (
   }
 }
 
+const getStoredEtag = (form: OrderForm) =>
+  form.customData?.customApps.find((app) => app.id === 'faststore')?.fields
+    ?.cartEtag
+
 /**
  * Checks if cartEtag stored on customData is up to date
  * @description If cartEtag is not up to date, this means that
  * another system changed the cart, like Checkout UI or Order Placed
  * or another device which has the same cart open with FastStore
  */
-const isOrderFormStale = (form: OrderForm, sessionJwt: SessionJwt) => {
-  const faststoreData = form.customData?.customApps.find(
-    (app) => app.id === 'faststore'
-  )
-
-  const oldEtag = faststoreData?.fields?.cartEtag
+const isOrderFormStale = (form: OrderForm, sessionJwt: SessionJwt | null) => {
+  const oldEtag = getStoredEtag(form)
 
   if (oldEtag == null) {
     return true
@@ -496,8 +495,10 @@ const isOrderFormStale = (form: OrderForm, sessionJwt: SessionJwt) => {
  * validateCart carries the session and the etag no longer matches, even though
  * nobody else touched the cart. When the items are the same, this is that race
  * and not a change made elsewhere, so the cart must not be treated as stale.
- * Callers rewrite cartEtag with the real session right after, so this only
- * holds for the first validateCart that carries the session.
+ * The first validateCart that carries the session rewrites cartEtag with it,
+ * so this holds only until then. That is not necessarily the next request:
+ * it is the next cart validation of that browser (cart change, page load or,
+ * on v3, tab refocus).
  */
 const isEtagFromBeforeSession = (
   form: OrderForm,
@@ -507,9 +508,7 @@ const isEtagFromBeforeSession = (
     return false
   }
 
-  const oldEtag = form.customData?.customApps.find(
-    (app) => app.id === 'faststore'
-  )?.fields?.cartEtag
+  const oldEtag = getStoredEtag(form)
 
   return oldEtag != null && oldEtag === getOrderFormEtag(form, null)
 }
@@ -523,7 +522,7 @@ const isEtagFromBeforeSession = (
 const bindEtagFromBeforeSession = async (
   form: OrderForm,
   commerce: GraphqlContext['clients']['commerce'],
-  sessionJwt: SessionJwt
+  sessionJwt: SessionJwt | null
 ) => {
   if (isEtagFromBeforeSession(form, sessionJwt)) {
     await setOrderFormEtag(form, commerce, sessionJwt)

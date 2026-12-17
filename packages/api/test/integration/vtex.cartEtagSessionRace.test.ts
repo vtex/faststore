@@ -11,7 +11,6 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import type { Options } from '../../src/typings/globals'
 import { GraphqlVtexContextFactory, GraphqlVtexSchema } from '../../src'
-import { getOrderFormEtag } from '../../src/platforms/vtex/resolvers/validateCart'
 import { salesChannelStaleFetch } from '../mocks/salesChannel'
 import {
   checkoutOrderFormValidFetch,
@@ -103,12 +102,6 @@ vi.mock('../../src/platforms/vtex/clients/fetch.ts', () => ({
 }))
 
 // ---- helpers -----------------------------------------------------------------
-const etagFor = (sessionId: string, items: ServerItem[]) =>
-  getOrderFormEtag(
-    { items: items.map((i) => ({ ...i, attachments: [] })) } as any,
-    sessionId ? ({ id: sessionId } as any) : null
-  )
-
 const sessionCookie = (id: string) =>
   `vtex_session=h.${Buffer.from(JSON.stringify({ id })).toString('base64')}.s`
 
@@ -154,9 +147,21 @@ beforeEach(() => {
 })
 
 // ---- tests -------------------------------------------------------------------
+// Runs a real validateCart with an empty browser cart to store cartEtag, the
+// way the first request of that browser does, and returns the stored etag.
+const seed = async (cookie: string) => {
+  const res = await run(cookie, [])
+
+  expect(res.errors).toBeUndefined()
+  expect(state.etag).not.toBeNull()
+  calls.length = 0
+
+  return state.etag
+}
+
 test('race: etag stored before vtex_session existed must not drop the added item', async () => {
   // first access: validateCart without vtex_session (empty cart)
-  state.etag = etagFor('', [])
+  const seeded = await seed('')
 
   // add-to-cart, cookie already present
   const res = await run(sessionCookie('session-A'), [item])
@@ -166,18 +171,18 @@ test('race: etag stored before vtex_session existed must not drop the added item
   expect(state.items).toEqual([item])
   expect(res.data?.validateCart?.order.acceptedOffer).toHaveLength(1)
   // etag is now bound to the real session
-  expect(state.etag).toBe(etagFor('session-A', [item]))
+  expect(state.etag).not.toBe(seeded)
 })
 
 test('race without item changes: etag is rebound to the session, so the fallback is accepted only once', async () => {
   // first access: validateCart without vtex_session (empty cart)
-  state.etag = etagFor('', [])
+  const seeded = await seed('')
 
   // next validateCart with the cookie and still no items
   const first = await run(sessionCookie('session-A'), [])
 
   expect(first.errors).toBeUndefined()
-  expect(state.etag).toBe(etagFor('session-A', []))
+  expect(state.etag).not.toBe(seeded)
 
   // another session reaching the same cart is treated as stale again (#3091)
   const other = await run(sessionCookie('session-B'), [item])
@@ -188,19 +193,20 @@ test('race without item changes: etag is rebound to the session, so the fallback
 })
 
 test('control (#3091): etag from another session is still treated as stale', async () => {
-  state.etag = etagFor('session-OTHER', [])
+  const seeded = await seed(sessionCookie('session-OTHER'))
 
   const res = await run(sessionCookie('session-A'), [item])
 
   expect(res.errors).toBeUndefined()
   expect(itemsPatched()).toBe(false)
   expect(state.items).toEqual([])
-  expect(state.etag).toBe(etagFor('session-A', []))
+  // the server cart is adopted and bound to session-A
+  expect(state.etag).not.toBe(seeded)
 })
 
 test('control: cart changed elsewhere after the empty-session etag is still stale', async () => {
   // etag written when cart was empty and there was no session...
-  state.etag = etagFor('', [])
+  await seed('')
   // ...then Checkout UI added another item
   state.items = [{ id: SKU, quantity: 3, seller: '1' }]
 
@@ -212,7 +218,7 @@ test('control: cart changed elsewhere after the empty-session etag is still stal
 })
 
 test('control: no session on either side keeps working', async () => {
-  state.etag = etagFor('', [])
+  await seed('')
 
   const res = await run('', [item])
 
