@@ -514,6 +514,22 @@ const isEtagFromBeforeSession = (
   return oldEtag != null && oldEtag === getOrderFormEtag(form, null)
 }
 
+/**
+ * Rewrites cartEtag with the real session when it was written before
+ * vtex_session existed, so the empty-session etag is accepted only once
+ * @description A stale orderForm never matches here: isOrderFormStale is false
+ * whenever isEtagFromBeforeSession is true.
+ */
+const bindEtagFromBeforeSession = async (
+  form: OrderForm,
+  commerce: GraphqlContext['clients']['commerce'],
+  sessionJwt: SessionJwt
+) => {
+  if (isEtagFromBeforeSession(form, sessionJwt)) {
+    await setOrderFormEtag(form, commerce, sessionJwt)
+  }
+}
+
 const clearOrderFormMessages = async (
   id: string,
   { clients: { commerce } }: GraphqlContext
@@ -878,8 +894,6 @@ export const validateCart = async (
   // If so, this means the user interacted with this cart elsewhere and expects
   // to see this new cart state instead of what's stored on the user's browser.
   const isStale = isOrderFormStale(orderForm, sessionJwt)
-  const etagFromBeforeSession =
-    !isStale && isEtagFromBeforeSession(orderForm, sessionJwt)
 
   if (isStale) {
     // Adopt the orderForm SC so subsequent checkout calls (etag, etc.) stay
@@ -934,11 +948,8 @@ export const validateCart = async (
   // If there are no item/shipping changes: still return the cart when we
   // adopted the orderForm SC so the client can align `fs::session`.
   if (changes.length === 0 && !updateShipping) {
-    // Bind the cart to the real session, so the empty-session etag is accepted
-    // only once. With changes, the etag is rewritten below.
-    if (etagFromBeforeSession) {
-      await setOrderFormEtag(orderForm, commerce, sessionJwt)
-    }
+    // With changes, the etag is rewritten below.
+    await bindEtagFromBeforeSession(orderForm, commerce, sessionJwt)
 
     return cartWhenItemsUnchanged(
       order,
