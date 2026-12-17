@@ -13,6 +13,12 @@ import PaymentCard from './PaymentCard'
 import StatusCard from './StatusCard'
 import SummaryCard from './SummaryCard'
 import { OrderDetailsHeader, OrderDetailsPageShell } from './OrderDetailsHeader'
+import storeConfig from 'discovery.config'
+
+// With the page `main` landmark on (`experimental.mainLandmark`), this block is
+// a `div` so the page does not get nested `main` elements.
+const OrderDetailsContent =
+  storeConfig.experimental?.mainLandmark === true ? 'div' : 'main'
 
 export interface OrderDetailsProps {
   order: ServerOrderDetailsQueryQuery['userOrder']
@@ -31,7 +37,7 @@ export default function OrderDetails({ order }: OrderDetailsProps) {
     <OrderDetailsPageShell>
       <OrderDetailsHeader order={order} />
 
-      <div data-fs-order-details-content>
+      <OrderDetailsContent data-fs-order-details-content>
         <OrderedByCard
           clientProfileData={order.clientProfileData}
           shopper={order.shopper}
@@ -86,7 +92,7 @@ export default function OrderDetails({ order }: OrderDetailsProps) {
             currencyCode={order.storePreferencesData.currencyCode}
           />
         )}
-      </div>
+      </OrderDetailsContent>
     </OrderDetailsPageShell>
   )
 }

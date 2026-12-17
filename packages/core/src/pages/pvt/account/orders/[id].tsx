@@ -34,6 +34,11 @@ import { getMyAccountRedirect } from 'src/utils/myAccountRedirect'
 import { extractStatusFromError } from 'src/utils/utilities'
 import { withLocaleValidationSSR } from 'src/utils/localization/withLocaleValidation'
 
+// With the page `main` landmark on (`experimental.mainLandmark`), this block is
+// a `div` so the page does not get nested `main` elements.
+const OrderDetailsContent =
+  storeConfig.experimental?.mainLandmark === true ? 'div' : 'main'
+
 const COMPONENTS: Record<string, ComponentType<any>> = {
   ...GLOBAL_COMPONENTS,
   ...CUSTOM_COMPONENTS,
@@ -74,13 +79,13 @@ export default function OrderDetailsPage({
         >
           <BeforeSection />
           <OrderDetailsPageShell>
-            <div data-fs-order-details-content>
+            <OrderDetailsContent data-fs-order-details-content>
               <RenderSectionsBase
                 skipLazyLoading
                 sections={pageSections}
                 components={ACCOUNT_COMPONENTS}
               />
-            </div>
+            </OrderDetailsContent>
           </OrderDetailsPageShell>
           <AfterSection />
         </Layout>

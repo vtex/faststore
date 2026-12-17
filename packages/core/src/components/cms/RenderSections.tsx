@@ -11,6 +11,7 @@ import { useUI } from '@faststore/ui'
 import type { Section } from '@vtex/client-cms'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
+import storeConfig from 'discovery.config'
 import useTTI from 'src/sdk/performance/useTTI'
 import { isContentPlatformSource } from 'src/server/content/utils'
 import COMPONENTS from './global/Components'
@@ -238,6 +239,20 @@ function RenderSections({
   const router = useRouter()
 
   const shouldDisplayPreviewTag = isContentPlatformSource() && router.isPreview
+  const mainLandmark = storeConfig.experimental?.mainLandmark === true
+
+  const pageContent = (
+    <>
+      {augmentedSections.length > 0 && (
+        <RenderSectionsBase
+          sections={augmentedSections}
+          components={components}
+          isInteractive={isInteractive}
+        />
+      )}
+      {children}
+    </>
+  )
 
   return (
     <>
@@ -256,22 +271,15 @@ function RenderSections({
           isInteractive={isInteractive}
         />
       )}
-      {/*
-        The page content is the `main` landmark: everything between the global
-        sections before and after `Children` (usually header and footer). The
-        `main` has no layout of its own in `@faststore/ui`, so it does not
-        change spacing or `position: sticky` inside it.
-      */}
-      <main data-fs-main>
-        {augmentedSections.length > 0 && (
-          <RenderSectionsBase
-            sections={augmentedSections}
-            components={components}
-            isInteractive={isInteractive}
-          />
-        )}
-        {children}
-      </main>
+      {mainLandmark ? (
+        // The page content is the `main` landmark: everything between the
+        // global sections before and after `Children` (usually header and
+        // footer). `[data-fs-main]` has no layout of its own in
+        // `@faststore/ui`, so it does not change spacing or `position: sticky`.
+        <main data-fs-main>{pageContent}</main>
+      ) : (
+        pageContent
+      )}
       <LazyLoadingSection sectionName="Toast" isInteractive={isInteractive}>
         <Toast />
       </LazyLoadingSection>

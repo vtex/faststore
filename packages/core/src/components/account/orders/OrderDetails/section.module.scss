@@ -136,8 +136,8 @@
     flex-direction: column;
     gap: var(--fs-order-details-content-gap);
 
-    // Was a <main> and got overflow: hidden from the @faststore/ui base rule;
-    // kept now that it is a <div> inside the page landmark.
+    // As a <main> it gets overflow: hidden from the @faststore/ui base rule;
+    // set here too for when it is a <div> (experimental.mainLandmark).
     overflow: hidden;
 
     @include utilities.media(">=notebook") {

@@ -1,7 +1,16 @@
 import { UIProvider } from '@faststore/ui'
 import { render } from '@testing-library/react'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 
+import storeConfig from 'discovery.config'
 import RenderSections from 'src/components/cms/RenderSections'
 
 vi.mock('next/router', () => ({
@@ -62,6 +71,25 @@ const renderPage = () =>
   )
 
 describe('RenderSections main landmark', () => {
+  const experimental = storeConfig.experimental as Record<string, unknown>
+
+  beforeEach(() => {
+    experimental.mainLandmark = true
+  })
+
+  afterEach(() => {
+    experimental.mainLandmark = false
+  })
+
+  it('renders no main when experimental.mainLandmark is off (default)', () => {
+    experimental.mainLandmark = false
+    const { container } = renderPage()
+
+    expect(container.querySelectorAll('main')).toHaveLength(0)
+    expect(container.textContent).toContain('page section')
+    expect(container.textContent).toContain('page children')
+  })
+
   it('renders exactly one main with the page sections and children', () => {
     const { container } = renderPage()
 
