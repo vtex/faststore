@@ -29,6 +29,7 @@ describe('returnFromDelegatedSession', () => {
     expect(url).toBe('/api/fs/delegation-return')
     expect(init.method).toBe('POST')
     expect(init.credentials).toBe('include')
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
   })
 
   it('throws a DelegatedSessionError when the route fails', async () => {

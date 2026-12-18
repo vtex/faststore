@@ -18,6 +18,7 @@ export async function returnFromDelegatedSession(): Promise<true> {
     response = await fetch('/api/fs/delegation-return', {
       method: 'POST',
       credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(DELEGATION_RETURN_TIMEOUT_MS),
     })
   } catch (error) {

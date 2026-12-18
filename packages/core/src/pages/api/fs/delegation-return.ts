@@ -8,6 +8,7 @@ import {
   resolveAuthCookieDomain,
 } from 'src/utils/authCookies'
 import { getIdentityBaseUrl } from 'src/utils/identityBaseUrl'
+import { validateStateChangingRequest } from 'src/utils/requestGuards'
 import { relayUpstreamStatus } from 'src/utils/upstreamStatus'
 
 const DELEGATION_RETURN_TIMEOUT_MS = 30_000
@@ -45,6 +46,13 @@ const handler: NextApiHandler<DelegationReturnResult> = async (
     return
   }
 
+  const guardError = validateStateChangingRequest(request)
+
+  if (guardError) {
+    response.status(403).json({ success: false, error: guardError })
+    return
+  }
+
   const account = storeConfig.api.storeId
   const an = encodeURIComponent(account)
   const url = `${getIdentityBaseUrl(account)}${DELEGATION_RETURN_PATH}?an=${an}`
@@ -53,6 +61,7 @@ const handler: NextApiHandler<DelegationReturnResult> = async (
     const returnResponse = await fetch(url, {
       method: 'POST',
       headers: {
+        'Content-Type': 'application/json',
         cookie: request.headers.cookie ?? '',
       },
       signal: AbortSignal.timeout(DELEGATION_RETURN_TIMEOUT_MS),

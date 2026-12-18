@@ -10,6 +10,10 @@ import {
   resolveAuthCookieDomain,
   type SwitchPropertiesResponse,
 } from 'src/utils/authCookies'
+import {
+  isImpersonationRequest,
+  validateStateChangingRequest,
+} from 'src/utils/requestGuards'
 
 const SWITCH_PROPERTIES_TIMEOUT_MS = 30_000
 
@@ -38,6 +42,13 @@ const handler: NextApiHandler<SwitchContractResponse> = async (
     return
   }
 
+  const guardError = validateStateChangingRequest(request)
+
+  if (guardError) {
+    response.status(403).json({ success: false, error: guardError })
+    return
+  }
+
   const { contractId } = request.body ?? {}
 
   if (!contractId || typeof contractId !== 'string') {
@@ -48,6 +59,15 @@ const handler: NextApiHandler<SwitchContractResponse> = async (
   }
 
   const account = storeConfig.api.storeId
+
+  if (isImpersonationRequest(request, account)) {
+    response.status(409).json({
+      success: false,
+      error: 'Contracts cannot be changed during a delegated session',
+    })
+    return
+  }
+
   const an = encodeURIComponent(account)
   const url = `https://${account}.myvtex.com/api/authenticator/storefront/credential/switch-properties?an=${an}`
 

@@ -174,7 +174,7 @@ export const OrganizationDrawer = ({
   // The switcher is only meaningful for B2B buyers tied to an Organization Unit.
   // Buyers with a single (or no alternative) contract see the empty state inside
   // the switcher; we don't fetch the contract count eagerly to protect TTFB.
-  const canSwitchContract = Boolean(b2b?.unitId)
+  const canSwitchContract = Boolean(b2b?.unitId) && !isImpersonating
   const isOrgMember = Boolean(b2b?.unitId)
 
   // Only fetch the contract list while the drawer is open for an org member,

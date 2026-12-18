@@ -42,6 +42,8 @@ function createReqRes(overrides: Partial<NextApiRequest> = {}) {
     ...overrides,
     headers: {
       host: 'store.example.com',
+      origin: 'https://store.example.com',
+      'content-type': 'application/json',
       cookie: `${AUTH_COOKIE}; ${ORDER_FORM_COOKIES}`,
       ...overrides.headers,
     },
@@ -75,6 +77,30 @@ describe('/api/fs/delegation-return', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('rejects a non-JSON Content-Type', async () => {
+    const { req, res } = createReqRes({
+      headers: {
+        host: 'store.example.com',
+        origin: 'https://store.example.com',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+    })
+    await handler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a cross-origin request', async () => {
+    const { req, res } = createReqRes({
+      headers: { origin: 'https://evil.example.com' },
+    })
+    await handler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('relays to Identity with the cookie and no redirect following', async () => {
     fetchMock.mockResolvedValue(
       okResponse({ accessToken: 'delegate-token', expiresIn: 3600 })
@@ -89,6 +115,7 @@ describe('/api/fs/delegation-return', () => {
     expect(init.method).toBe('POST')
     expect(init.redirect).toBe('error')
     expect(init.body).toBeUndefined()
+    expect(init.headers['Content-Type']).toBe('application/json')
     expect(init.headers.cookie).toContain(AUTH_COOKIE)
   })
 

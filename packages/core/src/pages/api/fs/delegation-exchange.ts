@@ -8,6 +8,10 @@ import {
   resolveAuthCookieDomain,
 } from 'src/utils/authCookies'
 import { getIdentityBaseUrl } from 'src/utils/identityBaseUrl'
+import {
+  isImpersonationRequest,
+  validateStateChangingRequest,
+} from 'src/utils/requestGuards'
 import { relayUpstreamStatus } from 'src/utils/upstreamStatus'
 
 const DELEGATION_EXCHANGE_TIMEOUT_MS = 30_000
@@ -48,6 +52,23 @@ const handler: NextApiHandler<DelegationExchangeResult> = async (
     return
   }
 
+  const guardError = validateStateChangingRequest(request)
+
+  if (guardError) {
+    response.status(403).json({ success: false, error: guardError })
+    return
+  }
+
+  const account = storeConfig.api.storeId
+
+  if (isImpersonationRequest(request, account)) {
+    response.status(409).json({
+      success: false,
+      error: 'Already in a delegated session',
+    })
+    return
+  }
+
   const { originalUserId, delegationId } = request.body ?? {}
 
   if (
@@ -63,7 +84,6 @@ const handler: NextApiHandler<DelegationExchangeResult> = async (
     return
   }
 
-  const account = storeConfig.api.storeId
   const an = encodeURIComponent(account)
   const url = `${getIdentityBaseUrl(account)}/api/authenticator/v1/storefront/token/delegation/exchange?an=${an}`
 

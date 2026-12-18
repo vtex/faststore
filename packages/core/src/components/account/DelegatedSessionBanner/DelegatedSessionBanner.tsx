@@ -3,6 +3,9 @@ import { useSession } from 'src/sdk/session'
 
 import styles from './DelegatedSessionBanner.module.scss'
 
+const RETURN_ERROR_MESSAGE =
+  "Couldn't return to your session. Please try again."
+
 /**
  * Persistent signal that the session is an impersonation: "[Delegate] acting
  * on behalf of [Original Shopper]", with Return as the only way out.
@@ -12,7 +15,7 @@ import styles from './DelegatedSessionBanner.module.scss'
  */
 export const DelegatedSessionBanner = () => {
   const { b2b } = useSession()
-  const { returnToDelegate, loading } = useDelegatedSession()
+  const { returnToDelegate, loading, error } = useDelegatedSession()
 
   if (!b2b?.actorId) {
     return null
@@ -34,6 +37,11 @@ export const DelegatedSessionBanner = () => {
           <span> acting on behalf of </span>
           <strong>{target}</strong>
         </span>
+        {error && (
+          <span className={styles.error} role="alert">
+            {RETURN_ERROR_MESSAGE}
+          </span>
+        )}
         <button
           type="button"
           className={styles.return}

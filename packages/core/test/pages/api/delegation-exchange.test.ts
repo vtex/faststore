@@ -42,6 +42,8 @@ function createReqRes(overrides: Partial<NextApiRequest> = {}) {
     ...overrides,
     headers: {
       host: 'store.example.com',
+      origin: 'https://store.example.com',
+      'content-type': 'application/json',
       cookie: `${AUTH_COOKIE}; ${ORDER_FORM_COOKIES}`,
       ...overrides.headers,
     },
@@ -72,6 +74,50 @@ describe('/api/fs/delegation-exchange', () => {
     await handler(req, res)
 
     expect(res.status).toHaveBeenCalledWith(405)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a non-JSON Content-Type', async () => {
+    const { req, res } = createReqRes({
+      headers: {
+        host: 'store.example.com',
+        origin: 'https://store.example.com',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+    })
+    await handler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['cross-origin', { origin: 'https://evil.example.com' }],
+    ['missing origin', { origin: undefined }],
+  ])('rejects a request with %s', async (_, headers) => {
+    const { req, res } = createReqRes({ headers })
+    await handler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects when the session is already impersonating', async () => {
+    const payload = Buffer.from(
+      JSON.stringify({
+        userId: 'original-1',
+        unitId: 'unit-1',
+        actorId: 'delegate-1',
+      })
+    ).toString('base64')
+    const { req, res } = createReqRes({
+      headers: {
+        cookie: `VtexIdclientAutCookie_test-store=header.${payload}.signature`,
+      },
+    })
+    await handler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(409)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

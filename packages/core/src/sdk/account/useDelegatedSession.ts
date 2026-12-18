@@ -44,18 +44,20 @@ export const useDelegatedSession = () => {
 
     try {
       await action()
-      await resetAndReload()
-
-      return true
     } catch (err) {
       setError(
         err instanceof Error ? err : new DelegatedSessionError(fallbackMessage)
       )
+      setLoading(false)
 
       return false
-    } finally {
-      setLoading(false)
     }
+
+    // Keep `loading` true on success: the page is about to reload, and
+    // re-enabling the action would allow a second exchange/return.
+    await resetAndReload()
+
+    return true
   }
 
   const startSession = (args: {

@@ -163,6 +163,7 @@ describe('OrganizationDrawer', () => {
 
     expect(screen.queryByTestId('drawer-delegations')).toBeNull()
     expect(screen.queryByRole('link', { name: /manage/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /change/i })).toBeNull()
     expect(document.querySelector('a[href*="organization-account"]')).toBeNull()
   })
 
