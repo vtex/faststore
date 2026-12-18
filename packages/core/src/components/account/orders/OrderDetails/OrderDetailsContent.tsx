@@ -8,7 +8,7 @@ import storeConfig from 'discovery.config'
  * With the page `main` landmark on (`experimental.mainLandmark`), it is a `div`
  * so the page does not get nested `main` elements; otherwise it stays a `main`.
  */
-export function OrderDetailsContent({ children }: PropsWithChildren) {
+export function OrderDetailsContent({ children }: Readonly<PropsWithChildren>) {
   const Element =
     storeConfig.experimental?.mainLandmark === true ? 'div' : 'main'
 
