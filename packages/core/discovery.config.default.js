@@ -221,6 +221,14 @@ module.exports = {
     // being direct children of `#__next`, which can affect store CSS or tests
     // that rely on that structure.
     mainLandmark: false,
+    // Opt-in: render the header sections (global sections before `Children`)
+    // and the first page section on the server instead of behind lazy
+    // loading, so the first fold is in the HTML (home LCP 4.86 s -> 3.83 s in
+    // our measurement). Applies to home, landing pages and PLPs, not the PDP.
+    // The PLP product gallery stays lazy. Not recommended for B2B stores yet:
+    // a server-rendered product section shows public prices before the
+    // buyer session loads.
+    serverRenderFirstSections: false,
     /** Package names to transpile (e.g. ['@vtex/components']). Use a non-empty list to enable Next.js transpilation. */
     transpilePackages: [],
   },

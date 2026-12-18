@@ -113,6 +113,7 @@ export default function ProductListing({
             sections={sections}
             globalSections={globalSections}
             components={COMPONENTS}
+            serverRenderFirstSections
           />
         </UseGalleryPageContext.Provider>
       </PageProvider>
