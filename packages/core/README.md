@@ -114,10 +114,13 @@ export default function PageSectionsRenderer({
 ```
 
 Pass every original section object to `renderSections` exactly once. Call it
-synchronously during render so FastStore can validate the delegation in
-development. The callback preserves section error boundaries, lazy loading,
-and component resolution. Global sections, the framework-injected
-`RegionSlider`, page children, and Toast render outside the custom layout.
+synchronously during render and include every group in the layout's first
+commit. FastStore validates the groups that have mounted. A group first
+mounted after an effect or a tab selection can trigger a missing-section
+warning in development. The callback preserves section error boundaries,
+lazy loading within each group, and component resolution. Global sections,
+the framework-injected `RegionSlider`, page children, and Toast render
+outside the custom layout.
 
 Built-in content types include `home`, `pdp`, `plp`, `search`, `landingPage`,
 and `login`. Stores and content platforms can supply additional strings.
