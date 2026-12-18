@@ -367,6 +367,30 @@ describe('DelegationTab', () => {
     expect(screen.getByRole('button', { name: 'Invite' })).toBeInTheDocument()
   })
 
+  describe('during an impersonation session', () => {
+    beforeEach(() => {
+      mockUseSession.mockReturnValue({
+        locale: 'en-US',
+        b2b: { unitId: 'unit-1', actorId: 'delegate-1' },
+      })
+    })
+
+    it('is read-only: no Add button', () => {
+      renderTab()
+
+      expect(
+        screen.queryByRole('button', { name: /add/i })
+      ).not.toBeInTheDocument()
+    })
+
+    it('has no row menu to edit or remove the delegations', () => {
+      renderTab()
+
+      expect(screen.queryByLabelText(/more|actions/i)).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    })
+  })
+
   describe('row menu', () => {
     it('opens with Edit and Remove and closes with Escape', () => {
       renderTab()

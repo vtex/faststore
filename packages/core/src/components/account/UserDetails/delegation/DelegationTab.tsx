@@ -214,7 +214,10 @@ export default function DelegationTab({
 }: DelegationTabProps) {
   const labels = resolveDelegationLabels(labelsProp)
   const { locale, b2b } = useSession()
-  const canImpersonate = !b2b?.actorId
+  // While impersonating, the page shows the Original Shopper's settings in
+  // read-only mode: the Delegate must not change that user's delegations.
+  const isImpersonating = Boolean(b2b?.actorId)
+  const canImpersonate = !isImpersonating
   const today = toISODate(new Date())
 
   const { pushToast } = useUI()
@@ -283,13 +286,15 @@ export default function DelegationTab({
           template={labels.delegationSectionTitle}
           name={userName}
         />
-        <button
-          type="button"
-          data-fs-delegation-add
-          onClick={() => setDrawer({ mode: 'add', delegation: null })}
-        >
-          {labels.addLabel}
-        </button>
+        {!isImpersonating && (
+          <button
+            type="button"
+            data-fs-delegation-add
+            onClick={() => setDrawer({ mode: 'add', delegation: null })}
+          >
+            {labels.addLabel}
+          </button>
+        )}
       </div>
 
       {loading && <p role="status">…</p>}
@@ -314,7 +319,7 @@ export default function DelegationTab({
             name: getUserDisplayName(delegation),
             startDate: delegation.startDate,
             endDate: delegation.endDate,
-            actions: (
+            actions: isImpersonating ? undefined : (
               <RowMenu
                 labels={labels}
                 onEdit={() => setDrawer({ mode: 'edit', delegation })}
