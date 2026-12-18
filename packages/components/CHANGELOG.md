@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.13.0-dev.0](https://github.com/vtex/faststore/compare/v4.12.3-dev.3...v4.13.0-dev.0) (2026-12-18)
+
+**Note:** Version bump only for package @faststore/components
+
 ## [4.12.3-dev.3](https://github.com/vtex/faststore/compare/v4.12.3-dev.2...v4.12.3-dev.3) (2026-12-18)
 
 **Note:** Version bump only for package @faststore/components
