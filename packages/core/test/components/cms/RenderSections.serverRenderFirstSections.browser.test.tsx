@@ -168,6 +168,23 @@ describe('RenderSections with experimental.serverRenderFirstSections', () => {
     expect(container.textContent).not.toContain('hero')
   })
 
+  it('works with the main landmark on: the first page section is inside main', () => {
+    experimental.mainLandmark = true
+    try {
+      const { container } = renderPage([
+        { name: 'Hero', data: {} },
+        { name: 'ProductShelf', data: {} },
+      ])
+      const main = container.querySelector('main') as HTMLElement
+
+      expect(main.textContent).toContain('hero')
+      expect(main.textContent).not.toContain('shelf')
+      expect(main.contains(container.querySelector('nav'))).toBe(false)
+    } finally {
+      experimental.mainLandmark = false
+    }
+  })
+
   it('does nothing with the flag off (default)', () => {
     experimental.serverRenderFirstSections = false
     const { container } = renderPage([{ name: 'Hero', data: {} }])
