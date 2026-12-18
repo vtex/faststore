@@ -39,3 +39,13 @@ test('Session Provider: Hydrate values from storage', async () => {
 
   await waitFor(() => expect(store.read()).toEqual(stored))
 })
+
+test('Session Provider: Hydrate locationKey from storage', async () => {
+  const stored = { ...initialSession, locationKey: 'br-sp-sao-paulo' }
+
+  set('fs::session', stored)
+
+  const store = createSessionStore(initialSession)
+
+  await waitFor(() => expect(store.read()).toEqual(stored))
+})

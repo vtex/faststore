@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { GraphQLSchema } from 'graphql'
-import { assertValidSchema, isObjectType } from 'graphql'
+import { assertValidSchema, isInputObjectType, isObjectType } from 'graphql'
 
 import { GraphqlVtexSchema } from '../../src'
 
@@ -147,6 +147,23 @@ describe('Schema', () => {
 
     expect(clusterFields.id.type.toString()).toBe('String!')
     expect(clusterFields.name.type.toString()).toBe('String!')
+  })
+
+  it('should expose a nullable locationKey on the session types', () => {
+    const storeSession = schema.getType('StoreSession')
+    const inputStoreSession = schema.getType('IStoreSession')
+
+    expect(isObjectType(storeSession)).toBe(true)
+    expect(isInputObjectType(inputStoreSession)).toBe(true)
+
+    if (!isObjectType(storeSession) || !isInputObjectType(inputStoreSession)) {
+      return
+    }
+
+    expect(storeSession.getFields().locationKey?.type.toString()).toBe('String')
+    expect(inputStoreSession.getFields().locationKey?.type.toString()).toBe(
+      'String'
+    )
   })
 
   it('should contain all default queries', async () => {
