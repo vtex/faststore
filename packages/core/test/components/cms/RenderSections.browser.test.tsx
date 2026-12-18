@@ -283,6 +283,12 @@ describe('PageSectionsRenderer customization', () => {
         expect.stringContaining('custom page renderer failed')
       )
 
+      router.asPath = '/?sort=price'
+      rerender(page(false))
+
+      expect(screen.queryByTestId('page-sections-renderer')).toBeNull()
+      expect(screen.getByText('primary')).toBeTruthy()
+
       router.asPath = '/next'
       rerender(page(false))
 
@@ -294,6 +300,36 @@ describe('PageSectionsRenderer customization', () => {
     } finally {
       router.asPath = '/'
       consoleError.mockRestore()
+    }
+  })
+
+  it('keeps healthy sections mounted when search query and hash change', () => {
+    const components = {
+      Primary: () => <div>primary</div>,
+      RegionSlider: () => null,
+    }
+    const page = () => (
+      <UIProvider>
+        <RenderSections
+          contentType="search"
+          globalSections={[]}
+          sections={[{ name: 'Primary', data: {} }]}
+          components={components}
+        />
+      </UIProvider>
+    )
+
+    try {
+      router.asPath = '/search?q=fridge'
+      const { rerender } = render(page())
+      const section = screen.getByText('primary')
+
+      router.asPath = '/search?q=fridge&sort=price#results'
+      rerender(page())
+
+      expect(screen.getByText('primary')).toBe(section)
+    } finally {
+      router.asPath = '/'
     }
   })
 

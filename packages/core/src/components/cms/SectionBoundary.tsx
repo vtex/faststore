@@ -5,6 +5,7 @@ interface ErrorBoundaryProps {
   children: ReactNode
   fallback?: ReactNode
   name: string
+  resetKey?: string
 }
 
 interface ErrorBoundaryState {
@@ -34,6 +35,18 @@ class SectionBoundary extends Component<
     )
 
     // TODO: Add fetch in here so we can know which sections are failing on our dashboard
+  }
+
+  public componentDidUpdate(
+    previousProps: ErrorBoundaryProps,
+    previousState: ErrorBoundaryState
+  ) {
+    if (
+      previousState.hasError &&
+      previousProps.resetKey !== this.props.resetKey
+    ) {
+      this.setState({ hasError: false, error: null })
+    }
   }
 
   public render() {

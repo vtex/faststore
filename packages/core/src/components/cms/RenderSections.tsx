@@ -239,7 +239,7 @@ function CustomPageSections({
   sections,
   settings,
   renderSections,
-}: PageSectionsRendererProps) {
+}: Readonly<PageSectionsRendererProps>) {
   const delegatedGroups = useMemo(() => new Map<symbol, Section[]>(), [])
 
   useEffect(() => {
@@ -339,9 +339,9 @@ function RenderSections({
       {pageSections.length > 0 &&
         (contentType && contentType !== '404' && contentType !== '500' ? (
           <SectionBoundary
-            key={`${contentType}:${router.asPath}`}
             name="PageSectionsRenderer"
             fallback={renderSections(pageSections)}
+            resetKey={`${contentType}:${router.asPath?.split(/[?#]/, 1)[0]}`}
           >
             <CustomPageSections
               contentType={contentType}
