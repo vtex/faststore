@@ -1,5 +1,6 @@
 import { UIProvider } from '@faststore/ui'
 import { render, screen } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -9,9 +10,11 @@ import RenderSections, {
 } from 'src/components/cms/RenderSections'
 import { getDefaultMyAccountSections } from 'src/server/cms/myAccountDefaultSections'
 
+const router = vi.hoisted(() => ({ asPath: '/', isPreview: false }))
+
 vi.mock('next/dynamic', () => ({ default: () => () => null }))
 vi.mock('next/router', () => ({
-  useRouter: () => ({ isPreview: false }),
+  useRouter: () => router,
 }))
 vi.mock('src/sdk/performance/useTTI', () => ({
   default: () => ({ isInteractive: true }),
@@ -27,6 +30,10 @@ vi.mock('src/customizations/src/components/PageSectionsRenderer', () => ({
     settings,
     renderSections,
   }: Readonly<PageSectionsRendererProps>) => {
+    if (settings?.throwOnRender) {
+      throw new Error('custom page renderer failed')
+    }
+
     const pageSections = settings?.omitLastSection
       ? sections.slice(0, -1)
       : sections
@@ -36,7 +43,9 @@ vi.mock('src/customizations/src/components/PageSectionsRenderer', () => ({
         {renderSections(pageSections.slice(1))}
       </>
     ) : (
-      renderSections(pageSections)
+      renderSections(
+        settings?.duplicateFirst ? [sections[0], sections[0]] : pageSections
+      )
     )
 
     return (
@@ -180,7 +189,7 @@ describe('skipLazyLoading', () => {
 })
 
 describe('PageSectionsRenderer customization', () => {
-  it('receives generic page context and delegates augmented sections', () => {
+  it('receives generic page context and renders the injected slider outside the custom layout', () => {
     render(
       <UIProvider>
         <RenderSections
@@ -200,20 +209,17 @@ describe('PageSectionsRenderer customization', () => {
 
     expect(renderer.getAttribute('data-content-type')).toBe('customPage')
     expect(renderer.getAttribute('data-layout')).toBe('sidebar')
-    expect(screen.getByText('primary')).toBeTruthy()
-    expect(screen.getByText('region slider')).toBeTruthy()
+    expect(renderer.contains(screen.getByText('primary'))).toBe(true)
+    expect(renderer.contains(screen.getByText('region slider'))).toBe(false)
   })
 
-  it('allows a custom renderer to group every section across multiple calls', () => {
-    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-
+  it('renders a persisted global slider exactly once', () => {
     render(
       <UIProvider>
         <RenderSections
           contentType="customPage"
-          globalSections={[]}
+          globalSections={[{ name: 'RegionSlider', data: {} }]}
           sections={[{ name: 'Primary', data: {} }]}
-          settings={{ splitSections: true }}
           components={{
             Primary: () => <div>primary</div>,
             RegionSlider: () => <div>region slider</div>,
@@ -222,6 +228,133 @@ describe('PageSectionsRenderer customization', () => {
       </UIProvider>
     )
 
+    expect(screen.getAllByText('region slider')).toHaveLength(1)
+  })
+
+  it.each(['404', '500'])(
+    'renders the %s page on the server without calling the override',
+    (contentType) => {
+      const html = renderToString(
+        <UIProvider>
+          <RenderSections
+            contentType={contentType}
+            globalSections={[]}
+            sections={[
+              { name: 'ErrorBody', data: { skipLazyLoadingSection: true } },
+            ]}
+            settings={{ throwOnRender: true }}
+            components={{
+              ErrorBody: () => <div>error page body</div>,
+              RegionSlider: () => null,
+            }}
+          />
+        </UIProvider>
+      )
+
+      expect(html).toContain('error page body')
+      expect(html).not.toContain('page-sections-renderer')
+    }
+  )
+
+  it('falls back to the default layout on the client and retries on navigation', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const page = (throwOnRender: boolean) => (
+      <UIProvider>
+        <RenderSections
+          contentType="customPage"
+          globalSections={[]}
+          sections={[{ name: 'Primary', data: {} }]}
+          settings={{ throwOnRender }}
+          components={{
+            Primary: () => <div>primary</div>,
+            RegionSlider: () => <div>region slider</div>,
+          }}
+        />
+      </UIProvider>
+    )
+
+    try {
+      const { rerender } = render(page(true))
+
+      expect(screen.queryByTestId('page-sections-renderer')).toBeNull()
+      expect(screen.getByText('primary')).toBeTruthy()
+      expect(screen.getAllByText('region slider')).toHaveLength(1)
+      expect(consoleError).toHaveBeenCalledWith(
+        expect.stringContaining('custom page renderer failed')
+      )
+
+      router.asPath = '/next'
+      rerender(page(false))
+
+      expect(
+        screen
+          .getByTestId('page-sections-renderer')
+          .contains(screen.getByText('primary'))
+      ).toBe(true)
+    } finally {
+      router.asPath = '/'
+      consoleError.mockRestore()
+    }
+  })
+
+  it('warns when a renderer repeats one section and drops another with the same name', () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    try {
+      render(
+        <UIProvider>
+          <RenderSections
+            contentType="customPage"
+            globalSections={[]}
+            sections={[
+              { name: 'Shelf', data: { label: 'first shelf' } },
+              { name: 'Shelf', data: { label: 'second shelf' } },
+            ]}
+            settings={{ duplicateFirst: true }}
+            components={{
+              Shelf: ({ label }) => <div>{label}</div>,
+              RegionSlider: () => null,
+            }}
+          />
+        </UIProvider>
+      )
+
+      expect(screen.getAllByText('first shelf')).toHaveLength(2)
+      expect(screen.queryByText('second shelf')).toBeNull()
+      expect(consoleWarn).toHaveBeenCalledWith(
+        expect.stringContaining('must render every section exactly once')
+      )
+    } finally {
+      consoleWarn.mockRestore()
+    }
+  })
+
+  it('allows a custom renderer to group every section across multiple calls', () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    render(
+      <StrictMode>
+        <UIProvider>
+          <RenderSections
+            contentType="customPage"
+            globalSections={[]}
+            sections={[
+              { name: 'Primary', data: {} },
+              { name: 'Secondary', data: {} },
+            ]}
+            settings={{ splitSections: true }}
+            components={{
+              Primary: () => <div>primary</div>,
+              Secondary: () => <div>secondary</div>,
+              RegionSlider: () => <div>region slider</div>,
+            }}
+          />
+        </UIProvider>
+      </StrictMode>
+    )
+
+    expect(screen.getAllByText('primary')).toHaveLength(1)
+    expect(screen.getAllByText('secondary')).toHaveLength(1)
     expect(consoleWarn).not.toHaveBeenCalled()
     consoleWarn.mockRestore()
   })
@@ -276,7 +409,7 @@ describe('PageSectionsRenderer customization', () => {
     rerender(page(true))
 
     expect(consoleWarn).toHaveBeenCalledWith(
-      'PageSectionsRenderer for "customPage" must render every section exactly once. Expected: Primary, RegionSlider. Rendered: Primary.'
+      'PageSectionsRenderer for "customPage" must render every section exactly once using the original section objects. Expected: Primary. Rendered: .'
     )
     consoleWarn.mockRestore()
   })
@@ -291,13 +424,16 @@ describe('PageSectionsRenderer customization', () => {
           globalSections={[]}
           sections={[{ name: 'Primary', data: {} }]}
           settings={{ omitLastSection: true }}
-          components={{ Primary: () => <div>primary</div> }}
+          components={{
+            Primary: () => <div>primary</div>,
+            RegionSlider: () => null,
+          }}
         />
       </UIProvider>
     )
 
     expect(consoleWarn).toHaveBeenCalledWith(
-      'PageSectionsRenderer for "customPage" must render every section exactly once. Expected: Primary, RegionSlider. Rendered: Primary.'
+      'PageSectionsRenderer for "customPage" must render every section exactly once using the original section objects. Expected: Primary. Rendered: .'
     )
     consoleWarn.mockRestore()
   })

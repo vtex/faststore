@@ -3,6 +3,7 @@ import type { ErrorInfo, ReactNode } from 'react'
 
 interface ErrorBoundaryProps {
   children: ReactNode
+  fallback?: ReactNode
   name: string
 }
 
@@ -36,6 +37,10 @@ class SectionBoundary extends Component<
   }
 
   public render() {
+    if (this.state.hasError && this.props.fallback !== undefined) {
+      return this.props.fallback
+    }
+
     if (this.state.hasError && process.env.NODE_ENV === 'production') {
       return null
     }
