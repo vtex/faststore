@@ -1,5 +1,6 @@
 export { default } from './OrderDetails'
 export { OrderDetailsHeader, OrderDetailsPageShell } from './OrderDetailsHeader'
+export { OrderDetailsContent } from './OrderDetailsContent'
 export { default as StatusCard } from './StatusCard'
 export { default as PaymentCard } from './PaymentCard'
 export { default as DeliveryCard } from './DeliveryCard'

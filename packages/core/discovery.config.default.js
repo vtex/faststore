@@ -215,6 +215,12 @@ module.exports = {
     // session starts only as a RecommendationShelf fallback when userId is
     // missing.
     enableRecommendations: false,
+    // Opt-in: wraps the page sections (between the global sections before and
+    // after `Children`, usually header and footer) in a `<main>` landmark.
+    // Off by default in v4 because it changes the page DOM: sections stop
+    // being direct children of `#__next`, which can affect store CSS or tests
+    // that rely on that structure.
+    mainLandmark: false,
     /** Package names to transpile (e.g. ['@vtex/components']). Use a non-empty list to enable Next.js transpilation. */
     transpilePackages: [],
   },

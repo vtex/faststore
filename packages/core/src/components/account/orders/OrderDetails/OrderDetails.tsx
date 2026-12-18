@@ -13,6 +13,7 @@ import PaymentCard from './PaymentCard'
 import StatusCard from './StatusCard'
 import SummaryCard from './SummaryCard'
 import { OrderDetailsHeader, OrderDetailsPageShell } from './OrderDetailsHeader'
+import { OrderDetailsContent } from './OrderDetailsContent'
 
 export interface OrderDetailsProps {
   order: ServerOrderDetailsQueryQuery['userOrder']
@@ -31,7 +32,7 @@ export default function OrderDetails({ order }: OrderDetailsProps) {
     <OrderDetailsPageShell>
       <OrderDetailsHeader order={order} />
 
-      <main data-fs-order-details-content>
+      <OrderDetailsContent>
         <OrderedByCard
           clientProfileData={order.clientProfileData}
           shopper={order.shopper}
@@ -86,7 +87,7 @@ export default function OrderDetails({ order }: OrderDetailsProps) {
             currencyCode={order.storePreferencesData.currencyCode}
           />
         )}
-      </main>
+      </OrderDetailsContent>
     </OrderDetailsPageShell>
   )
 }
