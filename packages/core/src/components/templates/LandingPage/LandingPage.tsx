@@ -104,6 +104,7 @@ export default function LandingPage({
           sections={sections}
           globalSections={globalSections}
           components={COMPONENTS}
+          serverRenderFirstSections
         />
       </PageProvider>
     </>

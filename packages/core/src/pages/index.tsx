@@ -168,6 +168,7 @@ function Page({
           globalSections={globalSections}
           sections={sections}
           components={COMPONENTS}
+          serverRenderFirstSections
         />
       </PageProvider>
     </>
