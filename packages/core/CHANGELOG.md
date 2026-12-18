@@ -3,6 +3,84 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.13.0-dev.0](https://github.com/vtex/faststore/compare/v4.12.3-dev.3...v4.13.0-dev.0) (2026-12-18)
+
+### Features
+
+- **core,ui:** optional main landmark (experimental.mainLandmark) ([#3632](https://github.com/vtex/faststore/issues/3632)) ([469513a](https://github.com/vtex/faststore/commit/469513a9c13ad14d1d56f249a25adac2747eaaad))
+
+## [4.12.3-dev.3](https://github.com/vtex/faststore/compare/v4.12.3-dev.2...v4.12.3-dev.3) (2026-12-18)
+
+**Note:** Version bump only for package @faststore/core
+
+## [4.12.3-dev.2](https://github.com/vtex/faststore/compare/v4.12.3-dev.1...v4.12.3-dev.2) (2026-12-16)
+
+**Note:** Version bump only for package @faststore/core
+
+## [4.12.3-dev.1](https://github.com/vtex/faststore/compare/v4.12.3-dev.0...v4.12.3-dev.1) (2026-12-15)
+
+### Bug Fixes
+
+- **core:** call search page hooks before the early return ([b41fa61](https://github.com/vtex/faststore/commit/b41fa6119cec6142820c023068f2b38dea802d08))
+- **core:** decode JWT payload without Buffer ([0cb30c1](https://github.com/vtex/faststore/commit/0cb30c178f190efee81052d4a20c17b1e88b88e0))
+- **core:** drop the gallery page error boundary ([d39fc68](https://github.com/vtex/faststore/commit/d39fc682da880c46ae194f3a2122331ce3f3e156))
+- **core:** keep gallery page skeleton when its products query fails ([47ce72f](https://github.com/vtex/faststore/commit/47ce72f9fa32a88819ee25863a85a154a7a6898a))
+- **core:** load newsletter sections dynamically on PDP ([8e6cfc1](https://github.com/vtex/faststore/commit/8e6cfc152b32183b1066a22eab0a4978df3faf93))
+- **core:** memoize empty search page context ([3462d10](https://github.com/vtex/faststore/commit/3462d106a7f25e4496171b820bab8e9dd9feb91a))
+- **core:** memoize page context on PLP and search ([861283c](https://github.com/vtex/faststore/commit/861283c479a674624e0bcec3abc384f328863eda)), closes [#421](https://github.com/vtex/faststore/issues/421)
+- **core:** reject useQuery fetcher when the request fails ([db51d56](https://github.com/vtex/faststore/commit/db51d562331d6a1741649da779fbd9b522526967))
+- **core:** silence optional discovery.config.local warning ([0157949](https://github.com/vtex/faststore/commit/0157949507d446c212623435274df4d69c3df23a))
+
+## [4.12.3-dev.0](https://github.com/vtex/faststore/compare/v4.12.2...v4.12.3-dev.0) (2026-12-15)
+
+**Note:** Version bump only for package @faststore/core
+
+## [4.12.2](https://github.com/vtex/faststore/compare/v4.12.2-dev.5...v4.12.2) (2026-12-15)
+
+**Note:** Version bump only for package @faststore/core
+
+## [4.12.2-dev.5](https://github.com/vtex/faststore/compare/v4.12.2-dev.4...v4.12.2-dev.5) (2026-12-15)
+
+**Note:** Version bump only for package @faststore/core
+
+## [4.12.2-dev.4](https://github.com/vtex/faststore/compare/v4.12.2-dev.3...v4.12.2-dev.4) (2026-12-14)
+
+**Note:** Version bump only for package @faststore/core
+
+## [4.12.2-dev.3](https://github.com/vtex/faststore/compare/v4.12.2-dev.2...v4.12.2-dev.3) (2026-12-10)
+
+**Note:** Version bump only for package @faststore/core
+
+## [4.12.2-dev.2](https://github.com/vtex/faststore/compare/v4.12.2-dev.1...v4.12.2-dev.2) (2026-12-10)
+
+### Bug Fixes
+
+- **sdk,core:** keep cart messages toast from reappearing on tab switch (SO-742) ([#3630](https://github.com/vtex/faststore/issues/3630)) ([873d910](https://github.com/vtex/faststore/commit/873d910c7e2ba043bce155a01ee8c0b8faa9645d)), closes [#2118](https://github.com/vtex/faststore/issues/2118)
+
+## [4.12.2-dev.1](https://github.com/vtex/faststore/compare/v4.12.2-dev.0...v4.12.2-dev.1) (2026-12-08)
+
+### Bug Fixes
+
+- **core:** correct PDP og:type and breadcrumb, SEO fallbacks and retired sitelinks markup ([#3599](https://github.com/vtex/faststore/issues/3599)) ([ac5f250](https://github.com/vtex/faststore/commit/ac5f25037b75fe2b88447896e5b1ea51adc8d647)), closes [vtex/faststore#3458](https://github.com/vtex/faststore/issues/3458)
+
+## [4.12.2-dev.0](https://github.com/vtex/faststore/compare/v4.12.1-dev.0...v4.12.2-dev.0) (2026-12-02)
+
+**Note:** Version bump only for package @faststore/core
+
+## [4.12.1-dev.0](https://github.com/vtex/faststore/compare/v4.12.0...v4.12.1-dev.0) (2026-12-01)
+
+## [4.12.1](https://github.com/vtex/faststore/compare/v4.12.0...v4.12.1) (2026-12-02)
+
+**Note:** Version bump only for package @faststore/core
+
+# [4.12.0](https://github.com/vtex/faststore/compare/v4.12.0-dev.7...v4.12.0) (2026-12-01)
+
+**Note:** Version bump only for package @faststore/core
+
+# [4.12.0-dev.7](https://github.com/vtex/faststore/compare/v4.12.0-dev.6...v4.12.0-dev.7) (2026-12-01)
+
+**Note:** Version bump only for package @faststore/core
+
 # [4.12.0-dev.6](https://github.com/vtex/faststore/compare/v4.12.0-dev.5...v4.12.0-dev.6) (2026-11-27)
 
 ### Bug Fixes

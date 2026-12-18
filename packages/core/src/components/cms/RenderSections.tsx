@@ -11,6 +11,7 @@ import { useUI } from '@faststore/ui'
 import type { Section } from '@vtex/client-cms'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
+import storeConfig from 'discovery.config'
 import PageSectionsRenderer from 'src/customizations/src/components/PageSectionsRenderer'
 import useTTI from 'src/sdk/performance/useTTI'
 import { isContentPlatformSource } from 'src/server/content/utils'
@@ -311,6 +312,8 @@ function RenderSections({
   const router = useRouter()
 
   const shouldDisplayPreviewTag = isContentPlatformSource() && router.isPreview
+  const mainLandmark = storeConfig.experimental?.mainLandmark === true
+
   const renderSections = (sections: Section[]) => (
     <RenderSectionsBase
       sections={sections}
@@ -319,23 +322,8 @@ function RenderSections({
     />
   )
 
-  return (
+  const pageContent = (
     <>
-      {shouldDisplayPreviewTag && (
-        <LazyLoadingSection
-          sectionName="PreviewTag"
-          isInteractive={isInteractive}
-        >
-          <PreviewTag />
-        </LazyLoadingSection>
-      )}
-      {firstSections && (
-        <RenderSectionsBase
-          sections={firstSections}
-          components={components}
-          isInteractive={isInteractive}
-        />
-      )}
       {pageSections.length > 0 &&
         (contentType && contentType !== '404' && contentType !== '500' ? (
           <SectionBoundary
@@ -355,6 +343,40 @@ function RenderSections({
         ))}
       {injectedSections.length > 0 && renderSections(injectedSections)}
       {children}
+    </>
+  )
+
+  return (
+    <>
+      {shouldDisplayPreviewTag && (
+        <LazyLoadingSection
+          sectionName="PreviewTag"
+          isInteractive={isInteractive}
+        >
+          <PreviewTag />
+        </LazyLoadingSection>
+      )}
+      {firstSections && (
+        <RenderSectionsBase
+          sections={firstSections}
+          components={components}
+          isInteractive={isInteractive}
+        />
+      )}
+      {mainLandmark ? (
+        // The page content is the `main` landmark: everything between the
+        // global sections before and after `Children` (usually header and
+        // footer). `[data-fs-main]` has no layout of its own in
+        // `@faststore/ui`, so it does not change spacing or `position: sticky`.
+        // `id="main-content"` is the target for a store skip link
+        // (`<a href="#main-content">`); `tabIndex={-1}` moves focus into the
+        // main when the link is followed.
+        <main id="main-content" tabIndex={-1} data-fs-main>
+          {pageContent}
+        </main>
+      ) : (
+        pageContent
+      )}
       <LazyLoadingSection sectionName="Toast" isInteractive={isInteractive}>
         <Toast />
       </LazyLoadingSection>

@@ -400,7 +400,10 @@ const orderFormToCart = async (
   }
 }
 
-const getOrderFormEtag = ({ items }: OrderForm, sessionJwt: SessionJwt) => {
+const getOrderFormEtag = (
+  { items }: OrderForm,
+  sessionJwt: SessionJwt | null
+) => {
   // Only include critical item properties in etag to avoid false positives
   // when prices or availability change due to regionalization
 
@@ -435,7 +438,7 @@ const getOrderFormEtag = ({ items }: OrderForm, sessionJwt: SessionJwt) => {
 const setOrderFormEtag = async (
   form: OrderForm,
   commerce: GraphqlContext['clients']['commerce'],
-  sessionJwt: SessionJwt
+  sessionJwt: SessionJwt | null
 ) => {
   try {
     const orderForm = await commerce.checkout.setCustomData({
@@ -455,18 +458,18 @@ const setOrderFormEtag = async (
   }
 }
 
+const getStoredEtag = (form: OrderForm) =>
+  form.customData?.customApps.find((app) => app.id === 'faststore')?.fields
+    ?.cartEtag
+
 /**
  * Checks if cartEtag stored on customData is up to date
  * @description If cartEtag is not up to date, this means that
  * another system changed the cart, like Checkout UI or Order Placed
  * or another device which has the same cart open with FastStore
  */
-const isOrderFormStale = (form: OrderForm, sessionJwt: SessionJwt) => {
-  const faststoreData = form.customData?.customApps.find(
-    (app) => app.id === 'faststore'
-  )
-
-  const oldEtag = faststoreData?.fields?.cartEtag
+const isOrderFormStale = (form: OrderForm, sessionJwt: SessionJwt | null) => {
+  const oldEtag = getStoredEtag(form)
 
   if (oldEtag == null) {
     return true
@@ -474,7 +477,56 @@ const isOrderFormStale = (form: OrderForm, sessionJwt: SessionJwt) => {
 
   const newEtag = getOrderFormEtag(form, sessionJwt)
 
-  return newEtag !== oldEtag
+  if (newEtag === oldEtag) {
+    return false
+  }
+
+  if (isEtagFromBeforeSession(form, sessionJwt)) {
+    return false
+  }
+
+  return true
+}
+
+/**
+ * Checks if cartEtag was written before the vtex_session cookie existed
+ * @description On a first visit, validateCart can run before the browser gets
+ * vtex_session, so cartEtag is stored with an empty sessionId. The next
+ * validateCart carries the session and the etag no longer matches, even though
+ * nobody else touched the cart. When the items are the same, this is that race
+ * and not a change made elsewhere, so the cart must not be treated as stale.
+ * The first validateCart that carries the session rewrites cartEtag with it,
+ * so this holds only until then. That is not necessarily the next request:
+ * it is the next cart validation of that browser (cart change, page load or,
+ * on v3, tab refocus).
+ */
+const isEtagFromBeforeSession = (
+  form: OrderForm,
+  sessionJwt: SessionJwt | null
+) => {
+  if (!sessionJwt?.id) {
+    return false
+  }
+
+  const oldEtag = getStoredEtag(form)
+
+  return oldEtag != null && oldEtag === getOrderFormEtag(form, null)
+}
+
+/**
+ * Rewrites cartEtag with the real session when it was written before
+ * vtex_session existed, so the empty-session etag is accepted only once
+ * @description A stale orderForm never matches here: isOrderFormStale is false
+ * whenever isEtagFromBeforeSession is true.
+ */
+const bindEtagFromBeforeSession = async (
+  form: OrderForm,
+  commerce: GraphqlContext['clients']['commerce'],
+  sessionJwt: SessionJwt | null
+) => {
+  if (isEtagFromBeforeSession(form, sessionJwt)) {
+    await setOrderFormEtag(form, commerce, sessionJwt)
+  }
 }
 
 const clearOrderFormMessages = async (
@@ -895,6 +947,9 @@ export const validateCart = async (
   // If there are no item/shipping changes: still return the cart when we
   // adopted the orderForm SC so the client can align `fs::session`.
   if (changes.length === 0 && !updateShipping) {
+    // With changes, the etag is rewritten below.
+    await bindEtagFromBeforeSession(orderForm, commerce, sessionJwt)
+
     return cartWhenItemsUnchanged(
       order,
       orderForm,

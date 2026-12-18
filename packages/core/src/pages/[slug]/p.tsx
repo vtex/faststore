@@ -2,6 +2,7 @@ import { isNotFoundError } from '@faststore/api'
 import deepmerge from 'deepmerge'
 import type { GetStaticPaths, GetStaticProps } from 'next'
 import { BreadcrumbJsonLd, NextSeo, ProductJsonLd } from 'next-seo'
+import dynamic from 'next/dynamic'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import type { ComponentType } from 'react'
@@ -13,12 +14,10 @@ import type {
 } from '@generated/graphql'
 import { default as GLOBAL_COMPONENTS } from 'src/components/cms/global/Components'
 import RenderSections from 'src/components/cms/RenderSections'
-import BannerNewsletter from 'src/components/sections/BannerNewsletter/BannerNewsletter'
 import { OverriddenDefaultBannerText as BannerText } from 'src/components/sections/BannerText/OverriddenDefaultBannerText'
 import { OverriddenDefaultBreadcrumb as Breadcrumb } from 'src/components/sections/Breadcrumb/OverriddenDefaultBreadcrumb'
 import { OverriddenDefaultCrossSellingShelf as CrossSellingShelf } from 'src/components/sections/CrossSellingShelf/OverriddenDefaultCrossSellingShelf'
 import { OverriddenDefaultHero as Hero } from 'src/components/sections/Hero/OverriddenDefaultHero'
-import { OverriddenDefaultNewsletter as Newsletter } from 'src/components/sections/Newsletter/OverriddenDefaultNewsletter'
 import { OverriddenDefaultProductDetails as ProductDetails } from 'src/components/sections/ProductDetails/OverriddenDefaultProductDetails'
 import { OverriddenDefaultProductShelf as ProductShelf } from 'src/components/sections/ProductShelf/OverriddenDefaultProductShelf'
 import ProductTiles from 'src/components/sections/ProductTiles'
@@ -34,6 +33,7 @@ import {
   toProductJsonLdIdentifiers,
   toProductJsonLdOffer,
 } from 'src/utils/productJsonLd'
+import { stripHtml } from 'src/utils/stripHtml'
 
 import storeConfig from 'discovery.config'
 import {
@@ -58,6 +58,25 @@ type StoreConfig = typeof storeConfig & {
     enableClientOffer?: boolean
   }
 }
+
+// Loaded on demand so the rich text editor they depend on stays out of the
+// initial PDP bundle, as in the other pages' CMS components.
+const BannerNewsletter = dynamic(
+  () =>
+    import(
+      /* webpackChunkName: "BannerNewsletter" */
+      'src/components/sections/BannerNewsletter/BannerNewsletter'
+    ),
+  { ssr: false }
+)
+const Newsletter = dynamic(
+  () =>
+    import(
+      /* webpackChunkName: "Newsletter" */
+      'src/components/sections/Newsletter/OverriddenDefaultNewsletter'
+    ).then((mod) => mod.OverriddenDefaultNewsletter),
+  { ssr: false }
+)
 
 /**
  * Sections: Components imported from each store's custom components and '../components/sections' only.
@@ -146,10 +165,17 @@ function Page({
     settings?.seo?.titleTemplate ??
     pdpSeo?.titleTemplate ??
     storeSeo.titleTemplate
+  // Catalog descriptions can be HTML. Meta tags and structured data get plain
+  // text, not truncated.
   const description =
-    meta?.description ||
+    stripHtml(meta?.description) ||
     pdpSeo.descriptionTemplate.replace(/%s/g, () => title) ||
     storeSeo.description
+  // Structured data should match the visible content, so it uses the full
+  // product description rather than the meta description. Decoded text can
+  // contain `<`: next-seo escapes string values in the JSON-LD script (see
+  // test/pages/productJsonLd.test.tsx).
+  const productJsonLdDescription = stripHtml(product.description) || description
   let productPriceAmountMetatag = product.offers.lowPrice?.toString()
 
   if (
@@ -178,9 +204,14 @@ function Page({
   if (itemListElements.length !== 0) {
     const storeURL = getStoreURL(router.locale).replace(/\/$/, '')
 
+    const lastIndex = itemListElements.length - 1
+
     itemListElements = itemListElements.map(
-      ({ item: pathname, name, position }) => {
-        const pageUrl = storeURL + pathname
+      ({ item: pathname, name, position }, index) => {
+        // The last item is the product itself. Its breadcrumb path carries the
+        // SKU suffix, so use the canonical URL instead.
+        const pageUrl =
+          index === lastIndex ? meta.canonical : storeURL + pathname
 
         return { name, position, item: pageUrl }
       }
@@ -246,7 +277,7 @@ function Page({
         description={description}
         canonical={meta.canonical}
         openGraph={{
-          type: 'og:product',
+          type: 'product',
           url: meta.canonical,
           title,
           description,
@@ -309,7 +340,7 @@ function Page({
           settings?.seo?.mainEntityOfPage ?? ''
         }`}
         productName={title}
-        description={description}
+        description={productJsonLdDescription}
         brand={product.brand.name}
         sku={product.sku}
         // Omits empty identifiers and normalizes releaseDate to ISO 8601; see
