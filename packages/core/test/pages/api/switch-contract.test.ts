@@ -48,6 +48,10 @@ function createReqRes(overrides: Partial<NextApiRequest> = {}): {
     end: vi.fn(),
     setHeader: vi.fn(),
   }
+  const hostHeader = overrides.headers?.host
+  const host =
+    (Array.isArray(hostHeader) ? hostHeader[0] : hostHeader) ??
+    'store.example.com'
 
   return {
     req: {
@@ -56,7 +60,9 @@ function createReqRes(overrides: Partial<NextApiRequest> = {}): {
       query: {},
       ...overrides,
       headers: {
-        host: 'store.example.com',
+        host,
+        origin: `https://${host}`,
+        'content-type': 'application/json',
         cookie: `${AUTH_COOKIE}; ${ORDER_FORM_COOKIES}`,
         'x-forwarded-proto': 'https',
         ...overrides.headers,
@@ -99,6 +105,49 @@ describe('/api/fs/switch-contract', () => {
 
     expect(res.status).toHaveBeenCalledWith(405)
     expect(res.end).toHaveBeenCalled()
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('rejects a form-encoded cross-site request', async () => {
+    const handler = await getHandler()
+    const { req, res } = createReqRes({
+      body: { contractId: CONTRACT_ID },
+      headers: {
+        origin: 'https://evil.example.com',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+    })
+
+    await handler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('returns 409 while impersonating a delegated session', async () => {
+    const handler = await getHandler()
+    const payload = Buffer.from(
+      JSON.stringify({
+        userId: 'original-1',
+        unitId: 'unit-1',
+        actorId: 'delegate-1',
+      })
+    ).toString('base64')
+    const { req, res } = createReqRes({
+      headers: {
+        cookie: `VtexIdclientAutCookie_test-store=header.${payload}.signature`,
+      },
+    })
+
+    await handler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(409)
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: false,
+        error: 'Contracts cannot be changed during a delegated session',
+      })
+    )
     expect(global.fetch).not.toHaveBeenCalled()
   })
 

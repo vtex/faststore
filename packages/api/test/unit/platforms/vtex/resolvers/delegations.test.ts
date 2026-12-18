@@ -567,6 +567,65 @@ describe('compareDelegateRoles', () => {
   })
 })
 
+describe('during an impersonation session', () => {
+  const impersonated = {
+    ...buyer,
+    actorId: 'delegate-1',
+    actType: 'buyer-delegate',
+  }
+
+  it('reads the delegations (read-only view)', async () => {
+    const { ctx, delegations } = makeContext(impersonated)
+    delegations.list.mockResolvedValueOnce({ grantee: [], granter: [] })
+
+    await expect(listDelegations(null, {}, ctx)).resolves.toEqual({
+      grantee: [],
+      granter: [],
+    })
+  })
+
+  it('does not create a delegation', async () => {
+    const { ctx, delegations } = makeContext(impersonated)
+
+    await expect(
+      createDelegation(
+        null,
+        {
+          data: {
+            delegateUserId: 'user-2',
+            startDate: '2026-11-10',
+            endDate: '2026-12-03',
+          },
+        },
+        ctx
+      )
+    ).rejects.toMatchObject({ extensions: { status: 403 } })
+    expect(delegations.create).not.toHaveBeenCalled()
+  })
+
+  it('does not update a delegation', async () => {
+    const { ctx, delegations } = makeContext(impersonated)
+
+    await expect(
+      updateDelegation(
+        null,
+        { id: 'del-1', data: { endDate: '2026-12-10' } },
+        ctx
+      )
+    ).rejects.toMatchObject({ extensions: { status: 403 } })
+    expect(delegations.update).not.toHaveBeenCalled()
+  })
+
+  it('does not revoke a delegation', async () => {
+    const { ctx, delegations } = makeContext(impersonated)
+
+    await expect(
+      revokeDelegation(null, { id: 'del-1' }, ctx)
+    ).rejects.toMatchObject({ extensions: { status: 403 } })
+    expect(delegations.update).not.toHaveBeenCalled()
+  })
+})
+
 describe('delegations granted to the buyer', () => {
   const asDelegate = () => ({
     grantee: [grantee()],
