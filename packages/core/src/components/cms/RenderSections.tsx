@@ -276,7 +276,12 @@ function RenderSections({
         // global sections before and after `Children` (usually header and
         // footer). `[data-fs-main]` has no layout of its own in
         // `@faststore/ui`, so it does not change spacing or `position: sticky`.
-        <main data-fs-main>{pageContent}</main>
+        // `id="main-content"` is the target for a store skip link
+        // (`<a href="#main-content">`); `tabIndex={-1}` moves focus into the
+        // main when the link is followed.
+        <main id="main-content" tabIndex={-1} data-fs-main>
+          {pageContent}
+        </main>
       ) : (
         pageContent
       )}

@@ -25,6 +25,12 @@
   [data-fs-main] {
     display: block;
     overflow: visible;
+
+    // Focused only by a skip link (tabindex="-1"): no outline around the
+    // whole page content.
+    &:focus {
+      outline: none;
+    }
   }
 
   .layout__section {

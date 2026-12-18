@@ -3,7 +3,10 @@ import type { GetServerSideProps } from 'next'
 import { NextSeo } from 'next-seo'
 import type { ComponentType } from 'react'
 import { Layout } from 'src/components/account'
-import { OrderDetailsPageShell } from 'src/components/account/orders/OrderDetails'
+import {
+  OrderDetailsContent,
+  OrderDetailsPageShell,
+} from 'src/components/account/orders/OrderDetails'
 import RenderSections, {
   RenderSectionsBase,
 } from 'src/components/cms/RenderSections'
@@ -33,11 +36,6 @@ import { extractOrderStatusLabelsFromSections } from 'src/utils/userOrderStatus'
 import { getMyAccountRedirect } from 'src/utils/myAccountRedirect'
 import { extractStatusFromError } from 'src/utils/utilities'
 import { withLocaleValidationSSR } from 'src/utils/localization/withLocaleValidation'
-
-// With the page `main` landmark on (`experimental.mainLandmark`), this block is
-// a `div` so the page does not get nested `main` elements.
-const OrderDetailsContent =
-  storeConfig.experimental?.mainLandmark === true ? 'div' : 'main'
 
 const COMPONENTS: Record<string, ComponentType<any>> = {
   ...GLOBAL_COMPONENTS,
@@ -79,7 +77,7 @@ export default function OrderDetailsPage({
         >
           <BeforeSection />
           <OrderDetailsPageShell>
-            <OrderDetailsContent data-fs-order-details-content>
+            <OrderDetailsContent>
               <RenderSectionsBase
                 skipLazyLoading
                 sections={pageSections}

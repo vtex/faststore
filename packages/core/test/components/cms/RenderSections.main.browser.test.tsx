@@ -98,6 +98,9 @@ describe('RenderSections main landmark', () => {
     expect(mains).toHaveLength(1)
     // The @faststore/ui base styles target the core landmark by this attribute.
     expect(mains[0].hasAttribute('data-fs-main')).toBe(true)
+    // Skip link target: <a href="#main-content"> focuses the main.
+    expect(mains[0].id).toBe('main-content')
+    expect(mains[0].tabIndex).toBe(-1)
     expect(mains[0].textContent).toContain('page section')
     expect(mains[0].textContent).toContain('page children')
   })
