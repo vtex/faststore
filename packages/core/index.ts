@@ -15,6 +15,7 @@ export { getMyAccountRoutes } from './src/sdk/account/getMyAccountRoutes'
 export { RichText } from './src/components/ui/RichText'
 export type { RichTextProps } from './src/components/ui/RichText'
 export type { PageSectionsRendererProps } from './src/components/cms/PageSectionsRenderer'
+export type { Section as PageSection } from '@vtex/client-cms'
 
 // Overridable Sections
 export { default as AlertSection } from './src/components/sections/Alert'

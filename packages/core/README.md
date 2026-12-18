@@ -75,12 +75,16 @@ Store-level UI components (not intended for the shared library) live in `src/com
 2. Compose using components from `@faststore/ui`
 3. Use TypeScript for props — no `data-fs-*` attributes needed here (those belong in `@faststore/components`)
 
-### Customizing page section layouts
+### Customizing page section layouts (experimental)
 
-Create `src/components/PageSectionsRenderer.tsx` in the store to customize how
-CMS page sections are grouped. The renderer is content-type agnostic and
-receives the content type, its settings, and its sections. By default,
-FastStore delegates the sections directly without adding markup.
+Create `src/components/PageSectionsRenderer.tsx` in the store. Use this exact
+path and `.tsx` extension so FastStore's customization step replaces its
+default file. A `.js` or `.jsx` file or a directory with an `index.tsx` leaves
+the default file in place.
+
+The renderer receives the page content type, settings, and sections. By
+default, FastStore delegates the sections directly without adding markup.
+Import `PageSection` from `@faststore/core` to type section helpers.
 
 ```tsx
 import type { PageSectionsRendererProps } from '@faststore/core'
@@ -109,24 +113,33 @@ export default function PageSectionsRenderer({
 }
 ```
 
-Across all calls to `renderSections`, render every section exactly once. It
-preserves FastStore's section boundaries, lazy loading, component resolution,
-and framework-injected sections. Call it synchronously while
-`PageSectionsRenderer` renders, not from an effect or event handler, so
-FastStore can validate the delegation. Global sections, page children, and the
-Toast remain outside this customization. A
-renderer can branch on any supported `contentType`; always delegate unchanged
-sections for content types it does not customize. System pages such as `404`,
-`500`, and `login` also use this renderer when they contain sections, so an
-exception can prevent an error or fallback page from rendering. Keep the safe
-default branch above as the first content-type-specific operation, before
-reading type-specific settings or section shapes. The `contentType` remains a
-string intentionally: stores and content platforms can define additional
-content types beyond FastStore's built-in pages. The `settings` record is also
-open because its schema is store-owned; narrow the fields used by each recipe
-inside the custom renderer. A renderer may compose multiple rows, column
-regions, and full-width bands, while the CMS selects an approved store recipe
-rather than providing CSS or a layout DSL.
+Pass every original section object to `renderSections` exactly once. Call it
+synchronously during render so FastStore can validate the delegation in
+development. The callback preserves section error boundaries, lazy loading,
+and component resolution. Global sections, the framework-injected
+`RegionSlider`, page children, and Toast render outside the custom layout.
+
+Built-in content types include `home`, `pdp`, `plp`, `search`, `landingPage`,
+and `login`. Stores and content platforms can supply additional strings.
+Delegate the original sections for any content type your layout does not
+handle. The store owns the `settings` schema, so narrow the fields used by
+each layout in the renderer. Use CMS settings to select store-defined layouts
+such as rows, columns, and full-width bands. The `404` and `500` pages use the
+default layout.
+For other pages, a client-side render error falls back to the default layout.
+An SSR render error still propagates to Next.js.
+
+Keep the renderer deterministic across server rendering and hydration. Use
+CSS media queries for responsive layouts and avoid reading `window`,
+`matchMedia`, or other browser-only values during render. The renderer is a
+shared import for pages that use `RenderSections`, so its static dependencies
+can add to their bundle cost.
+
+Column layouts can shift when viewport placeholders are replaced by section
+content. For above-the-fold content in either column, use
+`data.skipLazyLoadingSection: true` where appropriate. Compare Lighthouse CLS
+with the default layout on a representative PDP before adopting a column
+layout. Include both mobile and desktop viewport sizes in the comparison.
 
 ### Adding or modifying a GraphQL query
 
