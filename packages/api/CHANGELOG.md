@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.100.16](https://github.com/vtex/faststore/compare/v3.100.15...v3.100.16) (2026-12-18)
+
+### Bug Fixes
+
+- **api:** keep browser cart when cartEtag predates vtex_session (v3) ([#3640](https://github.com/vtex/faststore/issues/3640)) ([4e25503](https://github.com/vtex/faststore/commit/4e255038184533d12608d3f8c789a56192a6ec1c)), closes [#3091](https://github.com/vtex/faststore/issues/3091) [#3091](https://github.com/vtex/faststore/issues/3091) [#3091](https://github.com/vtex/faststore/issues/3091) [#3091](https://github.com/vtex/faststore/issues/3091) [#3639](https://github.com/vtex/faststore/issues/3639) [#3091](https://github.com/vtex/faststore/issues/3091) [#3435](https://github.com/vtex/faststore/issues/3435)
+
 ## [3.100.13](https://github.com/vtex/faststore/compare/v3.100.12...v3.100.13) (2026-11-16)
 
 ### Bug Fixes
