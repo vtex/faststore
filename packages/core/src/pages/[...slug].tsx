@@ -184,15 +184,9 @@ export const getStaticProps: GetStaticProps<
     globalSectionsFooterPromise,
   ])
 
-  const [serverManyProductsData, serverManyProductsVariables] =
-    await fetchServerManyProducts({
-      itemsPerPage: cmsPage?.settings?.productGallery?.itemsPerPage,
-      sort: cmsPage?.settings?.productGallery
-        ?.sortBySelection as SearchState['sort'],
-      term: '',
-      selectedFacets: data?.collection?.meta.selectedFacets,
-    })
-
+  // Check the collection result before searching products, so an unknown
+  // slug does not trigger a product search (with no facets, i.e. the whole
+  // catalog) before returning 404.
   const notFound = errors.find(isNotFoundError)
 
   if (notFound) {
@@ -215,6 +209,15 @@ export const getStaticProps: GetStaticProps<
     console.error(...errors)
     throw errors[0]
   }
+
+  const [serverManyProductsData, serverManyProductsVariables] =
+    await fetchServerManyProducts({
+      itemsPerPage: cmsPage?.settings?.productGallery?.itemsPerPage,
+      sort: cmsPage?.settings?.productGallery
+        ?.sortBySelection as SearchState['sort'],
+      term: '',
+      selectedFacets: data?.collection?.meta.selectedFacets,
+    })
 
   const globalSectionsResult = injectGlobalSections({
     globalSections,
