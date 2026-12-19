@@ -36,7 +36,7 @@ export const removeFacet = (facets: Facet[], facet: Facet): Facet[] => {
   const index = facets.findIndex((x) => x.key === key && x.value === value)
 
   if (index < 0) {
-    throw new SDKError(`Cannot remove ${value} from search params`)
+    throw new SDKError(`Cannot remove ${key}:${value} from search params`)
   }
 
   return facets.filter((_, it) => it !== index)
