@@ -3,6 +3,7 @@ import type { NextApiRequest } from 'next'
 import { isIP } from 'node:net'
 
 import storeConfig from 'discovery.config'
+import { VID_RT_PATHS } from 'src/sdk/account/refreshTokenPaths'
 import { expireCookieServer, getCookieDomains } from 'src/utils/clearCookies'
 import { getCheckoutParentDomain } from 'src/utils/getCheckoutParentDomain'
 import { getRequestHostname } from 'src/utils/getRequestHostname'
@@ -225,6 +226,29 @@ export const relayRefreshTokenCookies = (
 
       return domain ? `${hostOnly}; Domain=${domain}` : hostOnly
     })
+}
+
+/**
+ * Expires any `vid_rt` the browser may hold on the refresh routes, for the
+ * scopes `relayRefreshTokenCookies` writes to. Used when the upstream response
+ * did not issue a refresh token: a token left from the previous session (the
+ * impersonated one after Return, or the Delegate's own after Exchange) would
+ * otherwise be sent on the next refresh.
+ */
+export const expireRefreshTokenCookies = (
+  domain: string | undefined
+): string[] => {
+  if (!storeConfig.experimental?.refreshToken) {
+    return []
+  }
+
+  const scopes = domain ? [undefined, domain] : [undefined]
+
+  return scopes.flatMap((scope) =>
+    VID_RT_PATHS.map((path) =>
+      expireCookieServer({ name: 'vid_rt', path, domain: scope })
+    )
+  )
 }
 
 export const buildOrderFormExpiryCookies = (

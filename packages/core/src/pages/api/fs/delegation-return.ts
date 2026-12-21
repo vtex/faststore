@@ -4,6 +4,7 @@ import storeConfig from 'discovery.config'
 import {
   buildAuthCookies,
   buildOrderFormExpiryCookies,
+  expireRefreshTokenCookies,
   isSecureRequest,
   relayRefreshTokenCookies,
   resolveAuthCookieDomain,
@@ -91,6 +92,12 @@ const handler: NextApiHandler<DelegationReturnResult> = async (
     }
 
     const domain = resolveAuthCookieDomain(request)
+    // Without an upstream rotation, drop the impersonated vid_rt so a later
+    // refresh cannot restore the Original Shopper's session.
+    const refreshTokenCookies = relayRefreshTokenCookies(
+      returnResponse.headers,
+      domain
+    )
 
     response.setHeader('Set-Cookie', [
       ...buildAuthCookies(
@@ -104,7 +111,9 @@ const handler: NextApiHandler<DelegationReturnResult> = async (
         domain,
         isSecureRequest(request)
       ),
-      ...relayRefreshTokenCookies(returnResponse.headers, domain),
+      ...(refreshTokenCookies.length > 0
+        ? refreshTokenCookies
+        : expireRefreshTokenCookies(domain)),
       ...buildOrderFormExpiryCookies(request),
     ])
 

@@ -195,6 +195,23 @@ describe('/api/fs/delegation-exchange', () => {
     ])
   })
 
+  it('expires the stored vid_rt when Identity does not rotate it', async () => {
+    fetchMock.mockResolvedValue(
+      okResponse({ accessToken: 'obo', expiresIn: 604800 })
+    )
+    const { req, res } = createReqRes()
+    await handler(req, res)
+
+    const cookies = res.setHeader.mock.calls[0][1] as string[]
+    const expired = cookies.filter((cookie) => cookie.startsWith('vid_rt=;'))
+
+    expect(
+      expired.some((cookie) =>
+        cookie.includes('path=/api/authenticator/v1/refreshtoken/webstore')
+      )
+    ).toBe(true)
+  })
+
   it.each([401, 403, 404, 500])(
     'relays upstream %i without cookies',
     async (status) => {

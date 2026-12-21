@@ -4,6 +4,7 @@ import storeConfig from 'discovery.config'
 import {
   buildAuthCookies,
   buildOrderFormExpiryCookies,
+  expireRefreshTokenCookies,
   isSecureRequest,
   relayRefreshTokenCookies,
   resolveAuthCookieDomain,
@@ -128,6 +129,12 @@ const handler: NextApiHandler<DelegationExchangeResult> = async (
     // The exchange happens on the Identity host; any refresh token it issues
     // must be re-scoped to the store domain like the auth cookie.
     const domain = resolveAuthCookieDomain(request)
+    // Without an upstream rotation, drop the Delegate's own vid_rt so a later
+    // refresh cannot restore their session outside Return.
+    const refreshTokenCookies = relayRefreshTokenCookies(
+      exchangeResponse.headers,
+      domain
+    )
 
     response.setHeader('Set-Cookie', [
       ...buildAuthCookies(
@@ -141,7 +148,9 @@ const handler: NextApiHandler<DelegationExchangeResult> = async (
         domain,
         isSecureRequest(request)
       ),
-      ...relayRefreshTokenCookies(exchangeResponse.headers, domain),
+      ...(refreshTokenCookies.length > 0
+        ? refreshTokenCookies
+        : expireRefreshTokenCookies(domain)),
       ...buildOrderFormExpiryCookies(request),
     ])
 
