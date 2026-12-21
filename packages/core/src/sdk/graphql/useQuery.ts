@@ -52,11 +52,17 @@ export const useQuery = <Data, Variables = Record<string, unknown>>(
     },
     {
       fetcher: () => {
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
           setTimeout(async () => {
-            resolve(
-              await request<Data, Variables>(operation, variables, options)
-            )
+            try {
+              resolve(
+                await request<Data, Variables>(operation, variables, options)
+              )
+            } catch (error) {
+              // Reject so SWR can surface the error and retry; resolving only
+              // on success left the query pending forever on failure.
+              reject(error)
+            }
           })
         })
       },

@@ -35,6 +35,9 @@ const MAX_CANDIDATE_PAGES = 20
  * Identity of the authenticated buyer, always read from the auth cookie on the
  * server. It is never taken from the request arguments.
  */
+const isImpersonationToken = (jwt: Record<string, unknown> | null): boolean =>
+  Boolean(jwt?.actorId || jwt?.actorIdentifier || jwt?.actType || jwt?.act)
+
 const getSessionUser = (ctx: GraphqlContext) => {
   const { account, headers } = ctx
   const jwt = parseJwt(getAuthCookie(headers?.cookie ?? '', account))
@@ -45,7 +48,20 @@ const getSessionUser = (ctx: GraphqlContext) => {
     throw new ForbiddenError('Unable to identify the authenticated user.')
   }
 
-  return { userId, unitId }
+  return { userId, unitId, impersonating: isImpersonationToken(jwt) }
+}
+
+/**
+ * Delegations belong to the Original Shopper. While a Delegate impersonates
+ * them, the token carries the Original Shopper as `userId`, so mutations would
+ * otherwise let the Delegate change the Original Shopper's delegations.
+ */
+const assertNotImpersonating = (impersonating: boolean) => {
+  if (impersonating) {
+    throw new ForbiddenError(
+      'Delegations cannot be changed during an impersonation session.'
+    )
+  }
 }
 
 const findIdentifier = (
@@ -232,7 +248,8 @@ export const createDelegation = async (
   { data }: MutationCreateDelegationArgs,
   ctx: GraphqlContext
 ): Promise<boolean> => {
-  const { userId, unitId } = getSessionUser(ctx)
+  const { userId, unitId, impersonating } = getSessionUser(ctx)
+  assertNotImpersonating(impersonating)
 
   if (!data?.delegateUserId) {
     throw new BadRequestError('Missing delegateUserId.')
@@ -282,7 +299,8 @@ export const updateDelegation = async (
   { id, data }: MutationUpdateDelegationArgs,
   ctx: GraphqlContext
 ): Promise<boolean> => {
-  const { userId } = getSessionUser(ctx)
+  const { userId, impersonating } = getSessionUser(ctx)
+  assertNotImpersonating(impersonating)
 
   validatePeriod(data?.startDate, data?.endDate)
 
@@ -321,7 +339,8 @@ export const revokeDelegation = async (
   { id }: MutationRevokeDelegationArgs,
   ctx: GraphqlContext
 ): Promise<boolean> => {
-  const { userId } = getSessionUser(ctx)
+  const { userId, impersonating } = getSessionUser(ctx)
+  assertNotImpersonating(impersonating)
 
   await assertOwnDelegation(ctx, userId, id)
 

@@ -5,6 +5,7 @@ import {
   useDelegateCandidates,
   useDelegations,
 } from 'src/sdk/account/useDelegations'
+import { useDelegatedSession } from 'src/sdk/account/useDelegatedSession'
 import { useSession } from 'src/sdk/session'
 import { Icon, useUI } from '@faststore/ui'
 import { DelegationDrawer, type DelegationDrawerMode } from './DelegationDrawer'
@@ -141,6 +142,8 @@ type DelegationListRow = {
   endDate?: string | null
   /** Row actions. Omit for a read-only row. */
   actions?: ReactNode
+  /** Shown on row hover, in the free column before the actions (e.g. Impersonate). */
+  hoverAction?: ReactNode
 }
 
 type DelegationListProps = {
@@ -188,7 +191,13 @@ function DelegationList({ rows, labels, locale }: DelegationListProps) {
                 labels.indefiniteLabel
               )}
             </span>
-            <span aria-hidden="true" />
+            {row.hoverAction ? (
+              <span data-fs-delegation-hover-action role="cell">
+                {row.hoverAction}
+              </span>
+            ) : (
+              <span aria-hidden="true" />
+            )}
             <span data-fs-delegation-actions role="cell">
               {row.actions}
             </span>
@@ -204,15 +213,24 @@ export default function DelegationTab({
   labels: labelsProp,
 }: DelegationTabProps) {
   const labels = resolveDelegationLabels(labelsProp)
-  const { locale } = useSession()
+  const { locale, b2b } = useSession()
+  // While impersonating, the page shows the Original Shopper's settings in
+  // read-only mode: the Delegate must not change that user's delegations.
+  const isImpersonating = Boolean(b2b?.actorId)
+  const canImpersonate = !isImpersonating
   const today = toISODate(new Date())
 
   const { pushToast } = useUI()
   const [drawer, setDrawer] = useState<DrawerState>(null)
   const removing = useRef(false)
+  const { startSession, loading: startingSession } = useDelegatedSession()
 
   const { delegations, actingFor, loading, error, refresh } = useDelegations()
-  const { candidates } = useDelegateCandidates(drawer?.mode === 'add')
+  const {
+    candidates,
+    loading: candidatesLoading,
+    error: candidatesError,
+  } = useDelegateCandidates(drawer?.mode === 'add')
 
   const removeDelegation = async (delegation: DelegationRow) => {
     if (removing.current) {
@@ -244,6 +262,22 @@ export default function DelegationTab({
     }
   }
 
+  const impersonate = async (delegation: (typeof actingFor)[number]) => {
+    const started = await startSession({
+      originalUserId: delegation.granterUserId,
+      delegationId: delegation.id,
+    })
+
+    if (!started) {
+      pushToast({
+        title: labels.errorToastTitle,
+        status: 'ERROR',
+        message: labels.errorToastMessage,
+        icon: <Icon width={30} height={30} name="CircleWavyWarning" />,
+      })
+    }
+  }
+
   const availableCandidates = useMemo(
     () => filterAvailableCandidates(candidates, delegations, today),
     [candidates, delegations, today]
@@ -256,13 +290,15 @@ export default function DelegationTab({
           template={labels.delegationSectionTitle}
           name={userName}
         />
-        <button
-          type="button"
-          data-fs-delegation-add
-          onClick={() => setDrawer({ mode: 'add', delegation: null })}
-        >
-          {labels.addLabel}
-        </button>
+        {!isImpersonating && (
+          <button
+            type="button"
+            data-fs-delegation-add
+            onClick={() => setDrawer({ mode: 'add', delegation: null })}
+          >
+            {labels.addLabel}
+          </button>
+        )}
       </div>
 
       {loading && <p role="status">…</p>}
@@ -287,7 +323,7 @@ export default function DelegationTab({
             name: getUserDisplayName(delegation),
             startDate: delegation.startDate,
             endDate: delegation.endDate,
-            actions: (
+            actions: isImpersonating ? undefined : (
               <RowMenu
                 labels={labels}
                 onEdit={() => setDrawer({ mode: 'edit', delegation })}
@@ -314,6 +350,16 @@ export default function DelegationTab({
             }),
             startDate: delegation.startDate,
             endDate: delegation.endDate,
+            hoverAction: canImpersonate ? (
+              <button
+                type="button"
+                data-fs-delegation-impersonate
+                disabled={startingSession}
+                onClick={() => void impersonate(delegation)}
+              >
+                {labels.impersonateLabel}
+              </button>
+            ) : undefined,
           }))}
           labels={labels}
           locale={locale}
@@ -328,6 +374,8 @@ export default function DelegationTab({
           isOpen
           delegation={drawer.delegation}
           candidates={availableCandidates}
+          candidatesLoading={candidatesLoading}
+          candidatesError={Boolean(candidatesError)}
           labels={labels}
           locale={locale}
           today={today}

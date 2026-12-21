@@ -49,6 +49,8 @@ type DelegationDrawerProps = {
   today: string
   userName: string
   candidates: DelegateCandidate[]
+  candidatesLoading: boolean
+  candidatesError: boolean
   delegation?: DelegationRow | null
 }
 
@@ -80,6 +82,8 @@ const openDatePicker = (input: HTMLInputElement) => {
 type DelegateComboboxProps = {
   labels: Required<DelegationLabels>
   candidates: DelegateCandidate[]
+  loading: boolean
+  error: boolean
   selected: DelegateCandidate | undefined
   readOnlyName?: string
   onSelect: (userId: string) => void
@@ -90,6 +94,8 @@ type DelegateComboboxProps = {
 function DelegateCombobox({
   labels,
   candidates,
+  loading,
+  error,
   selected,
   readOnlyName,
   onSelect,
@@ -143,7 +149,10 @@ function DelegateCombobox({
             aria-label={labels.delegateFieldLabel}
             placeholder={labels.delegatePlaceholder}
             value={query}
-            disabled={candidates.length === 0}
+            // Only a settled, genuinely empty list disables the field: while
+            // loading (or after an error) the user can already type, and the
+            // options arrive filtered as soon as the query settles.
+            disabled={!loading && !error && candidates.length === 0}
             onFocus={() => setOpen(true)}
             onBlur={() => setOpen(false)}
             onChange={(event) => {
@@ -154,8 +163,14 @@ function DelegateCombobox({
         )}
       </div>
 
-      {candidates.length === 0 && !chipName && (
+      {!loading && !error && candidates.length === 0 && !chipName && (
         <p data-fs-delegation-field-hint>{labels.noCandidatesMessage}</p>
+      )}
+
+      {error && !chipName && (
+        <p data-fs-delegation-error role="alert">
+          {labels.candidatesErrorMessage}
+        </p>
       )}
 
       {open && !chipName && filtered.length > 0 && (
@@ -209,6 +224,8 @@ export const DelegationDrawer = ({
   today,
   userName,
   candidates,
+  candidatesLoading,
+  candidatesError,
   delegation,
 }: DelegationDrawerProps) => {
   const { fade, fadeOut } = useFadeEffect()
@@ -389,6 +406,8 @@ export const DelegationDrawer = ({
                 <DelegateCombobox
                   labels={labels}
                   candidates={candidates}
+                  loading={candidatesLoading}
+                  error={candidatesError}
                   selected={selectedCandidate}
                   readOnlyName={mode === 'edit' ? delegateName : undefined}
                   onSelect={(userId) => {

@@ -101,6 +101,11 @@
       "title": "Remove Label",
       "default": "Remove"
     },
+    "impersonateLabel": {
+      "type": "string",
+      "title": "Impersonate Label",
+      "default": "Impersonate"
+    },
     "emptyMessage": {
       "type": "string",
       "title": "Empty Message",
@@ -265,6 +270,11 @@
       "type": "string",
       "title": "No Candidates Message",
       "default": "There are no users available to be added."
+    },
+    "candidatesErrorMessage": {
+      "type": "string",
+      "title": "Candidates Error Message",
+      "default": "We could not load the users. Please try again."
     },
     "removeSelectedAria": {
       "type": "string",
