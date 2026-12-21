@@ -524,6 +524,76 @@ export async function resolveInferredLocation(args: {
   }
 }
 
+export type InferredLocationDebug = {
+  outcome: InferenceOutcome | 'flagOff'
+  enabled: boolean
+  deliveryPromiseEnabled: boolean
+  mandatory: boolean
+  defaultPostalCode: boolean
+  sessionPostalCode: boolean
+  b2b: boolean
+  countryHeader: string | null
+  postalHeaderPresent: boolean
+  postalHeaderLength: number | null
+  postalHeaderFiveDigits: boolean
+  headerMatch: HeaderMatch | null
+  result?: {
+    city: boolean
+    locationKey: boolean
+    postalCode: boolean
+    segmentZipCode: boolean
+    unchanged: boolean
+  }
+}
+
+/**
+ * Temporary diagnostics for the inferred-location investigation. No postal
+ * code, city, IP or cookie value is part of the payload.
+ */
+export function describeInferredLocation(args: {
+  headers: GraphqlContext['headers'] | undefined
+  discoveryConfig: Record<string, unknown> | undefined
+  session: { postalCode: string; country: string; b2b?: unknown }
+  unitId?: unknown
+  location: InferredLocation | null
+}): InferredLocationDebug {
+  const { headers, discoveryConfig, session, unitId, location } = args
+  const countryHeader = headers?.['cloudfront-viewer-country']
+  const postalHeader = headers?.['cloudfront-viewer-postal-code']
+  const isB2b =
+    (typeof session.b2b === 'object' && session.b2b !== null) ||
+    firstNonBlank(unitId) !== ''
+
+  return {
+    outcome: location?.outcome ?? 'flagOff',
+    enabled:
+      readConfig(
+        discoveryConfig,
+        'deliveryPromise',
+        'inferredLocation',
+        'enabled'
+      ) === true,
+    deliveryPromiseEnabled: isDeliveryPromiseEnabled(discoveryConfig),
+    mandatory: Boolean(
+      readConfig(discoveryConfig, 'deliveryPromise', 'mandatory')
+    ),
+    defaultPostalCode:
+      firstNonBlank(readConfig(discoveryConfig, 'session', 'postalCode')) !==
+      '',
+    sessionPostalCode: firstNonBlank(session.postalCode) !== '',
+    b2b: isB2b,
+    countryHeader:
+      typeof countryHeader === 'string' ? countryHeader.slice(0, 8) : null,
+    postalHeaderPresent:
+      typeof postalHeader === 'string' && postalHeader !== '',
+    postalHeaderLength:
+      typeof postalHeader === 'string' ? postalHeader.length : null,
+    postalHeaderFiveDigits:
+      typeof postalHeader === 'string' && /^\d{5}$/.test(postalHeader),
+    headerMatch: location?.header ?? null,
+  }
+}
+
 export const INFERENCE_REPORT_RATE = 0.1
 
 /**

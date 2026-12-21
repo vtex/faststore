@@ -26,6 +26,7 @@ import {
   buildMarketingData,
   buildPersonFromProfile,
   buildSessionSearchParams,
+  describeInferredLocation,
   firstNonBlank,
   getPreciseLocationData,
   isDeliveryPromiseEnabled,
@@ -228,8 +229,9 @@ const resolveSeller = async ({
 export const validateSession = async (
   _: any,
   { session: oldSession, search }: MutationValidateSessionArgs,
-  { clients, headers, account, storage, discoveryConfig }: GraphqlContext
+  context: GraphqlContext
 ): Promise<StoreSession | null> => {
+  const { clients, headers, account, storage, discoveryConfig } = context
   const clientChannel = ChannelMarshal.parse(oldSession.channel ?? '')
   const incomingSalesChannelSource = salesChannelSourceOf(oldSession.channel, {
     localizationEnabled: isLocalizationEnabled(discoveryConfig),
@@ -279,6 +281,14 @@ export const validateSession = async (
   if (inferredLocation) {
     reportInferredLocation(inferredLocation)
   }
+
+  const inferredDebug = describeInferredLocation({
+    headers,
+    discoveryConfig,
+    session: { postalCode, country, b2b: oldSession.b2b },
+    unitId,
+    location: inferredLocation,
+  })
 
   // An applied inference gives Session Manager and the seller lookup the
   // synthetic CEP, and the session only its city, kept even if Session
@@ -405,12 +415,21 @@ export const validateSession = async (
   }
 
   // A session persisted before `locationKey` existed compares as `null`
-  if (
-    deepEquals(
-      { ...oldSession, locationKey: oldSession.locationKey ?? null },
-      newSession
-    )
-  ) {
+  const unchanged = deepEquals(
+    { ...oldSession, locationKey: oldSession.locationKey ?? null },
+    newSession
+  )
+
+  inferredDebug.result = {
+    city: Boolean(newSession.city),
+    locationKey: Boolean(newSession.locationKey),
+    postalCode: Boolean(newSession.postalCode),
+    segmentZipCode: Boolean(segmentShipping['zip-code']),
+    unchanged,
+  }
+  context.inferredLocationDebug = inferredDebug
+
+  if (unchanged) {
     return null
   }
 

@@ -395,6 +395,21 @@ const handler: NextApiHandler = async (request, response) => {
       { headers: request.headers, v: value }
     )
 
+    if (extensions.inferredLocationDebug !== undefined) {
+      const debug = JSON.stringify({
+        host: request.headers.host ?? null,
+        ...(extensions.inferredLocationDebug as Record<string, unknown>),
+      })
+      console.warn('[faststore.inferredLocation.debug]', debug)
+      response.setHeader('x-faststore-inferred-debug', debug)
+      const outcome = (
+        extensions.inferredLocationDebug as { outcome?: unknown }
+      )?.outcome
+      if (typeof outcome === 'string') {
+        response.setHeader('x-faststore-inferred-location', outcome)
+      }
+    }
+
     const hasErrors = Array.isArray(errors) && errors.length > 0
 
     if (hasErrors) {

@@ -19,7 +19,10 @@ import typeDefs from './typeDefs'
 import type { Channel } from './utils/channel'
 import ChannelMarshal from './utils/channel'
 import { isLocationOutsideCacheKey } from './utils/locationKey'
-import { isDeliveryPromiseEnabled } from './utils/validateSessionHelpers'
+import {
+  type InferredLocationDebug,
+  isDeliveryPromiseEnabled,
+} from './utils/validateSessionHelpers'
 
 export interface GraphqlContext {
   /** Request scope ID */
@@ -70,6 +73,8 @@ export interface GraphqlContext {
    * so @faststore/core makes it private.
    */
   locationOutsideCacheKey?: boolean
+  /** Temporary diagnostics for the inferred-location investigation. */
+  inferredLocationDebug?: InferredLocationDebug
 }
 
 export const GraphqlVtexContextFactory = async (options: Options) => {
