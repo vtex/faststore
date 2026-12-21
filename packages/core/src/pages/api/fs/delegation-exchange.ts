@@ -5,6 +5,7 @@ import {
   buildAuthCookies,
   buildOrderFormExpiryCookies,
   isSecureRequest,
+  relayRefreshTokenCookies,
   resolveAuthCookieDomain,
 } from 'src/utils/authCookies'
 import { getIdentityBaseUrl } from 'src/utils/identityBaseUrl'
@@ -124,6 +125,8 @@ const handler: NextApiHandler<DelegationExchangeResult> = async (
       return
     }
 
+    // The exchange happens on the Identity host; any refresh token it issues
+    // must be re-scoped to the store domain like the auth cookie.
     const domain = resolveAuthCookieDomain(request)
 
     response.setHeader('Set-Cookie', [
@@ -138,6 +141,7 @@ const handler: NextApiHandler<DelegationExchangeResult> = async (
         domain,
         isSecureRequest(request)
       ),
+      ...relayRefreshTokenCookies(exchangeResponse.headers, domain),
       ...buildOrderFormExpiryCookies(request),
     ])
 

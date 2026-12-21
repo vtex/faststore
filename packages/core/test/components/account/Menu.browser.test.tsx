@@ -63,6 +63,16 @@ describe('Menu', () => {
     expect(screen.getByRole('button', { name: 'Switch' })).toBeTruthy()
   })
 
+  it('hides the Switch button during an impersonation session', () => {
+    mockUseSession.mockReturnValue({
+      b2b: { unitId: 'unit-1', actorId: 'delegate-1' },
+    })
+
+    render(<Menu accountName="Jane" items={items} />)
+
+    expect(screen.queryByRole('button', { name: 'Switch' })).toBeNull()
+  })
+
   it('mounts the OrganizationDrawer with initialView "switch" when Switch is clicked', () => {
     mockUseSession.mockReturnValue({
       b2b: { unitId: 'unit-1', customerId: 'contract-1' },

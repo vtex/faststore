@@ -9,10 +9,14 @@ import {
   type Mock,
 } from 'vitest'
 
-vi.mock('discovery.config', () => ({
-  __esModule: true,
-  default: { api: { storeId: 'test-store' }, experimental: {} },
+const mockConfig = vi.hoisted(() => ({
+  default: {
+    api: { storeId: 'test-store' },
+    experimental: { refreshToken: true } as Record<string, unknown>,
+  },
 }))
+
+vi.mock('discovery.config', () => ({ __esModule: true, ...mockConfig }))
 
 import handler from '../../../src/pages/api/fs/delegation-exchange'
 
@@ -169,6 +173,26 @@ describe('/api/fs/delegation-exchange', () => {
     expect(cookies.some((c) => c.startsWith('checkout.vtex.com=;'))).toBe(true)
     expect(res.status).toHaveBeenCalledWith(200)
     expect(res.json).toHaveBeenCalledWith({ success: true })
+  })
+
+  it('relays an upstream vid_rt re-scoped to the storefront host', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ accessToken: 'obo', expiresIn: 604800 }),
+      headers: {
+        getSetCookie: () => [
+          'vid_rt=rt-1; domain=test-store.myvtex.com; path=/api/authenticator/v1/refreshtoken/webstore; secure; httponly',
+        ],
+      },
+    } as unknown as Response)
+    const { req, res } = createReqRes()
+    await handler(req, res)
+
+    const cookies = res.setHeader.mock.calls[0][1] as string[]
+    expect(cookies.filter((cookie) => cookie.startsWith('vid_rt='))).toEqual([
+      expect.stringMatching(/; Domain=store\.example\.com$/),
+    ])
   })
 
   it.each([401, 403, 404, 500])(

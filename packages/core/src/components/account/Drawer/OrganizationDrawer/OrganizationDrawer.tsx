@@ -200,7 +200,7 @@ export const OrganizationDrawer = ({
         className: `section ${styles.section} section-organization-drawer`,
       }}
     >
-      {view === 'switch' ? (
+      {view === 'switch' && canSwitchContract ? (
         <ContractSwitcher onBack={() => setView('menu')} onClose={fadeOut} />
       ) : (
         <div data-fs-organization-drawer-menu>

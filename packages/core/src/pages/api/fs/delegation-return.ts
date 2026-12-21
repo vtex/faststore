@@ -5,6 +5,7 @@ import {
   buildAuthCookies,
   buildOrderFormExpiryCookies,
   isSecureRequest,
+  relayRefreshTokenCookies,
   resolveAuthCookieDomain,
 } from 'src/utils/authCookies'
 import { getIdentityBaseUrl } from 'src/utils/identityBaseUrl'
@@ -78,9 +79,7 @@ const handler: NextApiHandler<DelegationReturnResult> = async (
       return
     }
 
-    // CONTRACT: assumed to answer like the exchange (`accessToken`,
-    // `expiresIn`); if Identity answers with `Set-Cookie` instead, relay those
-    // headers here.
+    // Same contract as the exchange: JSON with `accessToken` and `expiresIn`.
     const payload = (await returnResponse.json()) as DelegationReturnResponse
 
     if (typeof payload.accessToken !== 'string' || !payload.accessToken) {
@@ -105,6 +104,7 @@ const handler: NextApiHandler<DelegationReturnResult> = async (
         domain,
         isSecureRequest(request)
       ),
+      ...relayRefreshTokenCookies(returnResponse.headers, domain),
       ...buildOrderFormExpiryCookies(request),
     ])
 

@@ -48,7 +48,8 @@ const Menu = ({ avatarImageUrl, accountName, items }: MenuProps) => {
   const switchLabel = navigationLabels?.switchLabel ?? 'Switch'
   const { b2b } = useSession()
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false)
-  const canSwitchContract = Boolean(b2b?.unitId)
+  // Contract switching is blocked during an impersonation session.
+  const canSwitchContract = Boolean(b2b?.unitId) && !b2b?.actorId
 
   return (
     <div className={styles.menu}>

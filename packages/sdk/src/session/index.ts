@@ -51,10 +51,10 @@ export interface B2bInfo {
   contractName: string
   organizationManager: boolean
   /** Delegate acting on behalf of this user. `null` outside an impersonation session. */
-  actorId: string | null
-  actorIdentifier: string | null
+  actorId?: string | null
+  actorIdentifier?: string | null
   /** Kind of actor, e.g. `buyer-delegate`. */
-  actType: string | null
+  actType?: string | null
 }
 
 export interface Session {

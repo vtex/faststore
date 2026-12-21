@@ -270,6 +270,29 @@ describe('OrganizationDrawer', () => {
     expect(screen.getByTestId('contract-switcher')).toBeInTheDocument()
   })
 
+  it('does not open the switcher during an impersonation session', () => {
+    mockUseSession.mockReturnValue({
+      b2b: {
+        unitId: 'unit-1',
+        customerId: 'contract-1',
+        actorId: 'delegate-1',
+      },
+      person: null,
+    })
+
+    render(
+      <OrganizationDrawer
+        isOpen
+        closeDrawer={vi.fn()}
+        isB2BBuyer
+        initialView="switch"
+      />
+    )
+
+    expect(screen.queryByTestId('contract-switcher')).toBeNull()
+    expect(screen.queryByRole('button', { name: /change/i })).toBeNull()
+  })
+
   it('shows the default-contract star in the header when the active contract is the unit default', () => {
     mockUseAvailableContracts.mockReturnValue({
       contracts: [
