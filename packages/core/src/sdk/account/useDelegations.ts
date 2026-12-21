@@ -96,13 +96,17 @@ export const useDelegations = () => {
 
 /** Users of the buyer's organization who can be elected as Delegate. */
 export const useDelegateCandidates = (enabled: boolean) => {
-  const { data } = useQuery<ListDelegateCandidatesQueryQuery>(
+  const { data, error } = useQuery<ListDelegateCandidatesQueryQuery>(
     ListDelegateCandidatesQuery,
     {},
     { doNotRun: !enabled, dedupingInterval: 0 }
   )
 
-  return { candidates: data?.listDelegateCandidates ?? [] }
+  return {
+    candidates: data?.listDelegateCandidates ?? [],
+    loading: enabled && !data && !error,
+    error: error ?? null,
+  }
 }
 
 /** Whether the user about to be elected holds fewer roles than the buyer. */

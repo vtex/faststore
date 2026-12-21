@@ -54,6 +54,7 @@ export type DelegationLabels = {
   endBeforeStartError?: string
   endInPastError?: string
   noCandidatesMessage?: string
+  candidatesErrorMessage?: string
   removeSelectedAria?: string
   addedToast?: string
   updatedToast?: string
@@ -114,6 +115,7 @@ export const defaultDelegationLabels: Required<DelegationLabels> = {
   endBeforeStartError: 'The end date cannot be earlier than the start date.',
   endInPastError: 'The end date cannot be in the past.',
   noCandidatesMessage: 'There are no users available to be added.',
+  candidatesErrorMessage: 'We could not load the users. Please try again.',
   removeSelectedAria: 'Remove selected user',
   addedToast: 'Delegate added successfully',
   updatedToast: 'Delegation updated successfully',

@@ -271,6 +271,11 @@
       "title": "No Candidates Message",
       "default": "There are no users available to be added."
     },
+    "candidatesErrorMessage": {
+      "type": "string",
+      "title": "Candidates Error Message",
+      "default": "We could not load the users. Please try again."
+    },
     "removeSelectedAria": {
       "type": "string",
       "title": "Remove Selected Aria",

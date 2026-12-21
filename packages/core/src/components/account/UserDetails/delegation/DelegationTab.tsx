@@ -226,7 +226,11 @@ export default function DelegationTab({
   const { startSession, loading: startingSession } = useDelegatedSession()
 
   const { delegations, actingFor, loading, error, refresh } = useDelegations()
-  const { candidates } = useDelegateCandidates(drawer?.mode === 'add')
+  const {
+    candidates,
+    loading: candidatesLoading,
+    error: candidatesError,
+  } = useDelegateCandidates(drawer?.mode === 'add')
 
   const removeDelegation = async (delegation: DelegationRow) => {
     if (removing.current) {
@@ -370,6 +374,8 @@ export default function DelegationTab({
           isOpen
           delegation={drawer.delegation}
           candidates={availableCandidates}
+          candidatesLoading={candidatesLoading}
+          candidatesError={Boolean(candidatesError)}
           labels={labels}
           locale={locale}
           today={today}

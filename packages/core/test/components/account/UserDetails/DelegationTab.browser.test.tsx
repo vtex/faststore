@@ -762,6 +762,47 @@ describe('DelegationTab', () => {
       expect(refresh).not.toHaveBeenCalled()
     })
 
+    it('lets the user type while the candidates are still loading', () => {
+      mockUseDelegateCandidates.mockReturnValue({
+        candidates: [],
+        loading: true,
+        error: null,
+      })
+
+      renderTab()
+      openAdd()
+
+      const input = screen.getByRole('combobox')
+
+      expect(input).toBeEnabled()
+      expect(
+        screen.queryByText('There are no users available to be added.')
+      ).not.toBeInTheDocument()
+
+      fireEvent.change(input, { target: { value: 'cp' } })
+
+      expect(input).toHaveValue('cp')
+    })
+
+    it('shows an error and keeps the search input enabled when candidates fail to load', () => {
+      mockUseDelegateCandidates.mockReturnValue({
+        candidates: [],
+        loading: false,
+        error: new Error('identity down'),
+      })
+
+      renderTab()
+      openAdd()
+
+      expect(
+        screen.getByText('We could not load the users. Please try again.')
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText('There are no users available to be added.')
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('combobox')).toBeEnabled()
+    })
+
     it('explains when nobody is left to be added', () => {
       mockUseDelegateCandidates.mockReturnValue({
         candidates: [],
