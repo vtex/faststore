@@ -11,6 +11,7 @@ import {
   inferPostalCode,
   matchHeaderToPostalCode,
 } from './inferredLocation'
+import { fallbackForInferredPostalCode } from './inferredLocationFallback'
 import { OTELLogger } from '../../../observability/telemetry'
 
 export async function getPreciseLocationData(
@@ -514,6 +515,30 @@ export async function resolveInferredLocation(args: {
   }
 
   if (lookup.status === 'notRecognized') {
+    const fallbackPostalCode = fallbackForInferredPostalCode(
+      inferred.postalCode
+    )
+
+    if (fallbackPostalCode) {
+      const fallbackLookup = await lookupPostalCode(
+        clients,
+        session.country,
+        fallbackPostalCode
+      )
+
+      if (fallbackLookup.status === 'failed') {
+        return done('lookupFailed')
+      }
+
+      if (fallbackLookup.status === 'recognized') {
+        return {
+          outcome: 'applied',
+          postalCode: fallbackPostalCode,
+          city: fallbackLookup.city,
+        }
+      }
+    }
+
     return done('notRecognized')
   }
 

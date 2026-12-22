@@ -1050,6 +1050,88 @@ describe('resolveInferredLocation', () => {
 
     expect(result).toEqual({ outcome: 'notRecognized' })
   })
+
+  it('uses the fallback CEP when Checkout does not recognize <prefix>-000', async () => {
+    const address = vi.fn(async ({ postalCode }) =>
+      postalCode === '29010-001' ? { city: 'Vitória' } : { city: '' }
+    )
+    const { result } = await run({
+      headers: {
+        ...headers,
+        'cloudfront-viewer-postal-code': '29010',
+      },
+      address,
+    })
+
+    expect(result).toEqual({
+      outcome: 'applied',
+      postalCode: '29010-001',
+      city: 'Vitória',
+    })
+    expect(address).toHaveBeenNthCalledWith(1, {
+      postalCode: '29010-000',
+      country: 'BRA',
+    })
+    expect(address).toHaveBeenNthCalledWith(2, {
+      postalCode: '29010-001',
+      country: 'BRA',
+    })
+  })
+
+  it('reports lookupFailed when the fallback lookup fails', async () => {
+    const address = vi
+      .fn()
+      .mockResolvedValueOnce({ city: '' })
+      .mockRejectedValueOnce(new Error('down'))
+    const { result } = await run({
+      headers: {
+        ...headers,
+        'cloudfront-viewer-postal-code': '29010',
+      },
+      address,
+    })
+
+    expect(result).toEqual({ outcome: 'lookupFailed' })
+    expect(address).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports notRecognized when the fallback is not recognized either', async () => {
+    const address = vi.fn().mockResolvedValue({ city: '' })
+    const { result } = await run({
+      headers: {
+        ...headers,
+        'cloudfront-viewer-postal-code': '29010',
+      },
+      address,
+    })
+
+    expect(result).toEqual({ outcome: 'notRecognized' })
+    expect(address).toHaveBeenCalledTimes(2)
+  })
+
+  it('remembers the fallback outcome between validations', async () => {
+    const address = vi.fn(async ({ postalCode }) =>
+      postalCode === '29010-001' ? { city: 'Vitória' } : { city: '' }
+    )
+    const overrides = {
+      headers: {
+        ...headers,
+        'cloudfront-viewer-postal-code': '29010',
+      },
+      address,
+    }
+
+    const first = await run(overrides)
+    const second = await run(overrides)
+
+    expect(first.result).toEqual({
+      outcome: 'applied',
+      postalCode: '29010-001',
+      city: 'Vitória',
+    })
+    expect(second.result).toEqual(first.result)
+    expect(address).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('reportInferredLocation', () => {
