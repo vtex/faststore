@@ -23,12 +23,17 @@ export const withBasePath = (basepath: string) => {
    */
   const getCorePackagePath = () => {
     try {
+      // createRequire needs a file path to anchor the lookup. The file itself does
+      // not need to exist.
       return path.dirname(
         createRequire(path.resolve(basepath, 'noop.js')).resolve(
           '@faststore/core'
         )
       )
-    } catch {
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') {
+        throw err
+      }
       return path.dirname(
         fileURLToPath(import.meta.resolve('@faststore/core', import.meta.url))
       )

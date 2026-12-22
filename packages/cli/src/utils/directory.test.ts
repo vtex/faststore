@@ -197,6 +197,20 @@ describe('withBasePath as an arbitrary dir', () => {
         rmSync(storeDir, { recursive: true, force: true })
       }
     })
+
+    it('falls back to the @faststore/core resolved from the cli', () => {
+      const storeDir = mkdtempSync(path.join(tmpdir(), 'faststore-store-'))
+
+      try {
+        const { coreDir } = withBasePath(storeDir)
+
+        const resolvedPath = path.dirname(require.resolve('@faststore/core'))
+
+        expect(pathsToMatch(coreDir, resolvedPath)).toBe(true)
+      } finally {
+        rmSync(storeDir, { recursive: true, force: true })
+      }
+    })
   })
 
   describe('tmpDir', () => {
