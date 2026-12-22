@@ -11,7 +11,9 @@ Com uma linha sem preço, o minicart somava zero e mostrava `Subtotal` e `Total`
 
 ## Decision
 
-O Try again também existe no minicart, quando a linha tem `available: false` e `reasonKey` é `PRICE_REQUEST_FAILED`. Uma linha com `PRICE_REQUIRES_LOGIN` mostra só a frase.
+O Try again também existe no minicart, quando a linha tem `available: false` e `reasonKey` é `PRICE_REQUEST_FAILED`. Uma linha com `PRICE_REQUIRES_LOGIN` mostra a frase e o botão `Sign in`, que leva a `/login?returnUrl=...` com a página atual; ela não oferece Try again.
+
+A frase de falha na request é `Price temporarily unavailable`.
 
 O clique pede uma nova validação do carrinho, a mesma que o `cartStore` já faz quando a sessão muda. O preço lido para decidir o resultado é o que a resposta traz; quando a resposta é `null`, o carrinho já estava válido e a linha conserva o estado que tinha. O resultado passa pelo mock local, então `request-error` conta como falha.
 
