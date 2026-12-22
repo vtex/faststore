@@ -3,6 +3,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('next/router', () => ({
+  useRouter: () => ({
+    asPath: '/headphone/p',
+    locale: 'en-US',
+    defaultLocale: 'en-US',
+  }),
+}))
+
 vi.mock('src/sdk/product/useFormattedPrice', () => ({
   useFormattedPrice: (price: number) => `R$ ${price}`,
   usePriceFormatter: () => (price: number) => `R$ ${price}`,
@@ -118,6 +126,13 @@ describe('CartItem price notice', () => {
     expect(
       screen.queryByRole('button', { name: /Try again/ })
     ).not.toBeInTheDocument()
+    const signIn = screen.getByRole('link', { name: 'Sign in' })
+    expect(signIn).toHaveAttribute(
+      'href',
+      expect.stringContaining('/login?returnUrl=')
+    )
+    expect(signIn).toHaveAttribute('data-fs-button-variant', 'secondary')
+    expect(signIn).toHaveAttribute('data-fs-button-size', 'small')
   })
 
   it('asks for the cart price again from the notice', async () => {
@@ -125,6 +140,12 @@ describe('CartItem price notice', () => {
 
     renderItem({ available: false, reasonKey: 'PRICE_REQUEST_FAILED' })
 
+    expect(
+      screen.getByText('Price temporarily unavailable')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Sign in' })
+    ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
     expect(retryCartPrice).toHaveBeenCalledWith('sku-1')

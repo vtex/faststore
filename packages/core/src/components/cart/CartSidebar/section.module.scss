@@ -13,6 +13,7 @@
     @include meta.load-css("~@faststore/ui/src/components/molecules/Modal/styles.scss");
     @include meta.load-css("~@faststore/ui/src/components/molecules/CartItem/styles.scss");
     @include meta.load-css("~@faststore/ui/src/components/molecules/Gift/styles.scss");
+    @include meta.load-css("~@faststore/ui/src/components/molecules/LinkButton/styles.scss");
     @include meta.load-css("~@faststore/ui/src/components/molecules/QuantitySelector/styles.scss");
     @include meta.load-css("~@faststore/ui/src/components/molecules/OrderSummary/styles.scss");
     @include meta.load-css("~@faststore/ui/src/components/molecules/ProductPrice/styles.scss");
