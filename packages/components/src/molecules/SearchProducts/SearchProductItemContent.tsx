@@ -51,12 +51,14 @@ const SearchProductItemContent = forwardRef<
     return (
       <>
         <p data-fs-search-product-item-title>{title}</p>
-        <ProductPrice
-          data-fs-search-product-item-prices
-          listPrice={price.listPrice}
-          value={price.value}
-          formatter={price.formatter}
-        />
+        {price.value !== 0 && (
+          <ProductPrice
+            data-fs-search-product-item-prices
+            listPrice={price.listPrice}
+            value={price.value}
+            formatter={price.formatter}
+          />
+        )}
       </>
     )
   }, [price.formatter, price.listPrice, price.value, title])

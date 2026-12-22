@@ -154,7 +154,7 @@ describe('SearchProductItem discovery price', () => {
     expect(buyOnClick).not.toHaveBeenCalled()
   })
 
-  it('shows a zero available price', () => {
+  it('keeps the price block empty for a zero price, as before the phrase work', () => {
     renderItem(
       product({
         lowPrice: 0,
@@ -164,14 +164,18 @@ describe('SearchProductItem discovery price', () => {
       })
     )
 
-    expect(screen.getByTestId('price')).toHaveTextContent('R$ 0')
+    expect(screen.queryByTestId('price')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('list-price')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Sign in to see the price')
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Calculating')).not.toBeInTheDocument()
     expect(
       screen.getByRole('button', {
         name: 'Add product to cart',
         hidden: true,
       })
     ).toBeEnabled()
-    expect(screen.queryByText('Calculating')).not.toBeInTheDocument()
   })
 
   it('shows the out-of-stock badge and hides the add button', () => {
