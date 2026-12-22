@@ -188,10 +188,9 @@ function CartSidebar({
   const { fadeOut } = useFadeEffect()
   const { sendViewCartEvent } = useViewCartEvent()
 
-  const isEmpty = useMemo(
-    () => items.length === 0 && gifts.length === 0,
-    [items, gifts]
-  )
+  // A gift-only cart keeps the empty state it always had. Gifts only appear
+  // beside a purchased item.
+  const isEmpty = useMemo(() => items.length === 0, [items])
 
   // The mini cart shelf does not mount until the cart has at least one item,
   // so empty carts never fetch — including context-agnostic campaigns. The

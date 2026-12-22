@@ -177,6 +177,27 @@ describe('CartSidebar recommendation shelf gate', () => {
     expect(queryByTestId('OrderSummary')).toBeNull()
   })
 
+  it('keeps the empty state for a gift-only cart, as before the gift split', () => {
+    useCart.mockReturnValue({
+      items: [],
+      gifts: [{ ...cartItem, price: 0, isGift: true }],
+      totalItems: 0,
+      isValidating: false,
+      subTotal: 0,
+      total: 0,
+      subTotalWithTaxes: 0,
+      totalWithTaxes: 0,
+    })
+
+    const { queryByTestId } = render(
+      <CartSidebar {...sidebarProps} recommendations={enabledRecommendations} />
+    )
+
+    expect(queryByTestId('EmptyCart')).toBeTruthy()
+    expect(queryByTestId('OrderSummary')).toBeNull()
+    expect(queryByTestId('CartRecommendationShelf')).toBeNull()
+  })
+
   it('renders the shelf before OrderSummary when the cart has items', () => {
     const { getByTestId } = render(
       <CartSidebar {...sidebarProps} recommendations={enabledRecommendations} />
