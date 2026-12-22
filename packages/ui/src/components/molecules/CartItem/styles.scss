@@ -33,7 +33,8 @@
 
   // Price notice
   --fs-cart-item-price-notice-text-size   : var(--fs-text-size-legend);
-  --fs-cart-item-price-notice-text-color  : var(--fs-color-text);
+  --fs-cart-item-price-notice-text-color  : var(--fs-color-text-light);
+  --fs-cart-item-price-notice-line-height : 1.4;
 
   // Unavailable price
   --fs-cart-item-price-unavailable-text-size   : var(--fs-text-size-legend);
@@ -118,8 +119,9 @@
 
   [data-fs-cart-item-price-notice] {
     width: 100%;
-    padding-inline: var(--fs-cart-item-padding);
+    padding: var(--fs-spacing-1) var(--fs-cart-item-padding) var(--fs-cart-item-padding);
     font-size: var(--fs-cart-item-price-notice-text-size);
+    line-height: var(--fs-cart-item-price-notice-line-height);
     color: var(--fs-cart-item-price-notice-text-color);
   }
 
