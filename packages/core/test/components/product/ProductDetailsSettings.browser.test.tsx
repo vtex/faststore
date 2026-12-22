@@ -167,9 +167,7 @@ describe('ProductDetailsSettings discovery price', () => {
     )
 
     expect(
-      screen.getByText(
-        "We couldn't calculate a price for this product right now."
-      )
+      screen.getByText('Price temporarily unavailable')
     ).toBeInTheDocument()
     expect(screen.queryByTestId('buy-button')).not.toBeInTheDocument()
     expect(container.querySelector('[data-fs-quantity-selector]')).toBeNull()

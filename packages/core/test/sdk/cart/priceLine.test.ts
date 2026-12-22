@@ -115,7 +115,7 @@ describe('cart price line', () => {
         },
         'R$ 10'
       )
-    ).toBe("We couldn't calculate the price right now.")
+    ).toBe('Price temporarily unavailable')
   })
 
   it('shows the generic phrase for an unknown reason', () => {

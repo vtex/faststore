@@ -8,15 +8,13 @@ import {
 } from 'src/sdk/cart/discoveryPrice'
 import {
   PRICE_REQUEST_FAILED,
+  PRICE_REQUEST_FAILED_MESSAGE,
   PRICE_REQUIRES_LOGIN,
 } from 'src/sdk/cart/priceLine'
 import {
   PRICE_CALCULATING_LABEL,
   usePriceRetry,
 } from 'src/sdk/cart/usePriceRetry'
-
-const PDP_REQUEST_FAILED =
-  "We couldn't calculate a price for this product right now."
 
 interface DiscoveryPriceMessageProps {
   priceState: DiscoveryPriceState
@@ -65,7 +63,7 @@ const DiscoveryPriceMessage = ({
   const requestFailed = priceState.reasonKey === PRICE_REQUEST_FAILED
   const requiresLogin = priceState.reasonKey === PRICE_REQUIRES_LOGIN
   const failedSentence =
-    layout === 'details' && requestFailed ? PDP_REQUEST_FAILED : text
+    layout === 'details' && requestFailed ? PRICE_REQUEST_FAILED_MESSAGE : text
   const sentence = requesting ? PRICE_CALCULATING_LABEL : failedSentence
 
   if (layout === 'details') {

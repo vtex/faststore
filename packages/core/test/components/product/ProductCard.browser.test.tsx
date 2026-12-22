@@ -127,7 +127,7 @@ describe('ProductCard discovery price', () => {
     )
 
     expect(
-      screen.getByText("We couldn't calculate the price right now.")
+      screen.getByText('Price temporarily unavailable')
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /Try again/ })

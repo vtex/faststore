@@ -38,7 +38,7 @@ describe('discovery price phrase', () => {
         'R$ 10',
         true
       )
-    ).toBe("We couldn't calculate the price right now.")
+    ).toBe('Price temporarily unavailable')
   })
 
   it('shows the generic phrase for any other reason, including an empty one', () => {

@@ -1,6 +1,6 @@
 export const PRICE_REQUIRES_LOGIN = 'PRICE_REQUIRES_LOGIN'
 export const PRICE_REQUEST_FAILED = 'PRICE_REQUEST_FAILED'
-const REQUEST_FAILED_MESSAGE = "We couldn't calculate the price right now."
+export const PRICE_REQUEST_FAILED_MESSAGE = 'Price temporarily unavailable'
 
 export interface CartPriceMessages {
   login: string
@@ -11,7 +11,7 @@ export interface CartPriceMessages {
 export const DEFAULT_CART_PRICE_MESSAGES: CartPriceMessages = {
   login: 'Sign in to see the price',
   generic: 'Calculating',
-  request: REQUEST_FAILED_MESSAGE,
+  request: PRICE_REQUEST_FAILED_MESSAGE,
 }
 
 export interface CartPriceState {
@@ -59,7 +59,7 @@ export const formatCartLinePrice = (
     }
 
     if (item.priceState?.reasonKey === PRICE_REQUEST_FAILED) {
-      return messages.request ?? REQUEST_FAILED_MESSAGE
+      return messages.request ?? PRICE_REQUEST_FAILED_MESSAGE
     }
 
     return messages.generic
