@@ -45,7 +45,8 @@ export interface CartItemProps extends HTMLAttributes<HTMLDivElement> {
    */
   onQuantityChange?: (value: number) => void
   /**
-   * Content rendered in place of the price when the price is unavailable.
+   * Content rendered under the actions row in place of the price when the
+   * price is unavailable.
    */
   unavailablePrice?: ReactNode
   /**
@@ -93,9 +94,7 @@ const CartItem = forwardRef<HTMLDivElement, CartItemProps>(function CartItem(
           useUnitMultiplier={useUnitMultiplier}
           onChange={onQuantityChange}
         />
-        {unavailablePrice ? (
-          <div data-fs-cart-item-price-unavailable>{unavailablePrice}</div>
-        ) : (
+        {!unavailablePrice && (
           <ProductPrice
             data-fs-cart-item-prices
             listPrice={price?.listPrice ? price.listPrice : 0}
@@ -104,6 +103,9 @@ const CartItem = forwardRef<HTMLDivElement, CartItemProps>(function CartItem(
           />
         )}
       </div>
+      {unavailablePrice ? (
+        <div data-fs-cart-item-price-unavailable>{unavailablePrice}</div>
+      ) : null}
       {notice ? <p data-fs-cart-item-price-notice>{notice}</p> : null}
     </article>
   )

@@ -42,7 +42,7 @@ describe('CartItem price notice', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('replaces the price with the unavailable content', () => {
+  it('replaces the price with the unavailable content under the actions', () => {
     render(
       <CartItem
         price={price}
@@ -60,6 +60,7 @@ describe('CartItem price notice', () => {
     )
 
     expect(unavailable).toHaveTextContent("We couldn't calculate it")
-    expect(actions).toContainElement(unavailable)
+    expect(actions).not.toContainElement(unavailable)
+    expect(actions?.nextElementSibling).toBe(unavailable)
   })
 })

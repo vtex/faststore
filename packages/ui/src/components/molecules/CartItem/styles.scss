@@ -36,7 +36,6 @@
   --fs-cart-item-price-notice-text-color  : var(--fs-color-text);
 
   // Unavailable price
-  --fs-cart-item-price-unavailable-max-width   : 60%;
   --fs-cart-item-price-unavailable-text-size   : var(--fs-text-size-legend);
   --fs-cart-item-price-unavailable-text-color  : var(--fs-color-text-light);
   --fs-cart-item-price-unavailable-row-gap     : var(--fs-spacing-1);
@@ -124,20 +123,22 @@
     color: var(--fs-cart-item-price-notice-text-color);
   }
 
-  // Phrase that replaces the price. The price rules do not apply here, so the
-  // sentence keeps the small, regular type of the notice.
+  // Phrase that replaces the price, on its own full-width line under the
+  // actions. The price rules do not apply here, so the sentence keeps the
+  // small, regular type of the notice.
   [data-fs-cart-item-price-unavailable] {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
     gap: var(--fs-cart-item-price-unavailable-row-gap);
-    align-items: flex-end;
-    max-width: var(--fs-cart-item-price-unavailable-max-width);
-    padding-block: var(--fs-cart-item-padding);
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: var(--fs-spacing-1) var(--fs-cart-item-padding) var(--fs-cart-item-padding);
     font-size: var(--fs-cart-item-price-unavailable-text-size);
     font-weight: var(--fs-text-weight-regular);
     line-height: var(--fs-cart-item-price-unavailable-line-height);
     color: var(--fs-cart-item-price-unavailable-text-color);
-    text-align: end;
+    text-align: start;
 
     [data-fs-button] {
       // The retry is neutral on purpose: it does not borrow the primary color.
