@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,14 +17,23 @@ export const withBasePath = (basepath: string) => {
   const getRoot = () => basepath
 
   /*
-   * This will loop from the basepath until the process.cwd() looking for node_modules/@faststore/core
-   *
-   * If it reaches process.cwd() (or /, as a safeguard), without finding it, it will throw an exception
+   * Resolves @faststore/core from the basepath first, so the store's own copy wins
+   * over one nested under @faststore/cli/node_modules. Falls back to resolving it
+   * from the CLI package when the store does not have it installed.
    */
-  const getCorePackagePath = () =>
-    path.dirname(
-      fileURLToPath(import.meta.resolve('@faststore/core', import.meta.url))
-    )
+  const getCorePackagePath = () => {
+    try {
+      return path.dirname(
+        createRequire(path.resolve(basepath, 'noop.js')).resolve(
+          '@faststore/core'
+        )
+      )
+    } catch {
+      return path.dirname(
+        fileURLToPath(import.meta.resolve('@faststore/core', import.meta.url))
+      )
+    }
+  }
 
   const customizationsDir = getRoot()
   const tmpDir = path.join(getRoot(), tmpFolderName)

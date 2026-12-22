@@ -1,3 +1,5 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { withBasePath } from './directory'
@@ -167,6 +169,33 @@ describe('withBasePath as an arbitrary dir', () => {
 
         expect(pathsToMatch(coreDirWithBase, resolvedPath)).toBe(true)
       })
+    })
+
+    it('prefers the @faststore/core installed in the store', () => {
+      const storeDir = mkdtempSync(path.join(tmpdir(), 'faststore-store-'))
+      const storeCoreDir = path.join(
+        storeDir,
+        'node_modules',
+        '@faststore',
+        'core'
+      )
+      mkdirSync(storeCoreDir, { recursive: true })
+      writeFileSync(
+        path.join(storeCoreDir, 'package.json'),
+        JSON.stringify({ name: '@faststore/core', main: 'index.js' })
+      )
+      writeFileSync(path.join(storeCoreDir, 'index.js'), '')
+
+      try {
+        const { coreDir, coreCMSDir } = withBasePath(storeDir)
+
+        expect(pathsToMatch(coreDir, storeCoreDir)).toBe(true)
+        expect(
+          pathsToMatch(coreCMSDir, path.join(storeCoreDir, 'cms', 'faststore'))
+        ).toBe(true)
+      } finally {
+        rmSync(storeDir, { recursive: true, force: true })
+      }
     })
   })
 
