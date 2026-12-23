@@ -3,7 +3,10 @@ import type { GetServerSideProps } from 'next'
 import { NextSeo } from 'next-seo'
 import type { ComponentType } from 'react'
 import { Layout } from 'src/components/account'
-import { OrderDetailsPageShell } from 'src/components/account/orders/OrderDetails'
+import {
+  OrderDetailsContent,
+  OrderDetailsPageShell,
+} from 'src/components/account/orders/OrderDetails'
 import RenderSections, {
   RenderSectionsBase,
 } from 'src/components/cms/RenderSections'
@@ -74,13 +77,13 @@ export default function OrderDetailsPage({
         >
           <BeforeSection />
           <OrderDetailsPageShell>
-            <main data-fs-order-details-content>
+            <OrderDetailsContent>
               <RenderSectionsBase
                 skipLazyLoading
                 sections={pageSections}
                 components={ACCOUNT_COMPONENTS}
               />
-            </main>
+            </OrderDetailsContent>
           </OrderDetailsPageShell>
           <AfterSection />
         </Layout>
