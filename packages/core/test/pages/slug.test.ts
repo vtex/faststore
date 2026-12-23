@@ -47,6 +47,7 @@ jest.mock('@faststore/api', () => ({
   isNotFoundError: (error: any) => error?.extensions?.type === 'NotFoundError',
 }))
 
+import storeConfig from 'discovery.config'
 import { getStaticProps } from '../../src/pages/[...slug]'
 
 const run = (slug: string[]) =>
@@ -55,6 +56,7 @@ const run = (slug: string[]) =>
 describe('[...slug] getStaticProps', () => {
   afterEach(() => {
     jest.restoreAllMocks()
+    delete storeConfig.experimental.revalidate404
   })
 
   beforeEach(() => {
@@ -71,8 +73,20 @@ describe('[...slug] getStaticProps', () => {
 
     const result = await run(['some-product-123', '646'])
 
-    expect(result).toEqual({ notFound: true })
+    expect(result).toEqual({ notFound: true, revalidate: 300 })
     expect(mockFetchServerManyProducts).not.toHaveBeenCalled()
+  })
+
+  it('revalidates the 404 with the configured window', async () => {
+    storeConfig.experimental.revalidate404 = 60
+    mockExecute.mockResolvedValue({
+      data: null,
+      errors: [{ extensions: { type: 'NotFoundError' } }],
+    })
+
+    const result = await run(['new-category'])
+
+    expect(result).toEqual({ notFound: true, revalidate: 60 })
   })
 
   it('throws without searching products on other collection errors', async () => {
