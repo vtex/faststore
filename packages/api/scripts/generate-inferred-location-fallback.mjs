@@ -181,18 +181,33 @@ async function saveCheckpoint(path, checkpoint) {
   await rename(temporary, path)
 }
 
-function renderOutput(entries) {
+function encodePrefix(prefix) {
+  return Number.parseInt(prefix, 10).toString(36).padStart(4, '0')
+}
+
+function renderOutput(entries, primaryPrefixes) {
   const lines = [...entries.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([prefix, suffix]) => `${prefix}${suffix}`)
+  const primaryLines =
+    primaryPrefixes
+      .slice()
+      .sort((a, b) => Number(a) - Number(b))
+      .map(encodePrefix)
+      .join('')
+      .match(/.{1,800}/g) ?? []
 
   return [
     '// AUTO-GENERATED. Do not edit by hand.',
     '// Candidate source: polvoazul/CEPS-Brasil release 2026-02 (MIT License).',
     '// Candidate CEPs were validated against Checkout; only prefixes whose',
-    '// <prefix>-000 lookup is not recognized are recorded here.',
+    '// <prefix>-000 lookup is not recognized are recorded in the fallback table.',
     '// Run: pnpm generate:inferred-location-fallback -- --csv <ceps.csv> --checkout-base-url <url>',
     `export const INFERRED_LOCATION_FALLBACKS = \`${lines.join('\n')}\``,
+    '',
+    '// Prefixes whose <prefix>-000 lookup is recognized by Checkout, encoded as',
+    '// four base-36 characters per prefix, sorted by numeric prefix.',
+    `export const INFERRED_LOCATION_PRIMARY_PREFIXES = \`${primaryLines.join('\n')}\``,
     '',
   ].join('\n')
 }
@@ -299,6 +314,7 @@ async function main() {
   await saveCheckpoint(checkpointPath, checkpoint)
 
   const entries = new Map()
+  const primaryPrefixes = []
   let primaryRecognized = 0
   let fallbackFound = 0
   let noFallback = 0
@@ -310,6 +326,7 @@ async function main() {
 
     if (result.primaryRecognized) {
       primaryRecognized += 1
+      primaryPrefixes.push(prefix)
     } else if (result.fallback) {
       fallbackFound += 1
       entries.set(prefix, result.fallback)
@@ -319,7 +336,7 @@ async function main() {
   }
 
   await mkdir(dirname(outPath), { recursive: true })
-  await writeFile(outPath, renderOutput(entries), 'utf8')
+  await writeFile(outPath, renderOutput(entries, primaryPrefixes), 'utf8')
 
   console.log(
     `Done: primary recognized=${primaryRecognized}; fallback found=${fallbackFound}; no fallback=${noFallback}; entries written=${entries.size} -> ${outPath}`

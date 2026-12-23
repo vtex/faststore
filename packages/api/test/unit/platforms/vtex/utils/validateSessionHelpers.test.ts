@@ -34,6 +34,7 @@ const {
   buildMarketingData,
   buildPersonFromProfile,
   buildSessionSearchParams,
+  describeInferredLocation,
   getPreciseLocationData,
   INFERENCE_REPORT_RATE,
   lookupPostalCode,
@@ -1048,7 +1049,10 @@ describe('resolveInferredLocation', () => {
       address: vi.fn().mockResolvedValue({ city: '' }),
     })
 
-    expect(result).toEqual({ outcome: 'notRecognized' })
+    expect(result).toEqual({
+      outcome: 'notRecognized',
+      fallback: 'missing',
+    })
   })
 
   it('uses the fallback CEP when Checkout does not recognize <prefix>-000', async () => {
@@ -1067,6 +1071,7 @@ describe('resolveInferredLocation', () => {
       outcome: 'applied',
       postalCode: '29010-001',
       city: 'Vitória',
+      fallback: 'applied',
     })
     expect(address).toHaveBeenNthCalledWith(1, {
       postalCode: '29010-000',
@@ -1074,6 +1079,34 @@ describe('resolveInferredLocation', () => {
     })
     expect(address).toHaveBeenNthCalledWith(2, {
       postalCode: '29010-001',
+      country: 'BRA',
+    })
+  })
+
+  it('uses a nearby valid prefix when the inferred prefix has no CEP range', async () => {
+    const address = vi.fn(async ({ postalCode }) =>
+      postalCode === '01001-000' ? { city: 'São Paulo' } : { city: '' }
+    )
+    const { result } = await run({
+      headers: {
+        ...headers,
+        'cloudfront-viewer-postal-code': '01000',
+      },
+      address,
+    })
+
+    expect(result).toEqual({
+      outcome: 'applied',
+      postalCode: '01001-000',
+      city: 'São Paulo',
+      fallback: 'applied',
+    })
+    expect(address).toHaveBeenNthCalledWith(1, {
+      postalCode: '01000-000',
+      country: 'BRA',
+    })
+    expect(address).toHaveBeenNthCalledWith(2, {
+      postalCode: '01001-000',
       country: 'BRA',
     })
   })
@@ -1091,7 +1124,10 @@ describe('resolveInferredLocation', () => {
       address,
     })
 
-    expect(result).toEqual({ outcome: 'lookupFailed' })
+    expect(result).toEqual({
+      outcome: 'lookupFailed',
+      fallback: 'lookupFailed',
+    })
     expect(address).toHaveBeenCalledTimes(2)
   })
 
@@ -1105,7 +1141,10 @@ describe('resolveInferredLocation', () => {
       address,
     })
 
-    expect(result).toEqual({ outcome: 'notRecognized' })
+    expect(result).toEqual({
+      outcome: 'notRecognized',
+      fallback: 'notRecognized',
+    })
     expect(address).toHaveBeenCalledTimes(2)
   })
 
@@ -1128,6 +1167,7 @@ describe('resolveInferredLocation', () => {
       outcome: 'applied',
       postalCode: '29010-001',
       city: 'Vitória',
+      fallback: 'applied',
     })
     expect(second.result).toEqual(first.result)
     expect(address).toHaveBeenCalledTimes(2)
@@ -1196,5 +1236,53 @@ describe('reportInferredLocation', () => {
 
     expect(line).not.toContain('01310')
     expect(line).not.toContain('São Paulo')
+  })
+})
+
+describe('describeInferredLocation', () => {
+  const config = {
+    deliveryPromise: {
+      enabled: true,
+      mandatory: false,
+      inferredLocation: { enabled: true },
+    },
+    session: { postalCode: null },
+  }
+
+  it('exposes the first five digits of the postal header, never the full value', () => {
+    const debug = describeInferredLocation({
+      headers: {
+        'cloudfront-viewer-country': 'BR',
+        'cloudfront-viewer-postal-code': '29010-001',
+      },
+      discoveryConfig: config,
+      session: { postalCode: '', country: 'BRA' },
+      location: null,
+    })
+
+    expect(debug.postalHeaderPrefix).toBe('29010')
+    expect(JSON.stringify(debug)).not.toContain('29010-001')
+  })
+
+  it('exposes the fallback outcome of the inference', () => {
+    const debug = describeInferredLocation({
+      headers: { 'cloudfront-viewer-postal-code': '29010' },
+      discoveryConfig: config,
+      session: { postalCode: '', country: 'BRA' },
+      location: { outcome: 'notRecognized', fallback: 'missing' },
+    })
+
+    expect(debug.fallbackOutcome).toBe('missing')
+  })
+
+  it('leaves the prefix absent when the header has fewer than five digits', () => {
+    const debug = describeInferredLocation({
+      headers: { 'cloudfront-viewer-postal-code': '2901' },
+      discoveryConfig: config,
+      session: { postalCode: '', country: 'BRA' },
+      location: null,
+    })
+
+    expect(debug.postalHeaderPrefix).toBeNull()
   })
 })

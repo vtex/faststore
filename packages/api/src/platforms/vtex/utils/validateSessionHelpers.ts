@@ -418,6 +418,12 @@ export type InferenceOutcome =
   | 'lookupFailed'
   | 'notRecognized'
 
+export type FallbackOutcome =
+  | 'applied'
+  | 'missing'
+  | 'notRecognized'
+  | 'lookupFailed'
+
 export type InferredLocation = {
   outcome: InferenceOutcome
   /**
@@ -428,6 +434,8 @@ export type InferredLocation = {
   /** Only for `applied`. */
   postalCode?: string
   city?: string
+  /** Set when Checkout did not recognize the inferred `<prefix>-000`. */
+  fallback?: FallbackOutcome
 }
 
 function readConfig(config: unknown, ...path: string[]): unknown {
@@ -470,8 +478,14 @@ export async function resolveInferredLocation(args: {
   const header = firstNonBlank(session.postalCode)
     ? matchHeaderToPostalCode(headers, session.country, session.postalCode)
     : undefined
-  const done = (outcome: InferenceOutcome): InferredLocation =>
-    header ? { outcome, header } : { outcome }
+  const done = (
+    outcome: InferenceOutcome,
+    fallback?: FallbackOutcome
+  ): InferredLocation => ({
+    outcome,
+    ...(header ? { header } : {}),
+    ...(fallback ? { fallback } : {}),
+  })
 
   if (!isDeliveryPromiseEnabled(discoveryConfig)) {
     return done('deliveryPromiseDisabled')
@@ -519,27 +533,30 @@ export async function resolveInferredLocation(args: {
       inferred.postalCode
     )
 
-    if (fallbackPostalCode) {
-      const fallbackLookup = await lookupPostalCode(
-        clients,
-        session.country,
-        fallbackPostalCode
-      )
+    if (!fallbackPostalCode) {
+      return done('notRecognized', 'missing')
+    }
 
-      if (fallbackLookup.status === 'failed') {
-        return done('lookupFailed')
-      }
+    const fallbackLookup = await lookupPostalCode(
+      clients,
+      session.country,
+      fallbackPostalCode
+    )
 
-      if (fallbackLookup.status === 'recognized') {
-        return {
-          outcome: 'applied',
-          postalCode: fallbackPostalCode,
-          city: fallbackLookup.city,
-        }
+    if (fallbackLookup.status === 'failed') {
+      return done('lookupFailed', 'lookupFailed')
+    }
+
+    if (fallbackLookup.status === 'recognized') {
+      return {
+        outcome: 'applied',
+        postalCode: fallbackPostalCode,
+        city: fallbackLookup.city,
+        fallback: 'applied',
       }
     }
 
-    return done('notRecognized')
+    return done('notRecognized', 'notRecognized')
   }
 
   return {
@@ -561,6 +578,8 @@ export type InferredLocationDebug = {
   postalHeaderPresent: boolean
   postalHeaderLength: number | null
   postalHeaderFiveDigits: boolean
+  postalHeaderPrefix: string | null
+  fallbackOutcome: FallbackOutcome | null
   headerMatch: HeaderMatch | null
   result?: {
     city: boolean
@@ -572,8 +591,9 @@ export type InferredLocationDebug = {
 }
 
 /**
- * Temporary diagnostics for the inferred-location investigation. No postal
- * code, city, IP or cookie value is part of the payload.
+ * Temporary diagnostics for the inferred-location investigation. No full
+ * postal code, city, IP or cookie value is part of the payload; only the
+ * five-digit prefix of the postal header is exposed to confirm the inference.
  */
 export function describeInferredLocation(args: {
   headers: GraphqlContext['headers'] | undefined
@@ -615,6 +635,11 @@ export function describeInferredLocation(args: {
       typeof postalHeader === 'string' ? postalHeader.length : null,
     postalHeaderFiveDigits:
       typeof postalHeader === 'string' && /^\d{5}$/.test(postalHeader),
+    postalHeaderPrefix:
+      typeof postalHeader === 'string' && /^\d{5}/.test(postalHeader)
+        ? postalHeader.slice(0, 5)
+        : null,
+    fallbackOutcome: location?.fallback ?? null,
     headerMatch: location?.header ?? null,
   }
 }
