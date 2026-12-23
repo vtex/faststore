@@ -43,15 +43,9 @@ jest.mock('src/server/cms/global', () => ({
 jest.mock('src/utils/dynamicContent', () => ({
   getDynamicContent: async () => ({}),
 }))
-// Virtual: the workspace package is not built in unit tests.
-jest.mock(
-  '@faststore/api',
-  () => ({
-    isNotFoundError: (error: any) =>
-      error?.extensions?.type === 'NotFoundError',
-  }),
-  { virtual: true }
-)
+jest.mock('@faststore/api', () => ({
+  isNotFoundError: (error: any) => error?.extensions?.type === 'NotFoundError',
+}))
 
 import { getStaticProps } from '../../src/pages/[...slug]'
 
