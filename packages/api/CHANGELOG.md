@@ -3,6 +3,37 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.13.0-dev.1](https://github.com/vtex/faststore/compare/v4.13.0-dev.0...v4.13.0-dev.1) (2026-12-23)
+
+### Bug Fixes
+
+- **api:** skip brand and collection lookups for multi-segment slugs ([#3643](https://github.com/vtex/faststore/issues/3643)) ([ce998cf](https://github.com/vtex/faststore/commit/ce998cf4fd7829dd7270894413d97d56c7d40f16))
+
+# [4.13.0-dev.0](https://github.com/vtex/faststore/compare/v4.12.3-dev.3...v4.13.0-dev.0) (2026-12-18)
+
+**Note:** Version bump only for package @faststore/api
+
+## [4.12.3-dev.3](https://github.com/vtex/faststore/compare/v4.12.3-dev.2...v4.12.3-dev.3) (2026-12-18)
+
+### Bug Fixes
+
+- **api:** keep browser cart when cartEtag predates vtex_session ([#3639](https://github.com/vtex/faststore/issues/3639)) ([020ad02](https://github.com/vtex/faststore/commit/020ad0236300a96d63ee00fd415a7400f634604a)), closes [#3091](https://github.com/vtex/faststore/issues/3091) [#3091](https://github.com/vtex/faststore/issues/3091) [#3091](https://github.com/vtex/faststore/issues/3091) [#3091](https://github.com/vtex/faststore/issues/3091) [#3640](https://github.com/vtex/faststore/issues/3640) [#3091](https://github.com/vtex/faststore/issues/3091) [#3091](https://github.com/vtex/faststore/issues/3091) [#3435](https://github.com/vtex/faststore/issues/3435)
+
+## [4.12.3-dev.2](https://github.com/vtex/faststore/compare/v4.12.3-dev.1...v4.12.3-dev.2) (2026-12-16)
+
+### Bug Fixes
+
+- **api:** restrict page results by segment productClusterIds with IS and: operator ([db0a8be](https://github.com/vtex/faststore/commit/db0a8be627cd84a466be22925af39c8abc7b6fb5))
+- **api:** trim segment productClusterIds before applying the and: prefix ([5097634](https://github.com/vtex/faststore/commit/50976342763c15a65d48bf521a26bbe266e349d6))
+
+## [4.12.3-dev.1](https://github.com/vtex/faststore/compare/v4.12.3-dev.0...v4.12.3-dev.1) (2026-12-15)
+
+**Note:** Version bump only for package @faststore/api
+
+## [4.12.3-dev.0](https://github.com/vtex/faststore/compare/v4.12.2...v4.12.3-dev.0) (2026-12-15)
+
+**Note:** Version bump only for package @faststore/api
+
 ## [4.12.2](https://github.com/vtex/faststore/compare/v4.12.2-dev.5...v4.12.2) (2026-12-15)
 
 **Note:** Version bump only for package @faststore/api

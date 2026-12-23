@@ -61,9 +61,8 @@ export const useProductQuery = <T extends ClientProductQueryQuery>(
   >(query, variables, {
     fallbackData,
     revalidateOnMount: true,
-    // `useQuery`'s default fetcher never settles when `request` throws, so SWR
-    // never exposes `error` (e.g. the B2B assortment 404 the PDP reacts to).
-    // This fetcher keeps the same deferral but forwards the rejection.
+    // Forwards the rejection so SWR exposes `error` (e.g. the B2B assortment
+    // 404 the PDP reacts to).
     fetcher: () => fetchProduct<T>(variables),
     // A not-found is the answer (the product is not available to this
     // shopper), not a transient failure, so it is not retried. It is matched
