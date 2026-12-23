@@ -202,6 +202,7 @@ export const getStaticProps: GetStaticProps<
 
     return {
       notFound: true,
+      revalidate: storeConfig.experimental.revalidate404 ?? 60 * 5, // 5 minutes
     }
   }
 
