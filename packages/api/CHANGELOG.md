@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.13.0-dev.1](https://github.com/vtex/faststore/compare/v4.13.0-dev.0...v4.13.0-dev.1) (2026-12-23)
+
+### Bug Fixes
+
+- **api:** skip brand and collection lookups for multi-segment slugs ([#3643](https://github.com/vtex/faststore/issues/3643)) ([ce998cf](https://github.com/vtex/faststore/commit/ce998cf4fd7829dd7270894413d97d56c7d40f16))
+
 # [4.13.0-dev.0](https://github.com/vtex/faststore/compare/v4.12.3-dev.3...v4.13.0-dev.0) (2026-12-18)
 
 **Note:** Version bump only for package @faststore/api
