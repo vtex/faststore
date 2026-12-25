@@ -111,7 +111,7 @@ function textToHtml(node: SerializedNode): string {
   const format = typeof node.format === 'number' ? node.format : 0
   const outerTag = getOuterTextTag(format)
   const innerTag = getInnerTextTag(format)
-  const text = escapeHtml(node.text)
+  const text = typeof node.text === 'string' ? escapeHtml(node.text) : ''
 
   let html = wrap(
     outerTag ?? innerTag,

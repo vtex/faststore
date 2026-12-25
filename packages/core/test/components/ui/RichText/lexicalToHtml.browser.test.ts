@@ -216,4 +216,13 @@ describe('serializedStateToHtml', () => {
   it('returns nothing for an empty document', () => {
     expect(serializedStateToHtml(toState([]))).toBe('')
   })
+
+  it('ignores text that is not a string', () => {
+    const invalid = { ...text(''), text: { value: 'x' } }
+    const state = toState([element('paragraph', [invalid, text('kept')])])
+    const html = serializedStateToHtml(state)
+
+    expect(html).not.toContain('[object Object]')
+    expect(html).toContain('kept')
+  })
 })

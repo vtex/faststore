@@ -17,15 +17,18 @@ const HTML_ENTITIES: Record<string, string> = {
   '"': '&quot;',
 }
 
-export function escapeHtml(value: unknown): string {
-  return String(value ?? '').replace(/[&<>"]/g, (char) => HTML_ENTITIES[char])
+export function escapeHtml(value: string | number): string {
+  return String(value).replace(/[&<>"]/g, (char) => HTML_ENTITIES[char])
 }
 
 /** Builds an opening tag, leaving out the attributes that have no value. */
 export function openTag(tag: string, attributes: Attributes = {}): string {
   const serialized = Object.entries(attributes)
-    .filter(([, value]) => value !== null && value !== undefined)
-    .map(([name, value]) => ` ${name}="${escapeHtml(value)}"`)
+    .map(([name, value]) =>
+      value === null || value === undefined
+        ? ''
+        : ` ${name}="${escapeHtml(value)}"`
+    )
     .join('')
 
   return `<${tag}${serialized}>`
