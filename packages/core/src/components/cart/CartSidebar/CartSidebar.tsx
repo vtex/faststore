@@ -10,6 +10,8 @@ import { Icon, useFadeEffect, useUI } from '@faststore/ui'
 import { type ReactNode, useCallback, useEffect, useMemo } from 'react'
 import type { CartRecommendationShelfProps } from '../CartRecommendationShelf'
 import { useCart } from 'src/sdk/cart'
+import PriceMockSwitch from '../PriceMockSwitch'
+import type { CartPriceMessages } from 'src/sdk/cart/priceLine'
 import { useCheckoutButton } from 'src/sdk/cart/useCheckoutButton'
 import { useSession } from 'src/sdk/session'
 
@@ -151,6 +153,7 @@ export interface CartSidebarProps {
   recommendations?: Omit<CartRecommendationShelfProps, 'taxesConfiguration'> & {
     shouldDisplayRecommendationShelf?: boolean
   }
+  priceMessages?: CartPriceMessages
 }
 
 function CartSidebar({
@@ -168,6 +171,7 @@ function CartSidebar({
   quantitySelector,
   taxesConfiguration,
   recommendations,
+  priceMessages,
 }: Readonly<CartSidebarProps>) {
   const btnProps = useCheckoutButton()
   const {
@@ -184,6 +188,8 @@ function CartSidebar({
   const { fadeOut } = useFadeEffect()
   const { sendViewCartEvent } = useViewCartEvent()
 
+  // A gift-only cart keeps the empty state it always had. Gifts only appear
+  // beside a purchased item.
   const isEmpty = useMemo(() => items.length === 0, [items])
 
   // The mini cart shelf does not mount until the cart has at least one item,
@@ -216,6 +222,7 @@ function CartSidebar({
 
   return (
     <>
+      <PriceMockSwitch />
       {displayCart && (
         <UICartSidebar
           overlayProps={{
@@ -241,6 +248,7 @@ function CartSidebar({
                     <CartItem
                       item={item}
                       taxesConfiguration={taxesConfiguration}
+                      priceMessages={priceMessages}
                       useUnitMultiplier={
                         quantitySelector?.useUnitMultiplier ?? false
                       }
