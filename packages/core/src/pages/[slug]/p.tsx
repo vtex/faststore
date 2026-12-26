@@ -219,7 +219,7 @@ function Page({
     )
   }
 
-  const { client, isValidating, clientError } = isClientOfferEnabled
+  const { client, isValidating, clientError, retryPrice } = isClientOfferEnabled
     ? (() => {
         const offer = useOffer({ skuId: product.sku })
         return {
@@ -234,6 +234,9 @@ function Page({
           // is checked, so there is no not-found to redirect on. Supporting
           // the redirect here is out of scope for now.
           clientError: undefined,
+          // The offer comes from Intelligent Search, not from the product
+          // query, so a manual price retry has no query to revalidate.
+          retryPrice: undefined,
         }
       })()
     : (() => {
@@ -244,6 +247,7 @@ function Page({
           client: productQuery.data,
           isValidating: productQuery.isValidating,
           clientError: productQuery.error,
+          retryPrice: productQuery.retryPrice,
         }
       })()
 
@@ -259,6 +263,7 @@ function Page({
       isValidating: isValidating || isLeavingForNotFound,
     },
     globalSettings,
+    retryPrice,
   } as PDPContext
 
   return (

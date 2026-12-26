@@ -1,14 +1,15 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 
 import { Skeleton as UISkeleton } from '@faststore/ui'
 import type { ProductDetailsFragment_ProductFragment } from '@generated/graphql'
 
+import DiscoveryPriceMessage from 'src/components/product/DiscoveryPriceMessage/DiscoveryPriceMessage'
 import {
-  discoveryPriceText,
   presentDiscoveryOffer,
   type DiscoveryPriceState,
 } from 'src/sdk/cart/discoveryPrice'
+import { rememberShownPrice } from 'src/sdk/cart/shownPrice'
 import { useBuyButton } from 'src/sdk/cart/useBuyButton'
 import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
 
@@ -39,6 +40,8 @@ interface ProductDetailsSettingsProps {
     message?: string
   }
   loadingLabel?: string
+  // One price request per call. Resolves to whether the price is available.
+  onRetryPrice?: () => Promise<boolean>
 }
 
 function ProductDetailsSettings({
@@ -53,7 +56,8 @@ function ProductDetailsSettings({
   taxesConfiguration,
   invalidQuantityToastLabels,
   loadingLabel,
-}: ProductDetailsSettingsProps) {
+  onRetryPrice,
+}: Readonly<ProductDetailsSettingsProps>) {
   const {
     BuyButton,
     Icon,
@@ -122,7 +126,9 @@ function ProductDetailsSettings({
       price,
       priceWithTaxes,
       priceState: (
-        product.offers.offers[0] as { priceState?: DiscoveryPriceState }
+        product.offers.offers[0] as {
+          priceState?: Exclude<DiscoveryPriceState, undefined>
+        }
       ).priceState,
     },
     {
@@ -133,29 +139,39 @@ function ProductDetailsSettings({
   const sellingPrice = taxesConfiguration?.usePriceWithTaxes
     ? presented.spotWithTaxes
     : presented.spot
+
+  useEffect(() => {
+    if (outOfStock || isValidating) {
+      return
+    }
+
+    rememberShownPrice(sku, presented.canBuy ? sellingPrice : null)
+  }, [isValidating, outOfStock, presented.canBuy, sellingPrice, sku])
+
   const listingPrice =
     (taxesConfiguration?.usePriceWithTaxes ? listPriceWithTaxes : listPrice) *
     multiplier
-
+  const hidePurchase = !outOfStock && !presented.canBuy
   const formatPrice = usePriceFormatter()
 
   let buySection: ReactNode = null
 
   if (isValidating) {
-    /* NOTE:
-       A loading skeleton had to be used to avoid a Lighthouse's
-       non-composited animation violation due to the button transitioning its
-       background color when changing from its initial disabled to active state.
-       See full explanation on commit https://git.io/JyXV5. */
+    // NOTE:
+    // A loading skeleton had to be used to avoid a Lighthouse's
+    // non-composited animation violation due to the button transitioning its
+    // background color when changing from its initial disabled to active state.
+    // See full explanation on commit https://git.io/JyXV5.
     buySection = <AddToCartLoadingSkeleton loadingLabel={loadingLabel} />
   } else if (outOfStock) {
-    // Use <OutOfStock /> here once that component is ready.
+    // The not-available button replaces the buy action while the product is
+    // out of stock.
     buySection = (
       <NotAvailableButton.Component>
         {notAvailableButtonTitle}
       </NotAvailableButton.Component>
     )
-  } else {
+  } else if (!hidePurchase) {
     buySection = (
       <BuyButton.Component
         {...BuyButton.props}
@@ -189,19 +205,23 @@ function ProductDetailsSettings({
         ) : (
           <section data-fs-product-details-values>
             <div data-fs-product-details-values-wrapper>
-              <ProductPrice.Component
-                data-fs-product-details-prices
-                value={sellingPrice}
-                listPrice={listingPrice}
-                formatter={(value, variant) =>
-                  discoveryPriceText(
-                    presented.priceState,
-                    formatPrice(value),
-                    variant
-                  )
-                }
-                {...ProductPrice.props}
-              />
+              {hidePurchase ? (
+                <DiscoveryPriceMessage
+                  priceState={presented.priceState}
+                  formatted=""
+                  layout="details"
+                  retryKey={sku}
+                  onRetry={onRetryPrice}
+                />
+              ) : (
+                <ProductPrice.Component
+                  data-fs-product-details-prices
+                  value={sellingPrice}
+                  listPrice={listingPrice}
+                  formatter={formatPrice}
+                  {...ProductPrice.props}
+                />
+              )}
 
               {taxesConfiguration?.usePriceWithTaxes && (
                 <UILabel data-fs-product-details-taxes-label>
@@ -209,35 +229,37 @@ function ProductDetailsSettings({
                 </UILabel>
               )}
             </div>
-            <QuantitySelector.Component
-              min={1}
-              max={10}
-              unitMultiplier={useUnitMultiplier ? unitMultiplier : 1}
-              useUnitMultiplier={useUnitMultiplier}
-              {...QuantitySelector.props}
-              // Dynamic props shouldn't be overridable
-              // This decision can be reviewed later if needed
-              onChange={setQuantity}
-              // TODO: we should get the Toast values from the hCMS
-              onValidateBlur={(
-                min: number,
-                maxValue: number,
-                quantity: number
-              ) => {
-                pushToast({
-                  title: invalidQuantityToastLabels?.title,
-                  message:
-                    invalidQuantityToastLabels?.message
-                      ?.replace('%{min}', min.toString())
-                      ?.replace('%{max}', maxValue.toString())
-                      ?.replace('%{quantity}', quantity.toString()) || '',
-                  status: 'INFO',
-                  icon: (
-                    <UIIcon name="CircleWavyWarning" width={30} height={30} />
-                  ),
-                })
-              }}
-            />
+            {!hidePurchase && (
+              <QuantitySelector.Component
+                min={1}
+                max={10}
+                unitMultiplier={useUnitMultiplier ? unitMultiplier : 1}
+                useUnitMultiplier={useUnitMultiplier}
+                {...QuantitySelector.props}
+                // Dynamic props shouldn't be overridable
+                // This decision can be reviewed later if needed
+                onChange={setQuantity}
+                // TODO: we should get the Toast values from the hCMS
+                onValidateBlur={(
+                  min: number,
+                  maxValue: number,
+                  quantity: number
+                ) => {
+                  pushToast({
+                    title: invalidQuantityToastLabels?.title,
+                    message:
+                      invalidQuantityToastLabels?.message
+                        ?.replace('%{min}', min.toString())
+                        ?.replace('%{max}', maxValue.toString())
+                        ?.replace('%{quantity}', quantity.toString()) || '',
+                    status: 'INFO',
+                    icon: (
+                      <UIIcon name="CircleWavyWarning" width={30} height={30} />
+                    ),
+                  })
+                }}
+              />
+            )}
           </section>
         ))}
       {skuVariants && (

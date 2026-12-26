@@ -179,6 +179,27 @@
     }
   }
 
+  &:has([data-fs-discovery-price-message]) {
+    height: auto;
+    overflow: visible;
+
+    [data-fs-product-card-content],
+    [data-fs-product-card-heading] {
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+
+  [data-fs-product-card-prices]:has([data-fs-discovery-price-message]) {
+    position: relative;
+    z-index: var(--fs-z-index-top);
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-top: var(--fs-spacing-1);
+  }
+
   [data-fs-product-card-actions] {
     z-index: var(--fs-z-index-top);
     width: fit-content;

@@ -129,6 +129,7 @@ function ProductDetails({
   const { currency } = useSession()
   const context = usePDP()
   const { product, isValidating } = context?.data
+  const retryPrice = context?.retryPrice
   const [quantity, setQuantity] = useState(1)
   const cmsData = getGlobalSettings()
   const {
@@ -271,6 +272,7 @@ function ProductDetails({
                   setQuantity={setQuantity}
                   product={product}
                   isValidating={isValidating}
+                  onRetryPrice={retryPrice}
                   taxesConfiguration={taxesConfiguration}
                   invalidQuantityToastLabels={
                     quantitySelector?.invalidQuantityToastLabels

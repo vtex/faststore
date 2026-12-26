@@ -200,7 +200,33 @@ const validateCart = async (cart: Cart): Promise<Cart | null> => {
   )
 }
 
-const [validationStore, onValidate] = createValidationStore(validateCart)
+// A completed validation carries its sequence number and the validated cart,
+// so a waiter ignores the validations that were already in flight when it asked
+// for a new one and reads the answer before the store applies it.
+let validationSeq = 0
+const validationListeners = new Set<
+  (seq: number, validated: Cart | null, error?: unknown) => void
+>()
+
+const validateCartTracked = async (cart: Cart): Promise<Cart | null> => {
+  const seq = ++validationSeq
+  let validated: Cart | null = null
+  let error: unknown
+
+  try {
+    validated = await validateCart(cart)
+
+    return validated
+  } catch (err) {
+    error = err
+
+    throw err
+  } finally {
+    validationListeners.forEach((listener) => listener(seq, validated, error))
+  }
+}
+
+const [validationStore, onValidate] = createValidationStore(validateCartTracked)
 const defaultCartStore = createCartStore<Cart>(
   storeConfig.cart,
   onValidate,
@@ -218,6 +244,54 @@ export const cartStore = {
 
     defaultCartStore.addItem(cartItem)
   },
+}
+
+/**
+ * Asks for one more cart validation and resolves to whether the price of `sku`
+ * is available in its response. The local mock applies, so a mocked failure
+ * also costs a retry.
+ */
+export const retryCartPrice = async (sku: string): Promise<boolean> => {
+  const since = validationSeq
+  const validated = await new Promise<Cart | null>((resolve, reject) => {
+    const listener = (seq: number, answer: Cart | null, error?: unknown) => {
+      if (seq <= since) {
+        return
+      }
+
+      validationListeners.delete(listener)
+
+      if (error) {
+        reject(
+          error instanceof Error
+            ? error
+            : new Error('Cart validation failed', { cause: error })
+        )
+      } else {
+        resolve(answer)
+      }
+    }
+
+    validationListeners.add(listener)
+
+    // A new value notifies the store, which queues the validation request. The
+    // session store revalidates the cart the same way.
+    cartStore.set(cartStore.read())
+  })
+
+  // `null` means the browser cart is already valid, so the store keeps the
+  // line it had.
+  const item = (validated?.items ?? cartStore.read().items).find(
+    (curr) => curr.itemOffered.sku === sku
+  )
+
+  if (!item) {
+    return true
+  }
+
+  const [presented] = applyPriceMock([item])
+
+  return presented?.priceState?.available !== false
 }
 
 export const useCart = (
