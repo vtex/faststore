@@ -9,6 +9,7 @@ import type { ComponentType } from 'react'
 
 import { gql } from '@generated'
 import type {
+  ClientProductQueryQuery,
   ServerProductQueryQuery,
   ServerProductQueryQueryVariables,
 } from '@generated/graphql'
@@ -237,8 +238,8 @@ function Page({
       })()
     : (() => {
         const productQuery = useProductQuery(product.id, {
-          product: product,
-        })
+          product,
+        } as unknown as ClientProductQueryQuery)
         return {
           client: productQuery.data,
           isValidating: productQuery.isValidating,
@@ -252,7 +253,9 @@ function Page({
     globalSectionsProp ?? {}
   const context = {
     data: {
-      ...deepmerge(server, client, { arrayMerge: overwriteMerge }),
+      ...deepmerge(server, client as Partial<typeof server>, {
+        arrayMerge: overwriteMerge,
+      }),
       isValidating: isValidating || isLeavingForNotFound,
     },
     globalSettings,

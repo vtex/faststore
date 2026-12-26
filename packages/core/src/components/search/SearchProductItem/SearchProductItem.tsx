@@ -13,9 +13,13 @@ import { type Dispatch, type SetStateAction, useMemo, useState } from 'react'
 import type { ProductSummary_ProductFragment } from '@generated/graphql'
 import type { NavbarProps } from 'src/components/sections/Navbar'
 import { Image } from 'src/components/ui/Image'
+import {
+  discoveryPriceText,
+  presentDiscoveryOffer,
+} from 'src/sdk/cart/discoveryPrice'
 import { useBuyButton } from 'src/sdk/cart/useBuyButton'
 import { useOverrideComponents } from 'src/sdk/overrides/OverrideContext'
-import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
+import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
 import { useProductLink } from 'src/sdk/product/useProductLink'
 import { sendAutocompleteClickEvent } from '../SearchDropdown'
 
@@ -84,6 +88,7 @@ function SearchProductItem({
           priceWithTaxes,
           priceToken,
           quantity: offersQuantity,
+          priceState,
         },
       ],
     },
@@ -119,6 +124,12 @@ function SearchProductItem({
     [product]
   )
 
+  const presented = presentDiscoveryOffer(
+    { price, priceWithTaxes, priceState },
+    { spot: spotPrice, spotWithTaxes: priceWithTaxes }
+  )
+  const formatPrice = usePriceFormatter()
+
   const buyProps = useBuyButton(
     {
       id,
@@ -151,9 +162,14 @@ function SearchProductItem({
       <UISearchProductItemContent
         title={name}
         price={{
-          value: spotPrice,
+          value: presented.spot,
           listPrice: listPrice,
-          formatter: useFormattedPrice,
+          formatter: (value, variant) =>
+            discoveryPriceText(
+              presented.priceState,
+              formatPrice(value),
+              variant
+            ),
         }}
         onValidateBlur={(min, max, quantity) =>
           pushToast({
@@ -173,6 +189,7 @@ function SearchProductItem({
           availability: !outOfStock,
           hasVariants,
           buyProps,
+          buyDisabled: !presented.canBuy,
           quantity,
           onChangeQuantity: setQuantity,
           max: offersQuantity,
@@ -186,7 +203,7 @@ function SearchProductItem({
 
                   <UISKUMatrixSidebar.Component
                     overlayProps={{ className: styles.section }}
-                    formatter={useFormattedPrice}
+                    formatter={formatPrice}
                     columns={quickOrderSettings?.skuMatrix.columns}
                     product={product}
                     status={(status: string | null) =>
