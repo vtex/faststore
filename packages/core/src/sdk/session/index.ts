@@ -23,9 +23,13 @@ import { createValidationStore, useStore } from '../useStore'
 import { getPostalCode } from '../userLocation/index'
 import { getInitialSession, reconcileSessionLocale } from './initialSession'
 import { RELOAD_AFTER_LOGOUT_KEY, SESSION_READY_KEY } from './storageKeys'
-import { type SessionUIKey, toSessionInput } from './toSessionInput'
+import {
+  type SessionUIKey,
+  toSessionInput,
+  toSessionVariables,
+} from './toSessionInput'
 
-export { toSessionInput } from './toSessionInput'
+export { toSessionInput, toSessionVariables } from './toSessionInput'
 
 const isReloadAfterLogoutPending = (): boolean => {
   try {
@@ -184,7 +188,7 @@ export const validateSession = async (session: Session) => {
       ValidateSessionMutation,
       ValidateSessionMutationVariables
     >(mutation, {
-      session: toSessionInput(session),
+      session: toSessionVariables(session),
       search: window.location.search,
     })
 

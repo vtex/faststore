@@ -10,7 +10,7 @@ import type {
 } from '@generated/graphql'
 import ReorderError from '../error/ReorderError/ReorderError'
 import { request } from '../graphql/request'
-import { sessionStore, toSessionInput } from '../session'
+import { sessionStore, toSessionVariables } from '../session'
 import { useLink } from '../ui/useLink'
 
 import storeConfig from '../../../discovery.config'
@@ -116,7 +116,7 @@ export const useReorder = () => {
         ValidateCartMutationMutation,
         ValidateCartMutationMutationVariables
       >(ValidateCartMutation, {
-        session: toSessionInput(sessionStore.read()),
+        session: toSessionVariables(sessionStore.read()),
         cart: {
           order: orderPayload as IStoreCart['order'],
         },
