@@ -12,11 +12,10 @@ type SelectedTagsProps = {
     status?: string[]
     dateInitial?: string
     dateFinal?: string
-    pendingMyApproval?: boolean
   }
   onClearAll: () => void
   onRemoveFilter: (
-    key: 'status' | 'dateInitial' | 'dateFinal' | 'pendingMyApproval',
+    key: 'status' | 'dateInitial' | 'dateFinal',
     value: string | boolean
   ) => void
 }
@@ -49,7 +48,7 @@ function Tags({
   const labels = resolveListOrdersLabels(labelsProp)
   const statusDisplayLabels = getStatusDisplayLabels(labels)
   const { locale } = useRouter()
-  const { dateInitial, dateFinal, status, pendingMyApproval } = filters
+  const { dateInitial, dateFinal, status } = filters
 
   const formattedDateInitial = dateInitial
     ? formatFilterDate(dateInitial, locale)
@@ -91,21 +90,8 @@ function Tags({
     </div>
   ))
 
-  const pendingMyApprovalTag = pendingMyApproval && (
-    <div key="pending-approval" data-fs-list-orders-selected-tag>
-      <span>{labels.pendingApprovalLabel}</span>
-      <button
-        data-fs-list-orders-selected-tag-clear
-        onClick={() => onRemoveFilter('pendingMyApproval', pendingMyApproval)}
-      >
-        &times;
-      </button>
-    </div>
-  )
-
   return (
     <>
-      {pendingMyApprovalTag}
       {dateTag}
       {statusTags}
     </>
@@ -121,10 +107,7 @@ function SelectedTags({
   const labels = resolveListOrdersLabels(labelsProp)
   const hasFilters = Object.entries(filters).some(
     ([key, values]) =>
-      (key === 'status' ||
-        key === 'dateInitial' ||
-        key === 'dateFinal' ||
-        key === 'pendingMyApproval') &&
+      (key === 'status' || key === 'dateInitial' || key === 'dateFinal') &&
       values &&
       (Array.isArray(values) ? values.length > 0 : true)
   )

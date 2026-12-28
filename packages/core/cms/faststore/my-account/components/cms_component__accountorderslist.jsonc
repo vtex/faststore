@@ -56,11 +56,6 @@
       "title": "Delivery By Label",
       "default": "Delivery by"
     },
-    "pendingApprovalLabel": {
-      "type": "string",
-      "title": "Pending Approval Label",
-      "default": "Pending my approval"
-    },
     "statusFilterLabel": {
       "type": "string",
       "title": "Status Filter Label",

@@ -12,7 +12,6 @@ export type ListOrdersSectionLabels = {
   startShoppingLabel?: string
   placedOnLabel?: string
   deliveryByLabel?: string
-  pendingApprovalLabel?: string
   statusFilterLabel?: string
   orderDateFilterLabel?: string
   paginationOfLabel?: string
@@ -51,7 +50,6 @@ export const defaultListOrdersLabels: Required<ListOrdersSectionLabels> = {
   startShoppingLabel: 'Start shopping',
   placedOnLabel: 'Placed on',
   deliveryByLabel: 'Delivery by',
-  pendingApprovalLabel: 'Pending my approval',
   statusFilterLabel: 'Status',
   orderDateFilterLabel: 'Order Date',
   paginationOfLabel: 'of',
