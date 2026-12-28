@@ -906,7 +906,44 @@ describe('Query.accountProfile', () => {
 
       expect(consoleError).toHaveBeenCalledWith(
         'Error while getting contract data.',
-        { name: 'FastStoreError', type: 'UnknownError', status: 500 }
+        expect.objectContaining({
+          name: 'FastStoreError',
+          type: 'UnknownError',
+          status: 500,
+        })
+      )
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain(MARKER)
+    } finally {
+      consoleError.mockRestore()
+    }
+  })
+
+  it('logs the system error code when Master Data is unreachable', async () => {
+    const MARKER = 'piimarker7f3a'
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { ctx, getContractById, sessionMock } = makeRepCtx({
+      customerId: `contract-${MARKER}`,
+    })
+    sessionMock.mockResolvedValue({
+      namespaces: { profile: null, authentication: null, shopper: null },
+    })
+    // Node's native fetch rejects with `TypeError: fetch failed` and keeps the
+    // system code on `cause`.
+    getContractById.mockRejectedValue(
+      Object.assign(new TypeError('fetch failed'), {
+        cause: {
+          code: 'ECONNREFUSED',
+          message: `connect ECONNREFUSED for contract-${MARKER}`,
+        },
+      })
+    )
+
+    try {
+      await accountProfile(null, null, ctx)
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error while getting contract data.',
+        expect.objectContaining({ name: 'TypeError', code: 'ECONNREFUSED' })
       )
       expect(JSON.stringify(consoleError.mock.calls)).not.toContain(MARKER)
     } finally {

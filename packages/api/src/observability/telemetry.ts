@@ -82,12 +82,12 @@ type ResolverErrorSummary = {
 const ERROR_CODE = /^[A-Z0-9_]+$/
 
 /**
- * What a resolver failure may log: the error's name, its FastStore type and
- * HTTP status, its system error code, and the stack frames. The message is left out because client
- * errors carry the upstream response body there (see `fetchAPI`), which can
- * echo customer data.
+ * What a failure may log: the error's name, its FastStore type and HTTP
+ * status, its system error code, and the stack frames. The message is left
+ * out because client errors carry the upstream response body there (see
+ * `fetchAPI`), which can echo customer data.
  */
-function summarizeResolverError(error: unknown): ResolverErrorSummary {
+export function summarizeError(error: unknown): ResolverErrorSummary {
   if (typeof error !== 'object' || error === null) {
     return { name: typeof error }
   }
@@ -163,7 +163,7 @@ function recordResolverError(
   span: OTELAPI.Span,
   resolverName: string
 ): never {
-  const summary = summarizeResolverError(error)
+  const summary = summarizeError(error)
   const reason = summary.status ?? summary.code
   const label =
     reason === undefined ? summary.name : `${summary.name} (${reason})`

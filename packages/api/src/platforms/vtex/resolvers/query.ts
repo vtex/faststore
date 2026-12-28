@@ -19,6 +19,7 @@ import type {
   StoreContract,
   UserOrderFromList,
 } from '../../../__generated__/schema'
+import { summarizeError } from '../../../observability/telemetry'
 import { recommendations } from './recommendations'
 import {
   BadRequestError,
@@ -971,15 +972,10 @@ export const Query = {
           // Only the failure kind: the message of a client error is the
           // Master Data response body, and the contract id identifies the
           // shopper's company.
-          const { name, extensions } = (err ?? {}) as {
-            name?: string
-            extensions?: { type?: string; status?: number }
-          }
-          console.error('Error while getting contract data.', {
-            name,
-            type: extensions?.type,
-            status: extensions?.status,
-          })
+          console.error(
+            'Error while getting contract data.',
+            summarizeError(err)
+          )
         }
 
         const shopperName =
