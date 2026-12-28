@@ -23,6 +23,8 @@ import {
 const MAX_ITEM_FIELDS = 5
 /** Longest wait for the select event before the order opens anyway. */
 const SELECT_EVENT_MAX_WAIT_MS = 300
+/** How long a repeat activation of the row that just opened is ignored. */
+export const REPEAT_OPEN_GUARD_MS = 1000
 const MAX_ORDER_FIELDS = 5
 
 function formatOrderDate(date: string, locale: string) {
@@ -136,15 +138,17 @@ export default function ListOrdersTable({
   const { locale } = useRouter()
   const formatPrice = useFormatPrice()
 
-  // Set while an order is opening, so a double click or a repeated Enter
-  // neither sends the select event twice nor queues a second navigation.
-  const openingOrderRef = useRef(false)
+  // The order being opened. A double click or a repeated Enter on that row
+  // sends the select event once; another row replaces it, so the last row
+  // picked is the one that opens. Cleared shortly after the navigation
+  // starts, so a cancelled navigation (Esc, Stop) leaves every row working.
+  const openingOrderIdRef = useRef<string | null>(null)
 
   useEffect(() => {
-    // A page restored from the back-forward cache keeps the flag: clear it so
-    // the rows open again.
+    // A page restored from the back-forward cache keeps the ref: clear it so
+    // the rows open again at once.
     const resetOpening = () => {
-      openingOrderRef.current = false
+      openingOrderIdRef.current = null
     }
 
     window.addEventListener('pageshow', resetOpening)
@@ -236,8 +240,8 @@ export default function ListOrdersTable({
                 return
               }
 
-              if (openingOrderRef.current) return
-              openingOrderRef.current = true
+              if (openingOrderIdRef.current === item.orderId) return
+              openingOrderIdRef.current = item.orderId
 
               // The event goes out before the page starts to unload. The send
               // never rejects and the wait is capped, so the order always
@@ -254,7 +258,15 @@ export default function ListOrdersTable({
               })
 
               void settleWithin(sent, SELECT_EVENT_MAX_WAIT_MS).then(() => {
+                // Another row was picked meanwhile: that one opens instead.
+                if (openingOrderIdRef.current !== item.orderId) return
+
                 window.location.href = orderUrl
+                setTimeout(() => {
+                  if (openingOrderIdRef.current === item.orderId) {
+                    openingOrderIdRef.current = null
+                  }
+                }, REPEAT_OPEN_GUARD_MS)
               })
             }
 

@@ -63,6 +63,7 @@ vi.mock('@faststore/ui', async () => {
 })
 
 import ListOrders from 'src/components/account/orders/ListOrders/ListOrders'
+import { REPEAT_OPEN_GUARD_MS } from 'src/components/account/orders/ListOrders/ListOrdersTable/ListOrdersTable'
 
 type Order = NonNullable<ListOrdersProps['listOrders']['list']>[number]
 
@@ -775,6 +776,45 @@ describe('ListOrders, Assigned to me view', () => {
 
       expect(selectedOrderEvents()).toHaveLength(1)
       expect(assignedHref).toBe(`${ORDERS_PATH}/order-1`)
+    })
+
+    it('opens the last row picked while another is opening', async () => {
+      renderList({
+        filters: makeFilters({ pendingMyApproval: true }),
+        listOrders: {
+          list: [
+            makeOrder('order-1', { id: 'unit-2', name: null }),
+            makeOrder('order-2', { id: 'unit-1', name: null }),
+          ],
+        } as never,
+        total: 2,
+        userUnitId: 'unit-1',
+      })
+      await flushDynamicImports()
+
+      fireEvent.click(row())
+      fireEvent.click(
+        screen.getByRole('row', { name: 'View order order-2 details' })
+      )
+      await flushDynamicImports()
+
+      expect(assignedHref).toBe(`${ORDERS_PATH}/order-2`)
+    })
+
+    it('opens the same row again after a cancelled navigation', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+
+      fireEvent.click(row())
+      await flushDynamicImports()
+      // The navigation was cancelled: the list is still on screen.
+      await act(
+        () =>
+          new Promise((resolve) => setTimeout(resolve, REPEAT_OPEN_GUARD_MS))
+      )
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(selectedOrderEvents()).toHaveLength(2)
     })
 
     it('opens orders again once the page is shown from history', async () => {
