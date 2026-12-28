@@ -71,12 +71,18 @@ type ResolverErrorSummary = {
   name: string
   type?: string
   status?: number
+  code?: string
   stack?: string
 }
 
+// System error codes such as `ECONNREFUSED` or `ETIMEDOUT`, which node-fetch's
+// `FetchError` carries when the upstream can't be reached. Anything else is
+// dropped, so free text can't get in through `code`.
+const ERROR_CODE = /^[A-Z0-9_]+$/
+
 /**
  * What a resolver failure may log: the error's name, its FastStore type and
- * HTTP status, and the stack frames. The message is left out because client
+ * HTTP status, its system error code, and the stack frames. The message is left out because client
  * errors carry the upstream response body there (see `fetchAPI`), which can
  * echo customer data.
  */
@@ -85,10 +91,11 @@ function summarizeResolverError(error: unknown): ResolverErrorSummary {
     return { name: typeof error }
   }
 
-  const { name, message, extensions, stack } = error as {
+  const { name, message, extensions, code, stack } = error as {
     name?: unknown
     message?: unknown
     extensions?: { type?: unknown; status?: unknown }
+    code?: unknown
     stack?: unknown
   }
 
@@ -102,6 +109,10 @@ function summarizeResolverError(error: unknown): ResolverErrorSummary {
 
   if (typeof extensions?.status === 'number') {
     summary.status = extensions.status
+  }
+
+  if (typeof code === 'string' && ERROR_CODE.test(code)) {
+    summary.code = code
   }
 
   const frames =
@@ -146,15 +157,15 @@ function recordResolverError(
   resolverName: string
 ): never {
   const summary = summarizeResolverError(error)
+  const reason = summary.status ?? summary.code
   const label =
-    summary.status === undefined
-      ? summary.name
-      : `${summary.name} (${summary.status})`
+    reason === undefined ? summary.name : `${summary.name} (${reason})`
 
   span.setStatus({ code: OTELAPI.SpanStatusCode.ERROR })
   span.recordException({
     name: summary.name,
     message: label,
+    code: summary.code,
     stack: summary.stack,
   })
   span.end()

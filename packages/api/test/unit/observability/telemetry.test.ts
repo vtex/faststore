@@ -289,6 +289,57 @@ describe('ResolverTrace error redaction', () => {
     )
   })
 
+  it('keeps the code of an unreachable upstream but not its message', async () => {
+    // node-fetch rejects with a `FetchError` that has a system `code` and no
+    // `extensions`, and its message carries the request URL.
+    const fetchError = Object.assign(
+      new Error(
+        `request to https://store.vtexcommercestable.com.br/api/oms/user/orders?clientEmail=${SECRET} failed, reason: connect ECONNREFUSED`
+      ),
+      { name: 'FetchError', code: 'ECONNREFUSED' }
+    )
+    mockFetch.mockRejectedValueOnce(fetchError)
+    const traced = ResolverTrace(
+      () =>
+        fetchAPI('https://store.vtexcommercestable.com.br/api/oms/user/orders'),
+      'Query(listUserOrders)'
+    )
+
+    await expect(
+      traced('source', {}, makeContext(true), resolverInfo)
+    ).rejects.toBe(fetchError)
+
+    expect(everythingRecorded()).not.toContain('secret-jwt')
+    expect(everythingRecorded()).not.toContain('customer@example.com')
+    expect(consoleError).toHaveBeenCalledWith(
+      'Error at resolver: Query(listUserOrders): \n %o',
+      expect.objectContaining({ name: 'FetchError', code: 'ECONNREFUSED' })
+    )
+    expect(otel.span.recordException).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'FetchError',
+        message: 'FetchError (ECONNREFUSED)',
+        code: 'ECONNREFUSED',
+      })
+    )
+  })
+
+  it('drops a code that is not a system error code', async () => {
+    const error = Object.assign(new Error('boom'), {
+      code: `bad ${SECRET}`,
+    })
+    const traced = ResolverTrace(() => Promise.reject(error), 'Query(product)')
+
+    await expect(
+      traced('source', {}, makeContext(true), resolverInfo)
+    ).rejects.toBe(error)
+
+    expect(everythingRecorded()).not.toContain('secret-jwt')
+    expect(otel.span.recordException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Error', code: undefined })
+    )
+  })
+
   it('keeps a multi-line message out of the stack', async () => {
     const error = new Error(`first line\n${SECRET}\n    at fake (body.js:1:1)`)
     const traced = ResolverTrace(() => Promise.reject(error), 'Query(product)')
