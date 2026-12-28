@@ -46,6 +46,9 @@ const OTELLogger = logger('@faststore/core')
 
 const ORDERS_PATH = '/pvt/account/orders'
 
+// Page size of the order list. Not configurable yet.
+const ORDERS_PER_PAGE = 25
+
 // The badge is advisory: the page never waits longer than this for the count.
 const PENDING_COUNT_TIMEOUT_MS = 3000
 
@@ -383,7 +386,7 @@ type OrdersFilters = ReturnType<typeof parseOrdersFilters>
 
 function parseOrdersFilters(query: GetServerSidePropsContext['query']) {
   const page = Number(query.page as string | undefined) || 1
-  const perPage = 25 // TODO: make this configurable
+  const perPage = ORDERS_PER_PAGE
   const status = (
     Array.isArray(query.status) ? query.status : [query.status]
   ).filter(Boolean)
