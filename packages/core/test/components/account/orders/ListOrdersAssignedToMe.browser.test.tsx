@@ -360,6 +360,48 @@ describe('ListOrders, Assigned to me view', () => {
     })
   })
 
+  describe('pending approvals badge', () => {
+    it('shows the count on the Assigned to me tab', () => {
+      renderList({ pendingApprovalsCount: 7 })
+
+      expect(
+        screen.getByRole('tab', { name: 'Assigned to me 7' })
+      ).toBeInTheDocument()
+      expect(screen.getByTestId('fs-account-tabs-badge')).toHaveTextContent('7')
+      expect(
+        screen.getByRole('tab', { name: 'All orders' })
+      ).toBeInTheDocument()
+    })
+
+    it.each([
+      ['the count is 0', 0],
+      ['the count is unknown', null],
+    ])('shows no badge when %s', (_, pendingApprovalsCount) => {
+      renderList({ pendingApprovalsCount })
+
+      expect(
+        screen.queryByTestId('fs-account-tabs-badge')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('tab', { name: 'Assigned to me' })
+      ).toBeInTheDocument()
+    })
+
+    it('keeps the count when a filter empties the list', () => {
+      renderList({
+        filters: makeFilters({ pendingMyApproval: true, text: 'chair' }),
+        listOrders: { list: [] } as never,
+        total: 0,
+        pendingApprovalsCount: 7,
+      })
+
+      expect(screen.getByText('No results found')).toBeInTheDocument()
+      expect(
+        screen.getByRole('tab', { name: 'Assigned to me 7' })
+      ).toHaveAttribute('aria-selected', 'true')
+    })
+  })
+
   describe('keyboard (manual activation)', () => {
     it('moves focus with the arrow keys without navigating', () => {
       renderList()
