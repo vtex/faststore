@@ -55,6 +55,7 @@ const AccountOrdersList = ({
     canViewAssignedToMe,
     pendingApprovalsCount,
     approvalListError,
+    userUnitId,
   } = useAccountPageData<AccountOrdersListPageData>()
 
   return (
@@ -67,6 +68,7 @@ const AccountOrdersList = ({
         canViewAssignedToMe={canViewAssignedToMe}
         pendingApprovalsCount={pendingApprovalsCount}
         approvalListError={approvalListError}
+        userUnitId={userUnitId}
         labels={{
           pageTitle,
           searchPlaceholder,

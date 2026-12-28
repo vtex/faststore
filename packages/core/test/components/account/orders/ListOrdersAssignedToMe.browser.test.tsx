@@ -63,6 +63,7 @@ vi.mock('@faststore/ui', async () => {
 })
 
 import ListOrders from 'src/components/account/orders/ListOrders/ListOrders'
+import { REPEAT_OPEN_GUARD_MS } from 'src/components/account/orders/ListOrders/ListOrdersTable/ListOrdersTable'
 
 type Order = NonNullable<ListOrdersProps['listOrders']['list']>[number]
 
@@ -670,6 +671,197 @@ describe('ListOrders, Assigned to me view', () => {
           "We couldn't load the orders waiting for your approval."
         )
       ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('order selection', () => {
+    function selectedOrderEvents() {
+      return mockSendAnalyticsEvent.mock.calls
+        .map(([event]) => event)
+        .filter(({ name }) => name === 'assigned_orders_select_order')
+    }
+
+    // Lets the mount-time view event land first. Two dynamic imports of the
+    // mocked SDK in flight at once can resolve the unmocked module in the
+    // browser runner.
+    async function renderAssigned(
+      orgUnit: { id: string | null; name: string | null } | null,
+      userUnitId: string | null
+    ) {
+      renderList({
+        filters: makeFilters({ pendingMyApproval: true }),
+        listOrders: { list: [makeOrder('order-1', orgUnit)] } as never,
+        total: 1,
+        userUnitId,
+      })
+      await flushDynamicImports()
+    }
+
+    function row() {
+      return screen.getByRole('row', { name: 'View order order-1 details' })
+    }
+
+    it('tracks an order from another org unit, then opens it', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(selectedOrderEvents()).toEqual([
+        {
+          name: 'assigned_orders_select_order',
+          params: { order_id: 'order-1', is_other_org_unit: true },
+        },
+      ])
+      expect(assignedHref).toBe(`${ORDERS_PATH}/order-1`)
+    })
+
+    it('sends the event before the order opens', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+      let hrefWhenSent: string | null | undefined
+      mockSendAnalyticsEvent.mockImplementationOnce(({ name }) => {
+        if (name === 'assigned_orders_select_order') {
+          hrefWhenSent = assignedHref
+        }
+      })
+
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(hrefWhenSent).toBeNull()
+      expect(assignedHref).toBe(`${ORDERS_PATH}/order-1`)
+    })
+
+    it('reports the same org unit as not other', async () => {
+      await renderAssigned({ id: 'unit-1', name: null }, 'unit-1')
+
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(selectedOrderEvents()).toEqual([
+        {
+          name: 'assigned_orders_select_order',
+          params: { order_id: 'order-1', is_other_org_unit: false },
+        },
+      ])
+    })
+
+    it.each([
+      ['the order has no org unit', null, 'unit-1'],
+      ['the org unit id is missing', { id: null, name: null }, 'unit-1'],
+      ["the user's org unit is unknown", { id: 'unit-2', name: null }, null],
+    ] as const)('reports not other when %s', async (_, orgUnit, userUnitId) => {
+      await renderAssigned(orgUnit, userUnitId)
+
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(selectedOrderEvents()).toEqual([
+        {
+          name: 'assigned_orders_select_order',
+          params: { order_id: 'order-1', is_other_org_unit: false },
+        },
+      ])
+    })
+
+    it('tracks a row opened with Enter', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+
+      fireEvent.keyDown(row(), { key: 'Enter' })
+      await flushDynamicImports()
+
+      expect(selectedOrderEvents()).toHaveLength(1)
+      expect(assignedHref).toBe(`${ORDERS_PATH}/order-1`)
+    })
+
+    it('tracks a double click once', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+
+      fireEvent.click(row())
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(selectedOrderEvents()).toHaveLength(1)
+      expect(assignedHref).toBe(`${ORDERS_PATH}/order-1`)
+    })
+
+    it('opens the last row picked while another is opening', async () => {
+      renderList({
+        filters: makeFilters({ pendingMyApproval: true }),
+        listOrders: {
+          list: [
+            makeOrder('order-1', { id: 'unit-2', name: null }),
+            makeOrder('order-2', { id: 'unit-1', name: null }),
+          ],
+        } as never,
+        total: 2,
+        userUnitId: 'unit-1',
+      })
+      await flushDynamicImports()
+
+      fireEvent.click(row())
+      fireEvent.click(
+        screen.getByRole('row', { name: 'View order order-2 details' })
+      )
+      await flushDynamicImports()
+
+      expect(assignedHref).toBe(`${ORDERS_PATH}/order-2`)
+    })
+
+    it('opens the same row again after a cancelled navigation', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+
+      fireEvent.click(row())
+      await flushDynamicImports()
+      // The navigation was cancelled: the list is still on screen.
+      await act(
+        () =>
+          new Promise((resolve) => setTimeout(resolve, REPEAT_OPEN_GUARD_MS))
+      )
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(selectedOrderEvents()).toHaveLength(2)
+    })
+
+    it('opens orders again once the page is shown from history', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+
+      fireEvent.click(row())
+      await flushDynamicImports()
+      window.dispatchEvent(new Event('pageshow'))
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(selectedOrderEvents()).toHaveLength(2)
+    })
+
+    it('still opens the order when analytics fails', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+      mockSendAnalyticsEvent.mockImplementationOnce(() => {
+        throw new Error('analytics down')
+      })
+
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(assignedHref).toBe(`${ORDERS_PATH}/order-1`)
+    })
+
+    it('sends no event on All orders and opens the order at once', async () => {
+      renderList({
+        listOrders: {
+          list: [makeOrder('order-1', { id: 'unit-2', name: null })],
+        } as never,
+        total: 1,
+        userUnitId: 'unit-1',
+      })
+
+      fireEvent.click(row())
+
+      expect(assignedHref).toBe(`${ORDERS_PATH}/order-1`)
+      await flushDynamicImports()
+      expect(selectedOrderEvents()).toEqual([])
     })
   })
 })
