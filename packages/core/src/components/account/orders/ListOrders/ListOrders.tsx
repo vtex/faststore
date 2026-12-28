@@ -183,9 +183,13 @@ function getViewHref(
 }
 
 function sendAssignedOrdersEvent(event: AssignedOrdersEvents) {
-  import('@faststore/sdk').then(({ sendAnalyticsEvent }) => {
-    sendAnalyticsEvent<AssignedOrdersEvents>(event)
-  })
+  import('@faststore/sdk')
+    .then(({ sendAnalyticsEvent }) => {
+      sendAnalyticsEvent<AssignedOrdersEvents>(event)
+    })
+    .catch(() => {
+      // Analytics is best effort: a failed chunk load must not break the page.
+    })
 }
 
 function countOrgUnits(list: ListOrdersProps['listOrders']['list']): number {
@@ -217,7 +221,7 @@ export default function ListOrders({
   canViewAssignedToMe = false,
   pendingApprovalsCount = null,
   approvalListError = false,
-}: ListOrdersProps) {
+}: Readonly<ListOrdersProps>) {
   const labels = resolveListOrdersLabels(labelsProp)
   const router = useRouter()
   const { resolveLink } = useLink()
@@ -236,9 +240,16 @@ export default function ListOrders({
     }
   }, [filters?.text])
 
+  // Set once a view tab starts its navigation. A search still waiting on the
+  // debounce would otherwise navigate after it and drop the tab change; the
+  // tab URL carries the typed search instead.
+  const isSwitchingViewRef = useRef(false)
+
   // Debounce the search input value to avoid too many requests
   const handleSearchChange = useDebounce(
     (value: string) => {
+      if (isSwitchingViewRef.current) return
+
       if (!value && !router.query.text) {
         return
       }
@@ -295,7 +306,10 @@ export default function ListOrders({
   // clear a loading view left from before the navigation.
   useEffect(() => {
     const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setLoadingView(null)
+      if (!event.persisted) return
+
+      isSwitchingViewRef.current = false
+      setLoadingView(null)
     }
 
     window.addEventListener('pageshow', handlePageShow)
@@ -309,8 +323,14 @@ export default function ListOrders({
 
     if (view === (loadingView ?? currentView)) return
 
+    // The search box may hold text that its debounced navigation has not
+    // sent yet, so the tab URL takes the box's value over `filters.text`.
+    const typedText = searchInputRef.current?.inputRef?.value
+    const text = typedText === undefined ? filters.text : typedText.trim()
+
+    isSwitchingViewRef.current = true
     setLoadingView(view)
-    window.location.href = getViewHref(ordersHref, filters, view)
+    window.location.href = getViewHref(ordersHref, { ...filters, text }, view)
   }
 
   // One event per rendered state of *Assigned to me*.
@@ -516,7 +536,7 @@ export default function ListOrders({
               {labels.filtersLabel}
             </Button>
           </div>
-          {isDesktop && (
+          {isDesktop && !showApprovalError && (
             <Pagination
               page={filters.page}
               total={total}
@@ -580,7 +600,7 @@ export default function ListOrders({
         )}
 
         {renderList()}
-        {!isDesktop && !loadingView && (
+        {!isDesktop && !loadingView && !showApprovalError && (
           <Pagination
             page={filters.page}
             total={total}

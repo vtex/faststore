@@ -45,13 +45,19 @@ vi.mock('@faststore/ui', async () => {
     ...actual,
     useUI: mockUseUI,
     SearchInputField: React.forwardRef(function MockSearchInputField(
-      { placeholder }: { placeholder?: string },
+      {
+        placeholder,
+        onBlur,
+      }: {
+        placeholder?: string
+        onBlur?: React.FocusEventHandler<HTMLInputElement>
+      },
       ref
     ) {
       const inputRef = React.useRef<HTMLInputElement>(null)
       React.useImperativeHandle(ref, () => ({ inputRef: inputRef.current }))
 
-      return <input ref={inputRef} placeholder={placeholder} />
+      return <input ref={inputRef} placeholder={placeholder} onBlur={onBlur} />
     }),
   }
 })
@@ -288,6 +294,36 @@ describe('ListOrders, Assigned to me view', () => {
       expect(assignedHref).toBeNull()
     })
 
+    it('keeps a typed search when a tab is clicked before the search debounce fires', async () => {
+      renderList()
+
+      const input = screen.getByPlaceholderText('Search') as HTMLInputElement
+      input.value = 'desk'
+      // Clicking the tab blurs the box first, which schedules the debounced
+      // search navigation.
+      fireEvent.blur(input)
+      fireEvent.click(screen.getByRole('tab', { name: 'Assigned to me' }))
+
+      const tabHref = `${ORDERS_PATH}?text=desk&pendingMyApproval=true`
+      expect(assignedHref).toBe(tabHref)
+
+      // Past the 300 ms debounce, the search must not replace the tab
+      // navigation.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+
+      expect(assignedHref).toBe(tabHref)
+    })
+
+    it('drops the search from the tab URL when the box was cleared', () => {
+      renderList({ filters: makeFilters({ text: 'chair' }) })
+
+      const input = screen.getByPlaceholderText('Search') as HTMLInputElement
+      input.value = '  '
+      fireEvent.click(screen.getByRole('tab', { name: 'Assigned to me' }))
+
+      expect(assignedHref).toBe(`${ORDERS_PATH}?pendingMyApproval=true`)
+    })
+
     it('marks the clicked tab as selected at once and shows a loading state', () => {
       renderList({ listOrders: { list: [makeOrder('order-1')] } as never })
 
@@ -505,6 +541,24 @@ describe('ListOrders, Assigned to me view', () => {
       expect(await getSentEvents()).toEqual([
         { name: 'assigned_orders_error', params: {} },
       ])
+    })
+
+    it.each([
+      ['desktop', true],
+      ['mobile', false],
+    ])('shows no pagination next to the error on %s', (_, isDesktop) => {
+      mockUseScreenResize.mockReturnValue({ isDesktop })
+      renderList({
+        filters: makeFilters({ pendingMyApproval: true }),
+        listOrders: { list: [] } as never,
+        total: 0,
+        approvalListError: true,
+      })
+
+      expect(screen.queryByText(/ of 0$/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Next Page' })
+      ).not.toBeInTheDocument()
     })
 
     it('uses the CMS error and retry labels', () => {
