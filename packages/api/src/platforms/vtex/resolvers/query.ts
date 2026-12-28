@@ -127,11 +127,13 @@ const logApproveOrdersAccessFailure = (
   kind: ApproveOrdersAccessFailure,
   status?: number
 ) => {
-  OTELLogger(
-    'warn',
-    '[hasApproveOrdersAccess] License Manager check failed; denying access. %o',
-    status === undefined ? { kind } : { kind, status }
-  )
+  const message =
+    '[hasApproveOrdersAccess] License Manager check failed; denying access.'
+  const detail = status === undefined ? { kind } : { kind, status }
+
+  // Also to stdout: OpenTelemetry logs are dropped while telemetry is off.
+  console.warn(message, detail)
+  OTELLogger('warn', '%s %o', message, detail)
 }
 
 const getErrorStatus = (error: unknown): number | undefined => {

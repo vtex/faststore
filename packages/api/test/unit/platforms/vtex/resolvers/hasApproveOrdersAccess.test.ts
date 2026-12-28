@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { OTELLogger } = vi.hoisted(() => ({ OTELLogger: vi.fn() }))
 
@@ -48,9 +48,27 @@ const resolve = (ctx: ReturnType<typeof makeContext>) =>
   Query.hasApproveOrdersAccess(null, undefined, ctx as any)
 
 describe('hasApproveOrdersAccess', () => {
+  let warn: ReturnType<typeof vi.spyOn>
+
   beforeEach(() => {
     OTELLogger.mockClear()
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
+
+  afterEach(() => {
+    warn.mockRestore()
+  })
+
+  // The failure goes to OpenTelemetry and to stdout, with the same detail.
+  const expectLogged = (detail: Record<string, unknown>) => {
+    expect(OTELLogger).toHaveBeenCalledWith(
+      'warn',
+      '%s %o',
+      expect.any(String),
+      detail
+    )
+    expect(warn).toHaveBeenCalledWith(expect.any(String), detail)
+  }
 
   it('asks License Manager for the ApproveOrders key and returns true when granted', async () => {
     const ctx = makeContext({ userId: 'user-1' })
@@ -69,6 +87,7 @@ describe('hasApproveOrdersAccess', () => {
     })
     expect(result).toBe(true)
     expect(OTELLogger).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it('returns false without logging when License Manager denies the key', async () => {
@@ -81,6 +100,7 @@ describe('hasApproveOrdersAccess', () => {
 
     expect(result).toBe(false)
     expect(OTELLogger).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it('returns false without calling License Manager when there is no user', async () => {
@@ -93,6 +113,7 @@ describe('hasApproveOrdersAccess', () => {
     ).not.toHaveBeenCalled()
     expect(result).toBe(false)
     expect(OTELLogger).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it('looks up the user of the storage-updated auth token, the one the request authenticates as', async () => {
@@ -128,6 +149,7 @@ describe('hasApproveOrdersAccess', () => {
     ).not.toHaveBeenCalled()
     expect(result).toBe(false)
     expect(OTELLogger).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it('returns false and logs when the call hits its deadline', async () => {
@@ -142,7 +164,7 @@ describe('hasApproveOrdersAccess', () => {
     const result = await resolve(ctx)
 
     expect(result).toBe(false)
-    expect(OTELLogger).toHaveBeenCalledWith('warn', expect.any(String), {
+    expectLogged({
       kind: 'rejected',
     })
   })
@@ -157,7 +179,8 @@ describe('hasApproveOrdersAccess', () => {
 
     expect(result).toBe(false)
     expect(OTELLogger).toHaveBeenCalledTimes(1)
-    expect(OTELLogger).toHaveBeenCalledWith('warn', expect.any(String), {
+    expect(warn).toHaveBeenCalledTimes(1)
+    expectLogged({
       kind: 'rejected',
       status: 401,
     })
@@ -172,7 +195,7 @@ describe('hasApproveOrdersAccess', () => {
     const result = await resolve(ctx)
 
     expect(result).toBe(false)
-    expect(OTELLogger).toHaveBeenCalledWith('warn', expect.any(String), {
+    expectLogged({
       kind: 'rejected',
     })
   })
@@ -187,7 +210,8 @@ describe('hasApproveOrdersAccess', () => {
 
     expect(result).toBe(false)
     expect(OTELLogger).toHaveBeenCalledTimes(1)
-    expect(OTELLogger).toHaveBeenCalledWith('warn', expect.any(String), {
+    expect(warn).toHaveBeenCalledTimes(1)
+    expectLogged({
       kind: 'non_boolean',
     })
   })
@@ -206,8 +230,9 @@ describe('hasApproveOrdersAccess', () => {
 
     expect(result).toBe(false)
     expect(OTELLogger).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledTimes(1)
 
-    const logged = JSON.stringify(OTELLogger.mock.calls)
+    const logged = JSON.stringify([OTELLogger.mock.calls, warn.mock.calls])
 
     expect(logged).not.toContain(token)
     expect(logged).not.toContain(userId)
