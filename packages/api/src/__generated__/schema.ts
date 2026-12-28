@@ -936,6 +936,13 @@ export type Query = {
    * outage never locks buyers out of their own cards.
    */
   hasAdHocCardAccess: Scalars['Boolean']['output'];
+  /**
+   * Whether the current user holds the `ApproveOrders` platform permission.
+   * Resolved by License Manager from the user's roles. Fails closed (`false`)
+   * when there is no user, the permission service fails, or the answer is not
+   * a boolean. Failures are logged; a plain denial is not.
+   */
+  hasApproveOrdersAccess: Scalars['Boolean']['output'];
   /** Returns whether the current authenticated user belongs to a B2B organization unit. */
   isOrganizationMember: Scalars['Boolean']['output'];
   /**

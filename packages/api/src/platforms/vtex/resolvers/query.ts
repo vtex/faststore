@@ -19,6 +19,7 @@ import type {
   StoreContract,
   UserOrderFromList,
 } from '../../../__generated__/schema'
+import { OTELLogger } from '../../../observability/telemetry'
 import { recommendations } from './recommendations'
 import {
   BadRequestError,
@@ -102,6 +103,37 @@ const SLUG_MISMATCH_ERROR =
  * key the API answers for is `UseAdHocCard`.
  */
 const AD_HOC_CARD_RESOURCE_KEY = 'UseAdHocCard'
+
+/**
+ * License Manager resource key that lets a user approve orders. It decides
+ * whether My Account shows the orders waiting on the user's approval.
+ */
+const APPROVE_ORDERS_RESOURCE_KEY = 'ApproveOrders'
+
+/**
+ * Failure kinds `hasApproveOrdersAccess` may log. The log carries only one of
+ * these and the HTTP status: never the upstream message, which can echo
+ * response text, nor any cookie, token or user id.
+ */
+type ApproveOrdersAccessFailure = 'rejected' | 'non_boolean'
+
+const logApproveOrdersAccessFailure = (
+  kind: ApproveOrdersAccessFailure,
+  status?: number
+) => {
+  OTELLogger(
+    'warn',
+    '[hasApproveOrdersAccess] License Manager check failed; denying access. %o',
+    status === undefined ? { kind } : { kind, status }
+  )
+}
+
+const getErrorStatus = (error: unknown): number | undefined => {
+  const status = (error as { extensions?: { status?: unknown } } | null)
+    ?.extensions?.status
+
+  return typeof status === 'number' ? status : undefined
+}
 
 const shouldFallbackToProductRoute = (error: unknown) =>
   isNotFoundError(error) ||
@@ -810,6 +842,46 @@ export const Query = {
       .catch(() => null)
 
     return typeof granted === 'boolean' ? granted : true
+  },
+  hasApproveOrdersAccess: async (
+    _: unknown,
+    __: unknown,
+    ctx: GraphqlContext
+  ) => {
+    const {
+      account,
+      headers,
+      clients: { commerce },
+    } = ctx
+
+    const jwt = parseJwt(getAuthCookie(headers?.cookie ?? '', account))
+    const userId = jwt?.userId ?? ''
+
+    // Fails closed: without a user there is no one to grant the permission to.
+    if (!userId) {
+      return false
+    }
+
+    let granted: unknown
+
+    try {
+      granted = await commerce.licenseManager.isResourceGranted({
+        userId,
+        resourceKey: APPROVE_ORDERS_RESOURCE_KEY,
+      })
+    } catch (error) {
+      logApproveOrdersAccessFailure('rejected', getErrorStatus(error))
+
+      return false
+    }
+
+    if (typeof granted !== 'boolean') {
+      logApproveOrdersAccessFailure('non_boolean')
+
+      return false
+    }
+
+    return granted
   },
   listUserQuotes: async (
     _: unknown,

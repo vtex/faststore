@@ -77,6 +77,7 @@ const QUERIES = [
   'listCreditCards',
   'listPersonalCreditCards',
   'hasAdHocCardAccess',
+  'hasApproveOrdersAccess',
   'listUserOrders',
   'listUserQuotes',
   'userDetails',

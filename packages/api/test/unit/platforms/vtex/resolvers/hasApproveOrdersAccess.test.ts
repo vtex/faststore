@@ -1,0 +1,157 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { OTELLogger } = vi.hoisted(() => ({ OTELLogger: vi.fn() }))
+
+vi.mock(
+  '../../../../../src/observability/telemetry',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../../../../../src/observability/telemetry')
+    >()),
+    OTELLogger,
+  })
+)
+
+import { UnauthorizedError } from '../../../../../src/platforms/errors'
+import { Query } from '../../../../../src/platforms/vtex/resolvers/query'
+
+const ACCOUNT = 'storeaccount'
+
+/**
+ * Minimal unsigned JWT carrying the claims the resolver reads. The resolver
+ * only base64-decodes the payload, so the header/signature are placeholders.
+ */
+const makeJwt = (payload: Record<string, unknown>) =>
+  `header.${Buffer.from(JSON.stringify(payload)).toString('base64')}.signature`
+
+const makeContext = (jwtPayload: Record<string, unknown> | null) => ({
+  account: ACCOUNT,
+  headers: {
+    cookie: jwtPayload
+      ? `VtexIdclientAutCookie_${ACCOUNT}=${makeJwt(jwtPayload)}`
+      : '',
+  },
+  clients: {
+    commerce: {
+      licenseManager: {
+        isResourceGranted: vi.fn(),
+      },
+    },
+  },
+})
+
+const resolve = (ctx: ReturnType<typeof makeContext>) =>
+  Query.hasApproveOrdersAccess(null, undefined, ctx as any)
+
+describe('hasApproveOrdersAccess', () => {
+  beforeEach(() => {
+    OTELLogger.mockClear()
+  })
+
+  it('asks License Manager for the ApproveOrders key and returns true when granted', async () => {
+    const ctx = makeContext({ userId: 'user-1' })
+    ctx.clients.commerce.licenseManager.isResourceGranted.mockResolvedValueOnce(
+      true
+    )
+
+    const result = await resolve(ctx)
+
+    expect(
+      ctx.clients.commerce.licenseManager.isResourceGranted
+    ).toHaveBeenCalledWith({ userId: 'user-1', resourceKey: 'ApproveOrders' })
+    expect(result).toBe(true)
+    expect(OTELLogger).not.toHaveBeenCalled()
+  })
+
+  it('returns false without logging when License Manager denies the key', async () => {
+    const ctx = makeContext({ userId: 'user-1' })
+    ctx.clients.commerce.licenseManager.isResourceGranted.mockResolvedValueOnce(
+      false
+    )
+
+    const result = await resolve(ctx)
+
+    expect(result).toBe(false)
+    expect(OTELLogger).not.toHaveBeenCalled()
+  })
+
+  it('returns false without calling License Manager when there is no user', async () => {
+    const ctx = makeContext(null)
+
+    const result = await resolve(ctx)
+
+    expect(
+      ctx.clients.commerce.licenseManager.isResourceGranted
+    ).not.toHaveBeenCalled()
+    expect(result).toBe(false)
+    expect(OTELLogger).not.toHaveBeenCalled()
+  })
+
+  it('returns false and logs the kind and status when the call is rejected', async () => {
+    const ctx = makeContext({ userId: 'user-1' })
+    ctx.clients.commerce.licenseManager.isResourceGranted.mockRejectedValueOnce(
+      new UnauthorizedError('license-manager unavailable')
+    )
+
+    const result = await resolve(ctx)
+
+    expect(result).toBe(false)
+    expect(OTELLogger).toHaveBeenCalledTimes(1)
+    expect(OTELLogger).toHaveBeenCalledWith('warn', expect.any(String), {
+      kind: 'rejected',
+      status: 401,
+    })
+  })
+
+  it('logs only the kind when a rejection carries no HTTP status', async () => {
+    const ctx = makeContext({ userId: 'user-1' })
+    ctx.clients.commerce.licenseManager.isResourceGranted.mockRejectedValueOnce(
+      new Error('network down')
+    )
+
+    const result = await resolve(ctx)
+
+    expect(result).toBe(false)
+    expect(OTELLogger).toHaveBeenCalledWith('warn', expect.any(String), {
+      kind: 'rejected',
+    })
+  })
+
+  it('returns false and logs when the service answers with a non-boolean payload', async () => {
+    const ctx = makeContext({ userId: 'user-1' })
+    ctx.clients.commerce.licenseManager.isResourceGranted.mockResolvedValueOnce(
+      { granted: true } as unknown as boolean
+    )
+
+    const result = await resolve(ctx)
+
+    expect(result).toBe(false)
+    expect(OTELLogger).toHaveBeenCalledTimes(1)
+    expect(OTELLogger).toHaveBeenCalledWith('warn', expect.any(String), {
+      kind: 'non_boolean',
+    })
+  })
+
+  it('never logs the upstream message, token or user id of a rejection', async () => {
+    const userId = 'secret-user-42'
+    const token = makeJwt({ userId })
+    const ctx = makeContext({ userId })
+    ctx.clients.commerce.licenseManager.isResourceGranted.mockRejectedValueOnce(
+      new UnauthorizedError(
+        `invalid token ${token} for user ${userId}: VtexIdclientAutCookie_${ACCOUNT}=${token}`
+      )
+    )
+
+    const result = await resolve(ctx)
+
+    expect(result).toBe(false)
+    expect(OTELLogger).toHaveBeenCalledTimes(1)
+
+    const logged = JSON.stringify(OTELLogger.mock.calls)
+
+    expect(logged).not.toContain(token)
+    expect(logged).not.toContain(userId)
+    expect(logged).not.toContain('invalid token')
+    expect(logged).not.toContain('VtexIdclientAutCookie')
+  })
+})
