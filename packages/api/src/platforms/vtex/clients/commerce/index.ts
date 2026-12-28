@@ -192,6 +192,11 @@ function buildListUserQuotesParams({
   return params
 }
 
+// Stands in for shopper data (emails, user, contract or document ids, search
+// text, postal codes) in the `logUrl` given to `fetchAPI`, which logs it when
+// a request fails.
+const REDACTED = '[redacted]'
+
 export const VtexCommerce = (
   { account, environment, incrementAddress, subDomainPrefix }: Options,
   ctx: GraphqlContext
@@ -615,7 +620,8 @@ export const VtexCommerce = (
           {
             headers,
           },
-          { storeCookies }
+          // The query carries the postal code or the coordinates.
+          { storeCookies, logUrl: `${base}/api/checkout/pub/regions/` }
         )
       },
       address: async ({
@@ -632,7 +638,10 @@ export const VtexCommerce = (
           {
             headers,
           },
-          { storeCookies }
+          {
+            storeCookies,
+            logUrl: `${base}/api/checkout/pub/postal-code/${country}/${REDACTED}`,
+          }
         )
       },
       cancelOrder: ({
@@ -792,7 +801,10 @@ export const VtexCommerce = (
         return fetchAPI(
           `${base}/api/profile-system/pvt/profiles/${userId}/addresses`,
           { headers },
-          { storeCookies }
+          {
+            storeCookies,
+            logUrl: `${base}/api/profile-system/pvt/profiles/${REDACTED}/addresses`,
+          }
         )
       },
     },
@@ -878,7 +890,8 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          { storeCookies }
+          // The query carries the search text and the client email.
+          { storeCookies, logUrl: `${base}/api/oms/user/orders` }
         )
       },
       getCommercialAuthorizationsByOrderId: ({
@@ -956,7 +969,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          { logUrl: `${base}/api/units/v1/${REDACTED}/unit` }
         )
       },
       getOrgUnitById: ({
@@ -1013,7 +1026,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          { logUrl: `${base}/api/license-manager/users/${REDACTED}` }
         )
       },
       getUserByEmail: ({
@@ -1034,7 +1047,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          { logUrl: `${base}/api/license-manager/pvt/users/${REDACTED}` }
         )
       },
       getUserRoles: ({
@@ -1054,7 +1067,9 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          {
+            logUrl: `${base}/api/license-manager/storefront/users/${REDACTED}/roles`,
+          }
         )
       },
       /**
@@ -1078,7 +1093,9 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          {
+            logUrl: `${base}/api/license-manager/storefront/bff/users/${REDACTED}/resources/${resourceKey}/granted?an=${account}`,
+          }
         )
       },
     },
@@ -1101,7 +1118,9 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          {
+            logUrl: `${base}/api/dataentities/CL/documents/${REDACTED}?_fields=_all`,
+          }
         )
       },
       getShopperById: ({
@@ -1132,7 +1151,9 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          {
+            logUrl: `${base}/api/dataentities/shopper/search?_where=${REDACTED}&_fields=_all&_schema=v1`,
+          }
         )
       },
     },
@@ -1153,7 +1174,8 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          { storeCookies }
+          // The query may carry the label the shopper searched for.
+          { storeCookies, logUrl: `${base}/api/quoting/quotes` }
         )
       },
     },
@@ -1366,10 +1388,19 @@ export const VtexCommerce = (
           params.append('locale', locale)
         }
 
+        const logParams = new URLSearchParams(params)
+
+        if (userId) {
+          logParams.set('userId', REDACTED)
+        }
+
         return fetchAPI(
           `${recommendationBase}/recommendations?${params.toString()}`,
           { headers: recommendationHeaders },
-          { storeCookies }
+          {
+            storeCookies,
+            logUrl: `${recommendationBase}/recommendations?${logParams.toString()}`,
+          }
         )
       },
 

@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { NotFoundError } from '../../../../../src/platforms/errors'
+import {
+  FastStoreError,
+  NotFoundError,
+} from '../../../../../src/platforms/errors'
 import { Query } from '../../../../../src/platforms/vtex/resolvers/query'
 
 const session = vi.fn()
@@ -879,6 +882,36 @@ describe('Query.accountProfile', () => {
       email: 'rep@acme.com',
       id: 'contract-1',
     })
+  })
+
+  it('logs only the failure kind when getContractById throws', async () => {
+    const MARKER = 'piimarker7f3a'
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { ctx, getContractById, sessionMock } = makeRepCtx({
+      customerId: `contract-${MARKER}`,
+    })
+    sessionMock.mockResolvedValue({
+      namespaces: { profile: null, authentication: null, shopper: null },
+    })
+    // fetchAPI puts the Master Data response body in the error message.
+    getContractById.mockRejectedValue(
+      new FastStoreError(
+        { status: 500, type: 'UnknownError' },
+        `{"message":"no document for ${MARKER}"}`
+      )
+    )
+
+    try {
+      await accountProfile(null, null, ctx)
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error while getting contract data.',
+        { name: 'FastStoreError', type: 'UnknownError', status: 500 }
+      )
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain(MARKER)
+    } finally {
+      consoleError.mockRestore()
+    }
   })
 
   it('uses the populated profile namespace when available', async () => {

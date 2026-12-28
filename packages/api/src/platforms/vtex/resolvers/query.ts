@@ -968,10 +968,18 @@ export const Query = {
         try {
           contract = await commerce.masterData.getContractById({ contractId })
         } catch (err) {
-          console.error(
-            `Error while getting contract data for contract ID (${contractId}).`,
-            err
-          )
+          // Only the failure kind: the message of a client error is the
+          // Master Data response body, and the contract id identifies the
+          // shopper's company.
+          const { name, extensions } = (err ?? {}) as {
+            name?: string
+            extensions?: { type?: string; status?: number }
+          }
+          console.error('Error while getting contract data.', {
+            name,
+            type: extensions?.type,
+            status: extensions?.status,
+          })
         }
 
         const shopperName =
