@@ -40,7 +40,6 @@ import { groupOrderStatusByLabel } from 'src/utils/userOrderStatus'
 
 import storeConfig from 'discovery.config'
 import PageProvider from 'src/sdk/overrides/PageProvider'
-import { extractStatusFromError } from 'src/utils/utilities'
 
 const OTELLogger = logger('@faststore/core')
 
@@ -176,6 +175,49 @@ type OrdersPageFailure = {
 }
 
 /**
+ * The HTTP status of a GraphQL or thrown error, read without side effects:
+ * a numeric `extensions.status`, or a numeric `status` in a JSON object at the
+ * end of the message (directly or in its `message`). Unlike
+ * `extractStatusFromError`, it never logs the message, so it is safe to use
+ * before the sanitized failure logs.
+ */
+function getErrorStatus(error: unknown): number | undefined {
+  const { extensions, message } = (error ?? {}) as {
+    extensions?: { status?: unknown }
+    message?: unknown
+  }
+
+  if (typeof extensions?.status === 'number') {
+    return extensions.status
+  }
+
+  const json = typeof message === 'string' ? message.match(/{.*}$/) : null
+  const parsed = json ? parseJsonQuietly(json[0]) : undefined
+
+  if (typeof parsed?.status === 'number') {
+    return parsed.status
+  }
+
+  const inner =
+    typeof parsed?.message === 'string'
+      ? parseJsonQuietly(parsed.message)
+      : undefined
+
+  return typeof inner?.status === 'number' ? inner.status : undefined
+}
+
+function parseJsonQuietly(
+  text: string
+): { status?: unknown; message?: unknown } | undefined {
+  try {
+    const value = JSON.parse(text)
+    return typeof value === 'object' && value !== null ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Logs a failure of the *Assigned to me* flow. Only the operation, the failure
  * kind and the HTTP status are logged: never the upstream message, which can
  * echo response text, nor any cookie, token or user id.
@@ -213,7 +255,7 @@ async function fetchCanApproveOrders(headers: RequestHeaders) {
       logOrdersPageFailure('warn', {
         operation: 'hasApproveOrdersAccess',
         kind: 'graphql_error',
-        status: extractStatusFromError(result.errors[0]),
+        status: getErrorStatus(result.errors[0]),
       })
 
       return false
@@ -224,7 +266,7 @@ async function fetchCanApproveOrders(headers: RequestHeaders) {
     logOrdersPageFailure('warn', {
       operation: 'hasApproveOrdersAccess',
       kind: 'exception',
-      status: extractStatusFromError(error),
+      status: getErrorStatus(error),
     })
 
     return false
@@ -272,7 +314,7 @@ async function fetchPendingApprovalsCount(
       logOrdersPageFailure('warn', {
         operation: 'pendingApprovalsCount',
         kind: 'graphql_error',
-        status: extractStatusFromError(result.errors[0]),
+        status: getErrorStatus(result.errors[0]),
       })
 
       return null
@@ -294,7 +336,7 @@ async function fetchPendingApprovalsCount(
     logOrdersPageFailure('warn', {
       operation: 'pendingApprovalsCount',
       kind: 'exception',
-      status: extractStatusFromError(error),
+      status: getErrorStatus(error),
     })
 
     return null
@@ -475,7 +517,7 @@ function resolveListOutcome({
     }
   }
 
-  const statusCode = extractStatusFromError(listOrders.errors[0])
+  const statusCode = getErrorStatus(listOrders.errors[0])
   const isAuthError = statusCode === 403 || statusCode === 401
 
   if (isAuthError || !isAssignedToMe) {

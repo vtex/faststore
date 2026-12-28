@@ -607,6 +607,98 @@ describe('Orders page getServerSideProps', () => {
     })
   })
 
+  describe('status-less errors', () => {
+    const MALFORMED = `request failed {"status": 500, "body": "${UPSTREAM_MESSAGE}"`
+    const MALFORMED_TAIL = `request failed {broken ${UPSTREAM_MESSAGE}}`
+
+    it.each([MALFORMED, MALFORMED_TAIL])(
+      'keeps the message of a status-less count error out of every log (%#)',
+      async (message) => {
+        mockOperations({
+          [ACCESS]: accessResult(true),
+          [COUNT]: { data: null, errors: [{ message }] },
+          [LIST]: listResult(),
+        })
+
+        const result: any = await getServerSideProps(makeContext())
+
+        expect(result.props.accountPageData.pendingApprovalsCount).toBeNull()
+        expect(consoleWarn).toHaveBeenCalledWith(expect.any(String), {
+          operation: 'pendingApprovalsCount',
+          kind: 'graphql_error',
+        })
+        expect(
+          allLogOutput(consoleWarn, consoleError, mockOTELLogger)
+        ).not.toContain('secret-jwt-token')
+      }
+    )
+
+    it('keeps the message of a status-less list error out of every log', async () => {
+      mockOperations({
+        [ACCESS]: accessResult(true),
+        [LIST]: {
+          data: null,
+          errors: [{ message: `oms failed {broken ${UPSTREAM_MESSAGE}}` }],
+        },
+      })
+
+      const result: any = await getServerSideProps(
+        makeContext({ pendingMyApproval: 'true' })
+      )
+
+      expect(result.props.accountPageData.approvalListError).toBe(true)
+      expect(consoleError).toHaveBeenCalledWith(expect.any(String), {
+        operation: 'listUserOrders',
+        kind: 'graphql_error',
+      })
+      expect(
+        allLogOutput(consoleWarn, consoleError, mockOTELLogger)
+      ).not.toContain('secret-jwt-token')
+    })
+
+    it('reads a numeric status from a JSON object at the end of the message', async () => {
+      mockOperations({
+        [ACCESS]: accessResult(true),
+        [COUNT]: {
+          data: null,
+          errors: [{ message: 'count failed {"status": 504}' }],
+        },
+        [LIST]: listResult(),
+      })
+
+      await getServerSideProps(makeContext())
+
+      expect(consoleWarn).toHaveBeenCalledWith(expect.any(String), {
+        operation: 'pendingApprovalsCount',
+        kind: 'graphql_error',
+        status: 504,
+      })
+    })
+
+    it('ignores a non-numeric status from the message', async () => {
+      mockOperations({
+        [ACCESS]: accessResult(true),
+        [COUNT]: {
+          data: null,
+          errors: [
+            { message: `count failed {"status": "${UPSTREAM_MESSAGE}"}` },
+          ],
+        },
+        [LIST]: listResult(),
+      })
+
+      await getServerSideProps(makeContext())
+
+      expect(consoleWarn).toHaveBeenCalledWith(expect.any(String), {
+        operation: 'pendingApprovalsCount',
+        kind: 'graphql_error',
+      })
+      expect(
+        allLogOutput(consoleWarn, consoleError, mockOTELLogger)
+      ).not.toContain('secret-jwt-token')
+    })
+  })
+
   describe('list errors', () => {
     it('on Assigned to me, logs a non-auth error and sets approvalListError with an empty list', async () => {
       mockOperations({
