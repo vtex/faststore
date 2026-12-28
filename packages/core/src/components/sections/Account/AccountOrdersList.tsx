@@ -31,6 +31,12 @@ const AccountOrdersList = ({
   fromLabel = defaultListOrdersLabels.fromLabel,
   toLabel = defaultListOrdersLabels.toLabel,
   invalidDateRangeLabel = defaultListOrdersLabels.invalidDateRangeLabel,
+  allOrdersLabel = defaultListOrdersLabels.allOrdersLabel,
+  assignedToMeLabel = defaultListOrdersLabels.assignedToMeLabel,
+  orgUnitLabel = defaultListOrdersLabels.orgUnitLabel,
+  assignedToMeEmptyTitle = defaultListOrdersLabels.assignedToMeEmptyTitle,
+  assignedToMeErrorMessage = defaultListOrdersLabels.assignedToMeErrorMessage,
+  retryLabel = defaultListOrdersLabels.retryLabel,
   orderPlacedStatus = defaultListOrdersLabels.orderPlacedStatus,
   pendingApprovalStatus = defaultListOrdersLabels.pendingApprovalStatus,
   paymentPendingStatus = defaultListOrdersLabels.paymentPendingStatus,
@@ -41,8 +47,15 @@ const AccountOrdersList = ({
   cancellationRequestedStatus = defaultListOrdersLabels.cancellationRequestedStatus,
   canceledStatus = defaultListOrdersLabels.canceledStatus,
 }: AccountOrdersListProps) => {
-  const { listOrders, total, perPage, filters } =
-    useAccountPageData<AccountOrdersListPageData>()
+  const {
+    listOrders,
+    total,
+    perPage,
+    filters,
+    canViewAssignedToMe,
+    pendingApprovalsCount,
+    approvalListError,
+  } = useAccountPageData<AccountOrdersListPageData>()
 
   return (
     <Section className="section-account-orders-list">
@@ -51,6 +64,9 @@ const AccountOrdersList = ({
         total={total}
         perPage={perPage}
         filters={filters}
+        canViewAssignedToMe={canViewAssignedToMe}
+        pendingApprovalsCount={pendingApprovalsCount}
+        approvalListError={approvalListError}
         labels={{
           pageTitle,
           searchPlaceholder,
@@ -73,6 +89,12 @@ const AccountOrdersList = ({
           fromLabel,
           toLabel,
           invalidDateRangeLabel,
+          allOrdersLabel,
+          assignedToMeLabel,
+          orgUnitLabel,
+          assignedToMeEmptyTitle,
+          assignedToMeErrorMessage,
+          retryLabel,
           orderPlacedStatus,
           pendingApprovalStatus,
           paymentPendingStatus,

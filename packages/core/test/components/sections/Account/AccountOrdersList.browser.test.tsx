@@ -30,6 +30,10 @@ const pageData = {
     text: '',
     clientEmail: '',
   },
+  canViewAssignedToMe: false,
+  pendingApprovalsCount: null,
+  approvalListError: false,
+  userUnitId: null,
 }
 
 afterEach(() => {
@@ -62,6 +66,65 @@ describe('AccountOrdersList', () => {
     expect(mockListOrders.mock.calls[0][0].labels).toMatchObject({
       statusFilterLabel: 'Situação',
       orderDateFilterLabel: 'Data do pedido',
+    })
+  })
+
+  it('forwards the default Assigned to me labels', () => {
+    mockUseAccountPageData.mockReturnValueOnce(pageData)
+
+    render(<AccountOrdersList />)
+
+    expect(mockListOrders.mock.calls[0][0].labels).toMatchObject({
+      allOrdersLabel: 'All orders',
+      assignedToMeLabel: 'Assigned to me',
+      orgUnitLabel: 'Org unit',
+      assignedToMeEmptyTitle: 'No orders are waiting for your approval',
+      assignedToMeErrorMessage:
+        "We couldn't load the orders waiting for your approval.",
+      retryLabel: 'Try again',
+    })
+  })
+
+  it('forwards the CMS Assigned to me labels', () => {
+    mockUseAccountPageData.mockReturnValueOnce(pageData)
+
+    render(
+      <AccountOrdersList
+        allOrdersLabel="Todos os pedidos"
+        assignedToMeLabel="Atribuídos a mim"
+        orgUnitLabel="Unidade"
+        assignedToMeEmptyTitle="Nada para aprovar"
+        assignedToMeErrorMessage="Erro ao carregar"
+        retryLabel="Tentar de novo"
+      />
+    )
+
+    expect(mockListOrders.mock.calls[0][0].labels).toMatchObject({
+      allOrdersLabel: 'Todos os pedidos',
+      assignedToMeLabel: 'Atribuídos a mim',
+      orgUnitLabel: 'Unidade',
+      assignedToMeEmptyTitle: 'Nada para aprovar',
+      assignedToMeErrorMessage: 'Erro ao carregar',
+      retryLabel: 'Tentar de novo',
+    })
+  })
+
+  it('forwards the Assigned to me page data', () => {
+    mockUseAccountPageData.mockReturnValueOnce({
+      ...pageData,
+      filters: { ...pageData.filters, pendingMyApproval: true },
+      canViewAssignedToMe: true,
+      pendingApprovalsCount: 4,
+      approvalListError: true,
+    })
+
+    render(<AccountOrdersList />)
+
+    expect(mockListOrders.mock.calls[0][0]).toMatchObject({
+      canViewAssignedToMe: true,
+      pendingApprovalsCount: 4,
+      approvalListError: true,
+      filters: { pendingMyApproval: true },
     })
   })
 })

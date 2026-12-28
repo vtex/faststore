@@ -110,7 +110,7 @@
     line-height: var(--fs-list-orders-table-product-info-line-height);
   }
 
-  [data-fs-list-orders-table-product-info-order], [data-fs-list-orders-table-product-info-item] {
+  [data-fs-list-orders-table-product-info-order], [data-fs-list-orders-table-product-info-item], [data-fs-list-orders-table-product-info-org-unit] {
     max-width: var(--fs-list-orders-table-product-info-order-size);
     margin-top: var(--fs-list-orders-table-product-info-margin-top-first);
     overflow: hidden;

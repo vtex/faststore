@@ -5,6 +5,8 @@
   @include meta.load-css("./ListOrdersTable/styles.scss");
   @include meta.load-css("./SelectedTags/styles.scss");
   @include meta.load-css("../../components/StatusBadge/styles.scss");
+  @include meta.load-css("../../components/Tabs/styles.scss");
+  @include meta.load-css("~@faststore/ui/src/components/atoms/Loader/styles.scss");
   @include meta.load-css("~@faststore/ui/src/components/atoms/Button/styles.scss");
   @include meta.load-css("~@faststore/ui/src/components/molecules/SearchInputField/styles.scss");
   @include meta.load-css("~@faststore/ui/src/components/organisms/EmptyState/styles.scss");
@@ -31,7 +33,21 @@
   --fs-list-orders-filter-button-height: 2.375rem;
   --fs-list-orders-filter-button-margin-left: 0.6rem;
 
+  // View tabs and loading state
+  --fs-list-orders-tabs-margin-bottom: var(--fs-spacing-3);
+  --fs-list-orders-loading-padding: var(--fs-spacing-8) 0;
+
   height: var(--fs-page-height);
+
+  [data-fs-list-orders-tabs] {
+    margin-bottom: var(--fs-list-orders-tabs-margin-bottom);
+  }
+
+  [data-fs-list-orders-loading] {
+    display: flex;
+    justify-content: center;
+    padding: var(--fs-list-orders-loading-padding);
+  }
 
   [data-fs-list-orders-controls] {
     display: flex;

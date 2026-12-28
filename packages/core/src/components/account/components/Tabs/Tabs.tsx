@@ -13,18 +13,28 @@ export type TabsItem = {
   panelId: string
 }
 
+/**
+ * How keyboard focus relates to selection (WAI-ARIA tabs pattern):
+ * - `automatic`: arrow keys, Home and End move focus and select the tab.
+ * - `manual`: those keys only move focus; Enter or Space selects the focused
+ *   tab. Use it when selecting a tab is costly, e.g. it navigates to a new page.
+ */
+export type TabsActivation = 'automatic' | 'manual'
+
 export type TabsProps = {
   items: TabsItem[]
   selectedId: string
   onSelect: (id: string) => void
+  /** @default 'automatic' */
+  activation?: TabsActivation
   /** Accessible name for the tablist, when the surrounding heading does not provide one. */
   'aria-label'?: string
   /** Content rendered after the tablist, on the same row (e.g. an info tooltip). */
   children?: ReactNode
 }
 
-// Keys that move focus between tabs, per the WAI-ARIA tabs pattern. Tabs use
-// automatic activation: the focused tab is selected too.
+// Keys that move focus between tabs, per the WAI-ARIA tabs pattern. With
+// automatic activation the focused tab is selected too.
 function getTargetIndex(key: string, current: number, count: number) {
   switch (key) {
     case 'ArrowRight':
@@ -44,6 +54,7 @@ export default function Tabs({
   items,
   selectedId,
   onSelect,
+  activation = 'automatic',
   'aria-label': ariaLabel,
   children,
 }: Readonly<TabsProps>) {
@@ -73,7 +84,8 @@ export default function Tabs({
 
     const target = items[targetIndex]
 
-    if (target.id !== selectedId) {
+    // In manual mode the button's native Enter/Space click selects the tab.
+    if (activation === 'automatic' && target.id !== selectedId) {
       onSelect(target.id)
     }
 
