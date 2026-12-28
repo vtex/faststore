@@ -26,8 +26,19 @@ export type AccountOrdersListPageData = {
     dateFinal: string
     text: string
     clientEmail: string
+    // The view actually rendered: true only for *Assigned to me*, false
+    // whenever `canViewAssignedToMe` is false, whatever the URL said.
     pendingMyApproval?: boolean
   }
+  // B2B buyer holding the `ApproveOrders` permission.
+  canViewAssignedToMe: boolean
+  // Unfiltered count of orders waiting on the user. `null` when the user is
+  // not entitled or the count could not be loaded.
+  pendingApprovalsCount: number | null
+  // *Assigned to me* was rendered and its list failed with a non-auth error.
+  approvalListError: boolean
+  // The signed-in user's org unit, from the session token.
+  userUnitId: string | null
 }
 
 export type AccountQuotesPageData = {
