@@ -666,6 +666,19 @@ describe('ListOrders, Assigned to me view', () => {
       }
     )
 
+    it('shows no results for an empty page past the end', () => {
+      renderList({
+        filters: makeFilters({ pendingMyApproval: true, page: 5 }),
+        listOrders: { list: [] } as never,
+        total: 12,
+      })
+
+      expect(screen.getByText('No results found')).toBeInTheDocument()
+      expect(
+        screen.queryByText("You don't have any orders")
+      ).not.toBeInTheDocument()
+    })
+
     it('keeps the existing no-orders state on All orders', async () => {
       renderList({ listOrders: { list: [] } as never, total: 0 })
 

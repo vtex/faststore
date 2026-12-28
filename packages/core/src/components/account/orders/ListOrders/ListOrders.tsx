@@ -266,13 +266,15 @@ export default function ListOrders({
 
   const { openFilter, filter: displayFilter } = useUI()
 
-  const hasFilters = hasActiveFilters(filters)
   const isEmpty = listOrders.list.length === 0
 
   // `filters.pendingMyApproval` is the view the server rendered.
   const currentView: OrdersView =
     canViewAssignedToMe && filters.pendingMyApproval ? 'assignedToMe' : 'all'
   const isAssignedToMe = currentView === 'assignedToMe'
+  // An empty *Assigned to me* that is not its own empty state (a page past
+  // the end, a client filter) is a no-results, never "no orders yet".
+  const hasFilters = hasActiveFilters(filters) || isAssignedToMe
   const showApprovalError = isAssignedToMe && approvalListError
   const showApprovalEmpty =
     isAssignedToMe &&
