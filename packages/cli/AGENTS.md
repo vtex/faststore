@@ -40,10 +40,11 @@ Each file in `src/commands/` defines one oclif command:
 
 ## Build Ordering (NON-NEGOTIABLE)
 
-`@faststore/cli` MUST be compiled **before** `@faststore/core` or `@faststore/api` can run their `generate` step. This is enforced by `turbo.json`:
+`@faststore/cli` MUST be compiled **before** `@faststore/core` can run its `generate` step, and `@faststore/api` MUST be built before the CLI (the CLI loads `platformTypeDefs` from the built `@faststore/api`). This is enforced by `turbo.json` and the package dependency graph:
 
+- `@faststore/api#build` depends on its own `generate` step, which does not need the CLI
+- `@faststore/cli#build` depends on `@faststore/api#build` (`^build`)
 - `@faststore/core#generate` explicitly depends on `@faststore/cli#build`
-- `@faststore/api#build` depends on its own `generate` step (which in turn depends on the CLI)
 
 When working on the CLI, always re-build (`pnpm build` in this package) before running generate steps in downstream packages.
 

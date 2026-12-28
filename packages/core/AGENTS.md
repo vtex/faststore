@@ -30,7 +30,7 @@
 
 - `next.config.js` — Next.js configuration
 - `discovery.config.default.js` / `discovery.config.js` — store routing/discovery
-- `codegen.ts` — GraphQL code generation config
+- `codegen.ts` — not read by `pnpm generate`; GraphQL types in `@generated/` come from `@faststore/cli` `generate-types`, whose codegen config is inline in `packages/cli/src/utils/generate-types.ts`
 - `cms/faststore/sections.json` — CMS sections definition (~2700 lines)
 - `src/Layout.tsx` — main layout
 - `src/constants.ts` — app constants

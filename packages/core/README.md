@@ -37,7 +37,7 @@ packages/core/
 ├── discovery.config.default.js  # Committed base store configuration (platform, sales channel, locale)
 ├── discovery.config.js          # Merges default config with store-level customizations — do not edit directly
 ├── next.config.js        # Next.js configuration
-├── codegen.ts            # GraphQL code generation config
+├── codegen.ts            # Not read by pnpm generate (see packages/cli/src/utils/generate-types.ts)
 └── lighthouserc.js       # Lighthouse CI configuration
 ```
 
