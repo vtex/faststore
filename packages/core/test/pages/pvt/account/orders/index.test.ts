@@ -10,6 +10,9 @@ const mockGetB2BSessionClaims = vi.hoisted(() =>
     unitId: 'unit-1',
   }))
 )
+const mockLocalizeRedirectDestination = vi.hoisted(() =>
+  vi.fn((destination: string) => destination)
+)
 const mockGetMyAccountRedirect = vi.hoisted(() =>
   vi.fn(() => ({ isFaststoreMyAccountEnabled: true, redirect: undefined }))
 )
@@ -43,6 +46,9 @@ vi.mock('src/sdk/account/getB2BSessionClaims', () => ({
 }))
 vi.mock('src/utils/myAccountRedirect', () => ({
   getMyAccountRedirect: mockGetMyAccountRedirect,
+}))
+vi.mock('src/utils/localization/localizeRedirectDestination', () => ({
+  localizeRedirectDestination: mockLocalizeRedirectDestination,
 }))
 vi.mock('src/utils/userOrderStatus', () => ({
   groupOrderStatusByLabel: () => ({ Invoiced: ['invoiced'] }),
@@ -676,6 +682,27 @@ describe('Orders page getServerSideProps', () => {
       expect(url.searchParams.get('text')).toBe('chair')
       expect(url.searchParams.get('dateInitial')).toBe('2026-01-01')
       expect(url.searchParams.get('dateFinal')).toBe('2026-12-31')
+    })
+
+    it('keeps the locale in the past-the-end redirect', async () => {
+      mockLocalizeRedirectDestination.mockImplementationOnce(
+        (destination: string) => `/it-IT${destination}`
+      )
+      mockOperations({
+        [ACCESS]: accessResult(true),
+        [LIST]: listResult({ list: [], total: 30, pages: 2, currentPage: 3 }),
+      })
+
+      const context = makeContext({ pendingMyApproval: 'true', page: '3' })
+      const result: any = await getServerSideProps(context)
+
+      expect(mockLocalizeRedirectDestination).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/pvt\/account\/orders\?/),
+        context
+      )
+      expect(result.redirect.destination).toMatch(
+        /^\/it-IT\/pvt\/account\/orders\?.*page=2/
+      )
     })
 
     it('does not redirect when nothing is pending (approval empty state)', async () => {

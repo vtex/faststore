@@ -33,6 +33,7 @@ import { execute } from 'src/server'
 import { injectGlobalSections } from 'src/server/cms/global'
 import { extractAccountNavigationData } from 'src/server/cms/myAccountDefaultSections'
 import { fetchMyAccountPageContent } from 'src/server/cms/fetchMyAccountPageContent'
+import { localizeRedirectDestination } from 'src/utils/localization/localizeRedirectDestination'
 import { withLocaleValidationSSR } from 'src/utils/localization/withLocaleValidation'
 import { getMyAccountRedirect } from 'src/utils/myAccountRedirect'
 import { groupOrderStatusByLabel } from 'src/utils/userOrderStatus'
@@ -543,15 +544,18 @@ const getServerSidePropsBase: GetServerSideProps<
     if (lastPage >= 1 && lastPage < page) {
       return {
         redirect: {
-          destination: buildOrdersUrl({
-            page: lastPage,
-            status,
-            dateInitial,
-            dateFinal,
-            text,
-            clientEmail,
-            pendingMyApproval: true,
-          }),
+          destination: localizeRedirectDestination(
+            buildOrdersUrl({
+              page: lastPage,
+              status,
+              dateInitial,
+              dateFinal,
+              text,
+              clientEmail,
+              pendingMyApproval: true,
+            }),
+            context
+          ),
           permanent: false,
         },
       }
