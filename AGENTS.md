@@ -386,7 +386,7 @@ pnpm lhci
 
 **Business logic:** Hooks → `packages/sdk/src/`. Core SDK → `packages/core/src/sdk/`. Utilities → `packages/core/src/utils/`.
 
-**API / GraphQL:** FastStore schema (SDL) → `packages/api/src/platforms/vtex/typeDefs/`. Native resolvers → `packages/api/src/platforms/vtex/resolvers/`. Store schema extensions → `src/graphql/{vtex,thirdParty}/typeDefs/` and `src/graphql/{vtex,thirdParty}/resolvers/` in the store (`@faststore/cli` merges the typeDefs during `generate` and copies the store's `src/` over `packages/core/src/customizations/src/`, which only holds empty placeholder resolvers). Platform integration → `packages/api/src/platforms/vtex/`. Directives → `packages/api/src/directives/`. Generated types → `@generated/` or `__generated__/`.
+**API / GraphQL:** FastStore schema (SDL) → `packages/api/src/platforms/vtex/typeDefs/`. Native resolvers → `packages/api/src/platforms/vtex/resolvers/`. Store schema extensions → `src/graphql/{vtex,thirdParty}/typeDefs/` and `src/graphql/{vtex,thirdParty}/resolvers/` in the store (`@faststore/cli` merges the typeDefs during `generate` and copies the store's `src/` into `.faststore/src/customizations/src/`, the store's copy of core; in this repo `packages/core/src/customizations/src/` only holds empty placeholder resolvers). Platform integration → `packages/api/src/platforms/vtex/`. Directives → `packages/api/src/directives/`. Generated types → `@generated/` or `__generated__/`.
 
 **Styles:** UI styles → `packages/ui/src/components/`. Global → `packages/ui/src/styles/`. Core → `packages/core/src/styles/`. Component styles → `ComponentName.scss` next to `ComponentName.tsx`.
 
