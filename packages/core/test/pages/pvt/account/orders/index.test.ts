@@ -310,6 +310,58 @@ describe('Orders page getServerSideProps', () => {
       expect(result.props.accountPageData.filters.pendingMyApproval).toBe(false)
     })
 
+    it('logs a permission check that fails before the resolver runs', async () => {
+      mockOperations({
+        [ACCESS]: {
+          data: null,
+          errors: [{ message: UPSTREAM_MESSAGE, extensions: { status: 401 } }],
+        },
+        [LIST]: listResult(),
+      })
+
+      const result: any = await getServerSideProps(
+        makeContext({ pendingMyApproval: 'true' })
+      )
+
+      const detail = {
+        operation: 'hasApproveOrdersAccess',
+        kind: 'graphql_error',
+        status: 401,
+      }
+      expect(result.props.accountPageData.canViewAssignedToMe).toBe(false)
+      expect(consoleWarn).toHaveBeenCalledWith(expect.any(String), detail)
+      expect(mockOTELLogger).toHaveBeenCalledWith(
+        'warn',
+        expect.any(String),
+        expect.any(String),
+        detail
+      )
+      expect(allLogOutput(consoleWarn, mockOTELLogger)).not.toContain(
+        UPSTREAM_MESSAGE
+      )
+    })
+
+    it('fails closed and logs when the permission check throws', async () => {
+      mockOperations({
+        [ACCESS]: () => {
+          throw new Error(UPSTREAM_MESSAGE)
+        },
+        [LIST]: listResult(),
+      })
+
+      const result: any = await getServerSideProps(makeContext())
+
+      expect(result.redirect).toBeUndefined()
+      expect(result.props.accountPageData.canViewAssignedToMe).toBe(false)
+      expect(consoleWarn).toHaveBeenCalledWith(expect.any(String), {
+        operation: 'hasApproveOrdersAccess',
+        kind: 'exception',
+      })
+      expect(allLogOutput(consoleWarn, mockOTELLogger)).not.toContain(
+        UPSTREAM_MESSAGE
+      )
+    })
+
     it('exposes the user org unit from the session token', async () => {
       mockOperations({ [ACCESS]: accessResult(false), [LIST]: listResult() })
 

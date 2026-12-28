@@ -1,5 +1,5 @@
 import type { Locator, Section } from '@vtex/client-cms'
-import type { GetServerSideProps } from 'next'
+import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
 import { NextSeo } from 'next-seo'
 import type { ComponentType } from 'react'
 import { Layout } from 'src/components/account'
@@ -195,8 +195,9 @@ function logOrdersPageFailure(
 }
 
 /**
- * Whether the user holds `ApproveOrders`. The resolver fails closed and logs
- * its own failures, so only a throw from `execute` is logged here.
+ * Whether the user holds `ApproveOrders`. Fails closed. The resolver logs its
+ * own License Manager failures; errors raised before it runs (such as `@auth`)
+ * and throws from `execute` are logged here.
  */
 async function fetchCanApproveOrders(headers: RequestHeaders) {
   try {
@@ -204,6 +205,16 @@ async function fetchCanApproveOrders(headers: RequestHeaders) {
       ServerApproveOrdersAccessQueryQueryVariables,
       ServerApproveOrdersAccessQueryQuery
     >({ variables: {}, operation: approveOrdersAccessQuery }, { headers })
+
+    if (result.errors?.length) {
+      logOrdersPageFailure('warn', {
+        operation: 'hasApproveOrdersAccess',
+        kind: 'graphql_error',
+        status: extractStatusFromError(result.errors[0]),
+      })
+
+      return false
+    }
 
     return result.data?.hasApproveOrdersAccess === true
   } catch (error) {
@@ -348,7 +359,7 @@ async function resolveApprovals({
 
 function buildOrdersUrl(filters: {
   page: number
-  status: string[]
+  status: (string | undefined)[]
   dateInitial: string
   dateFinal: string
   text: string
@@ -366,6 +377,129 @@ function buildOrdersUrl(filters: {
   params.set('page', String(filters.page))
 
   return `${ORDERS_PATH}?${params.toString()}`
+}
+
+type OrdersFilters = ReturnType<typeof parseOrdersFilters>
+
+function parseOrdersFilters(query: GetServerSidePropsContext['query']) {
+  const page = Number(query.page as string | undefined) || 1
+  const perPage = 25 // TODO: make this configurable
+  const status = (
+    Array.isArray(query.status) ? query.status : [query.status]
+  ).filter(Boolean)
+  const dateInitial = (query.dateInitial as string | undefined) || ''
+  const dateFinal = (query.dateFinal as string | undefined) || ''
+  const text = (query.text as string | undefined) || ''
+  const clientEmail = (query.clientEmail as string | undefined) || ''
+
+  const groupedStatus = groupOrderStatusByLabel()
+  const allStatuses = status
+    .flatMap((item) => {
+      const statusGroup = Object.entries(groupedStatus).find(
+        ([key]) => key.toLowerCase() === item.toLowerCase()
+      )
+      return statusGroup ? statusGroup[1] : []
+    })
+    .filter(Boolean)
+
+  // A search, status or date filter narrows the list, so its total is not the
+  // pending count.
+  const hasListFilter =
+    allStatuses.length > 0 ||
+    Boolean(dateInitial) ||
+    Boolean(dateFinal) ||
+    Boolean(text) ||
+    Boolean(clientEmail)
+
+  return {
+    page,
+    perPage,
+    status,
+    allStatuses,
+    dateInitial,
+    dateFinal,
+    text,
+    clientEmail,
+    hasListFilter,
+  }
+}
+
+/**
+ * The last valid page when `page` is past the end of a non-empty list, or
+ * `null` when the page is fine.
+ */
+function getLastPageIfPastTheEnd(
+  listUserOrders: ServerListOrdersQueryQuery['listUserOrders'] | undefined,
+  { page, perPage }: OrdersFilters
+): number | null {
+  const total = listUserOrders?.paging?.total ?? 0
+  const isEmpty = (listUserOrders?.list?.length ?? 0) === 0
+
+  if (!isEmpty || total <= 0 || page <= 1) {
+    return null
+  }
+
+  const lastPage = listUserOrders?.paging?.pages || Math.ceil(total / perPage)
+
+  return lastPage >= 1 && lastPage < page ? lastPage : null
+}
+
+/**
+ * What the list query's result means for the page. 401/403 and every error on
+ * *All orders* redirect, as before. Any other error on *Assigned to me* is
+ * logged and rendered as the view's error state.
+ */
+function resolveListOutcome({
+  listOrders,
+  isAssignedToMe,
+  page,
+  perPage,
+}: {
+  listOrders: { data: ServerListOrdersQueryQuery; errors?: unknown[] }
+  isAssignedToMe: boolean
+  page: number
+  perPage: number
+}):
+  | { redirectTo: string }
+  | {
+      listUserOrders: ServerListOrdersQueryQuery['listUserOrders'] | undefined
+      approvalListError: boolean
+    } {
+  if (!listOrders.errors) {
+    return {
+      listUserOrders: listOrders.data?.listUserOrders,
+      approvalListError: false,
+    }
+  }
+
+  const statusCode = extractStatusFromError(listOrders.errors[0])
+  const isAuthError = statusCode === 403 || statusCode === 401
+
+  if (isAuthError || !isAssignedToMe) {
+    console.error(...listOrders.errors)
+
+    return {
+      redirectTo: isAuthError
+        ? `/pvt/account/403?from=${encodeURIComponent(ORDERS_PATH)}`
+        : '/pvt/account/404',
+    }
+  }
+
+  // The view shows its own error state instead of redirecting, so the
+  // failure is logged here.
+  logOrdersPageFailure('error', {
+    operation: 'listUserOrders',
+    kind: 'graphql_error',
+    status: statusCode,
+  })
+
+  return {
+    listUserOrders: {
+      list: [],
+      paging: { total: 0, pages: 0, currentPage: page, perPage },
+    },
+    approvalListError: true,
+  }
 }
 
 const getServerSidePropsBase: GetServerSideProps<
@@ -402,45 +536,33 @@ const getServerSidePropsBase: GetServerSideProps<
     globalSectionsFooterPromise,
   ] = getGlobalSectionsData(contentContext)
 
-  const page = Number(context.query.page as string | undefined) || 1
-  const perPage = 25 // TODO: make this configurable
-  const status =
-    (Array.isArray(context.query.status)
-      ? context.query.status
-      : [context.query.status]
-    ).filter(Boolean) || []
-  const dateInitial = (context.query.dateInitial as string | undefined) || ''
-  const dateFinal = (context.query.dateFinal as string | undefined) || ''
-  const text = (context.query.text as string | undefined) || ''
-  const clientEmail = (context.query.clientEmail as string | undefined) || ''
+  // These are awaited in the Promise.all below, after the permission check.
+  // Attaching a handler now keeps a CMS failure during that check from being
+  // reported as an unhandled rejection.
+  for (const promise of [
+    globalSectionsPromise,
+    globalSectionsHeaderPromise,
+    globalSectionsFooterPromise,
+  ]) {
+    promise.catch(() => {})
+  }
+
+  const filters = parseOrdersFilters(context.query)
+  const {
+    page,
+    perPage,
+    status,
+    allStatuses,
+    dateInitial,
+    dateFinal,
+    text,
+    clientEmail,
+    hasListFilter,
+  } = filters
   // Only a B2B buyer can ask for *Assigned to me*. For everyone else the flag
   // is dropped before any call.
   const requestsAssignedToMe =
     isB2BBuyer && context.query.pendingMyApproval === 'true'
-
-  const groupedStatus = groupOrderStatusByLabel()
-  const allStatuses =
-    status
-      .reduce((acc, item) => {
-        const statusGroup = Object.entries(groupedStatus).find(
-          ([key]) => key.toLowerCase() === item.toLowerCase()
-        )
-        if (statusGroup) {
-          const [, statusValues] = statusGroup
-          return [...acc, ...statusValues]
-        }
-        return acc
-      }, [] as string[])
-      .filter(Boolean) || []
-
-  // A search, status or date filter narrows the list, so its total is not the
-  // pending count.
-  const hasListFilter =
-    allStatuses.length > 0 ||
-    Boolean(dateInitial) ||
-    Boolean(dateFinal) ||
-    Boolean(text) ||
-    Boolean(clientEmail)
 
   const headers = { ...context.req.headers }
 
@@ -490,75 +612,45 @@ const getServerSidePropsBase: GetServerSideProps<
     globalSectionsFooterPromise,
   ])
 
-  let listUserOrders = listOrders.data?.listUserOrders
-  let approvalListError = false
+  const listOutcome = resolveListOutcome({
+    listOrders,
+    isAssignedToMe,
+    page,
+    perPage,
+  })
 
-  if (listOrders.errors) {
-    const statusCode = extractStatusFromError(listOrders.errors[0])
-    const isAuthError = statusCode === 403 || statusCode === 401
-
-    if (isAssignedToMe && !isAuthError) {
-      // The view shows its own error state instead of redirecting, so the
-      // failure is logged here.
-      logOrdersPageFailure('error', {
-        operation: 'listUserOrders',
-        kind: 'graphql_error',
-        status: statusCode,
-      })
-
-      approvalListError = true
-      listUserOrders = {
-        list: [],
-        paging: { total: 0, pages: 0, currentPage: page, perPage },
-      }
-    } else {
-      console.error(...listOrders.errors)
-
-      const destination = isAuthError
-        ? `/pvt/account/403?from=${encodeURIComponent(ORDERS_PATH)}`
-        : '/pvt/account/404'
-
-      return {
-        redirect: {
-          destination,
-          permanent: false,
-        },
-      }
+  if ('redirectTo' in listOutcome) {
+    return {
+      redirect: {
+        destination: listOutcome.redirectTo,
+        permanent: false,
+      },
     }
   }
 
+  const { listUserOrders, approvalListError } = listOutcome
   const paging = listUserOrders?.paging
-  const total = paging?.total ?? 0
+
+  const lastPage =
+    isAssignedToMe && !approvalListError
+      ? getLastPageIfPastTheEnd(listUserOrders, filters)
+      : null
 
   // A page past the end of *Assigned to me* (e.g. after approving the last
   // order of the last page) goes to the last page with the same filters.
-  if (
-    isAssignedToMe &&
-    !approvalListError &&
-    (listUserOrders?.list?.length ?? 0) === 0 &&
-    total > 0 &&
-    page > 1
-  ) {
-    const lastPage = paging?.pages || Math.ceil(total / perPage)
-
-    if (lastPage >= 1 && lastPage < page) {
-      return {
-        redirect: {
-          destination: localizeRedirectDestination(
-            buildOrdersUrl({
-              page: lastPage,
-              status,
-              dateInitial,
-              dateFinal,
-              text,
-              clientEmail,
-              pendingMyApproval: true,
-            }),
-            context
-          ),
-          permanent: false,
-        },
-      }
+  if (lastPage !== null) {
+    return {
+      redirect: {
+        destination: localizeRedirectDestination(
+          buildOrdersUrl({
+            ...filters,
+            page: lastPage,
+            pendingMyApproval: true,
+          }),
+          context
+        ),
+        permanent: false,
+      },
     }
   }
 
