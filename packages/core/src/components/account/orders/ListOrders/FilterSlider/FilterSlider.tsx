@@ -14,7 +14,6 @@ import type {
   useMyAccountFilter,
 } from 'src/sdk/search/useMyAccountFilter'
 import FilterFacetDateRange from './FilterFacetDateRange'
-import FilterFacetPendingApproval from './FilterFacetPendingApproval'
 import styles from './section.module.scss'
 
 export interface FilterSliderProps {
@@ -46,6 +45,10 @@ export interface FilterSliderProps {
   fromLabel?: string
   toLabel?: string
   invalidDateRangeLabel?: string
+  /**
+   * *Assigned to me* is the rendered view: applying filters keeps it.
+   */
+  pendingMyApproval?: boolean
 }
 
 function FilterSlider({
@@ -61,6 +64,7 @@ function FilterSlider({
   fromLabel,
   toLabel,
   invalidDateRangeLabel,
+  pendingMyApproval = false,
 }: FilterSliderProps & ReturnType<typeof useMyAccountFilter>) {
   const { resolveLink } = useLink()
   const dateRangeInputRef = useRef<{
@@ -100,10 +104,6 @@ function FilterSlider({
             : [value]
         }
 
-        if (key === 'pendingMyApproval') {
-          acc['pendingMyApproval'] = value
-        }
-
         return acc
       },
       {} as Record<string, string | string[]>
@@ -122,6 +122,10 @@ function FilterSlider({
         params.set(key, value)
       }
     })
+
+    if (pendingMyApproval) {
+      params.set('pendingMyApproval', 'true')
+    }
 
     const ordersHref =
       resolveLink('/pvt/account/orders') ?? '/pvt/account/orders'
@@ -217,13 +221,6 @@ function FilterSlider({
                     )
                   })}
                 </UIFilterFacetBoolean>
-              )}
-              {type === 'StoreFacetPendingApproval' && isExpanded && (
-                <FilterFacetPendingApproval
-                  label={label}
-                  selected={selected}
-                  dispatch={dispatch}
-                />
               )}
               {type === 'StoreFacetRange' && isExpanded && (
                 <FilterFacetDateRange

@@ -100,11 +100,6 @@ function getSelectedFacets({
         key: 'dateFinal',
         value: String(value),
       })
-    } else if (filter === 'pendingMyApproval' && value) {
-      acc.push({
-        key: 'pendingMyApproval',
-        value: String(value),
-      })
     }
 
     return acc
@@ -121,11 +116,6 @@ function getAllFacets({
   const statusFacetLabels = getStatusFacetLabels(labels)
 
   return [
-    {
-      __typename: 'StoreFacetPendingApproval',
-      key: 'pendingMyApproval',
-      label: labels.pendingApprovalLabel,
-    } as any,
     {
       __typename: 'StoreFacetBoolean',
       key: 'status',
@@ -148,9 +138,8 @@ function getAllFacets({
 }
 
 /**
- * A search, status or date filter narrows the list. Unlike
- * `hasActiveFilters`, the view itself (`pendingMyApproval`) is not a filter
- * here: it tells the approval empty state apart from a filtered no-results.
+ * A search, status, date or client filter narrows the list. It tells the
+ * approval empty state apart from a filtered no-results.
  */
 function hasListFilters(filters: ListOrdersProps['filters']): boolean {
   return (
@@ -200,8 +189,7 @@ function hasActiveFilters(filters: ListOrdersProps['filters']): boolean {
     filters.status.length > 0 ||
     Boolean(filters.dateInitial) ||
     Boolean(filters.dateFinal) ||
-    Boolean(filters.text) ||
-    Boolean(filters.pendingMyApproval)
+    Boolean(filters.text)
   )
 }
 
@@ -551,13 +539,16 @@ export default function ListOrders({
             status: filters.status,
             dateInitial: filters.dateInitial,
             dateFinal: filters.dateFinal,
-            pendingMyApproval: filters.pendingMyApproval,
           }}
           onClearAll={() => {
-            window.location.href = ordersHref
+            // Clears the filters, not the view.
+            window.location.href = isAssignedToMe
+              ? `${ordersHref}?pendingMyApproval=true`
+              : ordersHref
           }}
           onRemoveFilter={(key, value) => {
-            const { page, clientEmail, ...updatedFilters } = { ...filters }
+            const { page, clientEmail, pendingMyApproval, ...updatedFilters } =
+              { ...filters }
 
             if (key === 'status' && Array.isArray(updatedFilters[key])) {
               updatedFilters[key] = updatedFilters[key].filter(
@@ -580,6 +571,10 @@ export default function ListOrders({
             const params = new URLSearchParams(
               filteredQuery as Record<string, string>
             )
+
+            // Keeps the rendered view, which is not a filter.
+            if (isAssignedToMe) params.set('pendingMyApproval', 'true')
+
             window.location.href = `${ordersHref}?${params.toString()}`
           }}
         />
@@ -594,6 +589,7 @@ export default function ListOrders({
             toLabel={labels.toLabel}
             invalidDateRangeLabel={labels.invalidDateRangeLabel}
             searchInputRef={searchInputRef}
+            pendingMyApproval={isAssignedToMe}
             testId="my-account-filter-slider"
           />
         )}

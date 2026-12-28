@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import {
+  type RenderOptions,
   act,
   cleanup,
   fireEvent,
@@ -101,7 +102,10 @@ function makeFilters(
   }
 }
 
-function renderList(props: Partial<ListOrdersProps> = {}) {
+function renderList(
+  props: Partial<ListOrdersProps> = {},
+  options: RenderOptions = {}
+) {
   const list = props.listOrders?.list ?? [makeOrder('order-1')]
   const total = props.total ?? list.length
 
@@ -116,7 +120,8 @@ function renderList(props: Partial<ListOrdersProps> = {}) {
       filters={makeFilters()}
       canViewAssignedToMe
       {...props}
-    />
+    />,
+    options
   )
 }
 
@@ -399,6 +404,119 @@ describe('ListOrders, Assigned to me view', () => {
       expect(
         screen.getByRole('tab', { name: 'Assigned to me 7' })
       ).toHaveAttribute('aria-selected', 'true')
+    })
+  })
+
+  describe('filters keep the view', () => {
+    function renderAssignedWithFilters(props: Partial<ListOrdersProps> = {}) {
+      stubLocation('?pendingMyApproval=true&status=invoiced')
+
+      return renderList({
+        filters: makeFilters({ pendingMyApproval: true, status: ['invoiced'] }),
+        ...props,
+      })
+    }
+
+    // The filter panel needs the UI context.
+    async function renderWithFilterPanel(props: Partial<ListOrdersProps> = {}) {
+      const { UIProvider } =
+        await vi.importActual<typeof import('@faststore/ui')>('@faststore/ui')
+      mockUseUI.mockReturnValue({ openFilter: vi.fn(), filter: true })
+
+      return renderList(props, { wrapper: UIProvider })
+    }
+
+    function hrefParams() {
+      return new URL(assignedHref ?? '', 'http://localhost').searchParams
+    }
+
+    it('shows no Pending my approval facet or chip', async () => {
+      stubLocation('?pendingMyApproval=true&status=invoiced')
+      await renderWithFilterPanel({
+        filters: makeFilters({ pendingMyApproval: true, status: ['invoiced'] }),
+      })
+
+      // The panel is open, with its facets.
+      expect(
+        screen.getByRole('button', { name: 'View Results' })
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Pending my approval')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('switch', { name: 'Pending my approval' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('stays on Assigned to me when filters are applied', async () => {
+      await renderWithFilterPanel({
+        filters: makeFilters({ pendingMyApproval: true, status: ['invoiced'] }),
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'View Results' }))
+
+      expect(hrefParams().get('pendingMyApproval')).toBe('true')
+    })
+
+    it('applies filters on All orders without the view flag', async () => {
+      await renderWithFilterPanel({
+        filters: makeFilters({ status: ['invoiced'] }),
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'View Results' }))
+
+      expect(hrefParams().has('pendingMyApproval')).toBe(false)
+    })
+
+    it('stays on Assigned to me when the filters are cleared', () => {
+      renderAssignedWithFilters()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Clear All' }))
+
+      expect(assignedHref).toBe(`${ORDERS_PATH}?pendingMyApproval=true`)
+    })
+
+    it('clears the filters on All orders back to the bare list', () => {
+      renderList({ filters: makeFilters({ status: ['invoiced'] }) })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Clear All' }))
+
+      expect(assignedHref).toBe(ORDERS_PATH)
+    })
+
+    it('stays on Assigned to me when a filter is removed', () => {
+      renderAssignedWithFilters()
+
+      fireEvent.click(screen.getByRole('button', { name: '×' }))
+
+      expect(hrefParams().get('pendingMyApproval')).toBe('true')
+      expect(hrefParams().has('status')).toBe(false)
+    })
+
+    it('stays on Assigned to me when searching', async () => {
+      renderAssignedWithFilters()
+
+      const input = screen.getByPlaceholderText('Search') as HTMLInputElement
+      input.value = 'chair'
+      fireEvent.blur(input)
+
+      await waitFor(() => expect(assignedHref).not.toBeNull())
+      expect(hrefParams().get('text')).toBe('chair')
+      expect(hrefParams().get('pendingMyApproval')).toBe('true')
+    })
+
+    it('stays on Assigned to me when changing pages', () => {
+      renderAssignedWithFilters({
+        listOrders: {
+          list: Array.from({ length: 10 }, (_, index) =>
+            makeOrder(`order-${index}`)
+          ),
+        } as never,
+        total: 25,
+      })
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Next Page' })[0])
+
+      expect(hrefParams().get('page')).toBe('2')
+      expect(hrefParams().get('pendingMyApproval')).toBe('true')
     })
   })
 
