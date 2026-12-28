@@ -981,6 +981,49 @@ describe('ListOrders, Assigned to me view', () => {
       expect(assignedHref).toBe(`${ORDERS_PATH}/order-2`)
     })
 
+    it('lets a tab picked while the event is on its way win', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+
+      fireEvent.click(row())
+      fireEvent.click(screen.getByRole('tab', { name: 'All orders' }))
+      await flushDynamicImports()
+
+      expect(assignedHref).toBe(ORDERS_PATH)
+    })
+
+    it('lets a page change made while the event is on its way win', async () => {
+      stubLocation('?pendingMyApproval=true')
+      renderList({
+        filters: makeFilters({ pendingMyApproval: true }),
+        listOrders: {
+          list: Array.from({ length: 10 }, (_, index) =>
+            makeOrder(`order-${index + 1}`, { id: 'unit-2', name: null })
+          ),
+        } as never,
+        total: 25,
+        userUnitId: 'unit-1',
+      })
+      await flushDynamicImports()
+
+      fireEvent.click(row())
+      fireEvent.click(screen.getAllByRole('button', { name: 'Next Page' })[0])
+      await flushDynamicImports()
+
+      const url = new URL(assignedHref ?? '', 'http://localhost')
+      expect(url.pathname).toBe(ORDERS_PATH)
+      expect(url.searchParams.get('page')).toBe('2')
+    })
+
+    it('drops a pending open when the table unmounts', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+
+      fireEvent.click(row())
+      cleanup()
+      await flushDynamicImports()
+
+      expect(assignedHref).toBeNull()
+    })
+
     it('opens the same row again after a cancelled navigation', async () => {
       await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
 
