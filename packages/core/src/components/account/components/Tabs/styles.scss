@@ -1,0 +1,48 @@
+[data-fs-account-tabs-row] {
+  display: flex;
+  gap: var(--fs-spacing-0-5, 0.25rem);
+  align-items: center;
+  min-width: 0;
+  border-bottom: 1px solid var(--fs-border-color, #d9d9d9);
+}
+
+// The tablist and its tabs may shrink below their content width, so on a
+// narrow screen every tab stays on the row (and reachable) and a long label
+// truncates instead of pushing the next tab out of view.
+[data-fs-account-tabs] {
+  display: flex;
+  gap: var(--fs-spacing-4, 1.5rem);
+  min-width: 0;
+}
+
+[data-fs-account-tabs-tab] {
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: var(--fs-spacing-0-5, 0.25rem);
+  align-items: center;
+  min-width: 0;
+  padding: var(--fs-spacing-1, 0.5rem) 0;
+  font: inherit;
+  color: var(--fs-text-secondary, #6f6f6f);
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+[data-fs-account-tabs-tab-active="true"] {
+  font-weight: 600;
+  color: var(--fs-text-link, #0632c1);
+  border-bottom: 2px solid var(--fs-text-link, #0632c1);
+}
+
+[data-fs-account-tabs-label] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// The count never shrinks, so it stays visible when the label truncates.
+[data-fs-account-tabs-badge] {
+  flex-shrink: 0;
+}
