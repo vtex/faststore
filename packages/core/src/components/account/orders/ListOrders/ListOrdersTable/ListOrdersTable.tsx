@@ -143,6 +143,8 @@ export default function ListOrdersTable({
   // picked is the one that opens. Cleared shortly after the navigation
   // starts, so a cancelled navigation (Esc, Stop) leaves every row working.
   const openingOrderIdRef = useRef<string | null>(null)
+  // Stops watching for other actions while the select event is on its way.
+  const stopWatchingRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     // A page restored from the back-forward cache keeps the ref: clear it so
@@ -153,7 +155,12 @@ export default function ListOrdersTable({
 
     window.addEventListener('pageshow', resetOpening)
 
-    return () => window.removeEventListener('pageshow', resetOpening)
+    return () => {
+      window.removeEventListener('pageshow', resetOpening)
+      // Unmounted (e.g. a tab switch shows the loader): drop a pending open.
+      stopWatchingRef.current?.()
+      openingOrderIdRef.current = null
+    }
   }, [])
 
   const [expandedRows, setExpandedRows] = useState<
@@ -234,14 +241,49 @@ export default function ListOrdersTable({
             const additionalInfoIdOrder = `additional-info-${item.orderId}-order`
             const additionalInfoIdItem = `additional-info-${item.orderId}-item`
 
-            const openOrder = () => {
+            const openOrder = (row: HTMLElement) => {
               if (!isAssignedToMe) {
                 window.location.href = orderUrl
                 return
               }
 
               if (openingOrderIdRef.current === item.orderId) return
+              stopWatchingRef.current?.()
               openingOrderIdRef.current = item.orderId
+
+              // A click or key press outside this row while the event is on
+              // its way (a tab, a page, a filter, another row) starts another
+              // navigation. That one wins, as when rows navigated at once.
+              const cancelOnOtherAction = (event: Event) => {
+                if (
+                  event.target instanceof Node &&
+                  row.contains(event.target)
+                ) {
+                  return
+                }
+
+                if (openingOrderIdRef.current === item.orderId) {
+                  openingOrderIdRef.current = null
+                }
+                stopWatching()
+              }
+              const stopWatching = () => {
+                document.removeEventListener('click', cancelOnOtherAction, true)
+                document.removeEventListener(
+                  'keydown',
+                  cancelOnOtherAction,
+                  true
+                )
+                if (stopWatchingRef.current === stopWatching) {
+                  stopWatchingRef.current = null
+                }
+              }
+
+              // Added during this click or key press, so they only see the
+              // ones that come after it.
+              document.addEventListener('click', cancelOnOtherAction, true)
+              document.addEventListener('keydown', cancelOnOtherAction, true)
+              stopWatchingRef.current = stopWatching
 
               // The event goes out before the page starts to unload. The send
               // never rejects and the wait is capped, so the order always
@@ -258,7 +300,9 @@ export default function ListOrdersTable({
               })
 
               void settleWithin(sent, SELECT_EVENT_MAX_WAIT_MS).then(() => {
-                // Another row was picked meanwhile: that one opens instead.
+                stopWatching()
+
+                // Something else was picked meanwhile: that one wins.
                 if (openingOrderIdRef.current !== item.orderId) return
 
                 window.location.href = orderUrl
@@ -270,14 +314,14 @@ export default function ListOrdersTable({
               })
             }
 
-            const handleRowClick = () => {
-              openOrder()
+            const handleRowClick = (e: React.MouseEvent<HTMLElement>) => {
+              openOrder(e.currentTarget)
             }
 
-            const handleRowKeyDown = (e: React.KeyboardEvent) => {
+            const handleRowKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
-                openOrder()
+                openOrder(e.currentTarget)
               }
             }
 
