@@ -59,6 +59,12 @@ export default function Tabs({
     event: KeyboardEvent<HTMLButtonElement>,
     index: number
   ) => {
+    // Leave modified keys to the browser (e.g. Ctrl+Home scrolls the page,
+    // Alt+ArrowLeft goes back in history).
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return
+    }
+
     const targetIndex = getTargetIndex(event.key, index, items.length)
 
     if (targetIndex === null) return

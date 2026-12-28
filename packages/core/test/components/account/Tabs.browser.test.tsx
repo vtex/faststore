@@ -150,6 +150,26 @@ describe('Tabs', () => {
     expect(all).toHaveFocus()
   })
 
+  it('leaves keys with a modifier to the browser', () => {
+    const onSelect = vi.fn()
+    render(<ControlledTabs initialId="tab-mine" onSelect={onSelect} />)
+
+    const mine = screen.getByRole('tab', { name: /Assigned to me/ })
+    mine.focus()
+
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey']) {
+      for (const key of ['Home', 'End', 'ArrowLeft', 'ArrowRight']) {
+        // fireEvent returns false when the handler called preventDefault.
+        const notPrevented = fireEvent.keyDown(mine, { key, [modifier]: true })
+        expect(notPrevented).toBe(true)
+      }
+    }
+
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(mine).toHaveFocus()
+    expect(mine).toHaveAttribute('aria-selected', 'true')
+  })
+
   it('does not reselect the current tab when a key lands on it', () => {
     const onSelect = vi.fn()
     render(
