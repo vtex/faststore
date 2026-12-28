@@ -373,6 +373,9 @@ export default function ListOrders({
     {
       id: ASSIGNED_TO_ME_TAB_ID,
       label: labels.assignedToMeLabel,
+      // Unfiltered count from the server, so filtering the list never changes
+      // it. Tabs shows no badge for 0; `null` (unknown) shows none either.
+      badge: pendingApprovalsCount ?? undefined,
       panelId: PANEL_ID,
     },
   ]
