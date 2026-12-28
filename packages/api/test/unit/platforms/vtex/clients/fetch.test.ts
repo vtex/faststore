@@ -129,6 +129,35 @@ describe('fetchAPI', () => {
     expect(JSON.stringify(error.mock.calls[0])).not.toContain('secret')
   })
 
+  it('logs the given log URL in place of the request URL', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      text: async () => 'user user-42 failed',
+    })
+
+    await expect(
+      fetchAPI(
+        'https://example.vtexcommercestable.com.br/api/users/user-42/granted',
+        { method: 'GET' },
+        {
+          logUrl:
+            'https://example.vtexcommercestable.com.br/api/users/[redacted]/granted',
+        }
+      )
+    ).rejects.toThrow()
+
+    // The request still goes to the real URL.
+    expect(mockFetch.mock.calls[0][0]).toBe(
+      'https://example.vtexcommercestable.com.br/api/users/user-42/granted'
+    )
+    expect(error.mock.calls[0][0]).toBe(
+      'https://example.vtexcommercestable.com.br/api/users/[redacted]/granted'
+    )
+    expect(JSON.stringify(error.mock.calls[0])).not.toContain('user-42')
+  })
+
   it('does not log credential headers from the failed response', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockFetch.mockResolvedValueOnce({

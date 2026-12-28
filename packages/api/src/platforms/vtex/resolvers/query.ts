@@ -48,7 +48,7 @@ import {
 } from '../utils/contract'
 import { assertProductInContractAssortment } from '../utils/contractAssortment'
 import { mutateChannelContext, mutateLocaleContext } from '../utils/contex'
-import { getAuthCookie, parseJwt } from '../utils/cookies'
+import { getAuthCookie, getUpdatedCookie, parseJwt } from '../utils/cookies'
 import { enhanceSku, type EnhancedSku } from '../utils/enhanceSku'
 import {
   findChannel,
@@ -850,11 +850,13 @@ export const Query = {
   ) => {
     const {
       account,
-      headers,
       clients: { commerce },
     } = ctx
 
-    const jwt = parseJwt(getAuthCookie(headers?.cookie ?? '', account))
+    // Read the token from the merged cookie set (request plus storage
+    // updates), the same one VTEX ID validates and the License Manager call
+    // sends, so the lookup targets the user it authenticates as.
+    const jwt = parseJwt(getAuthCookie(getUpdatedCookie(ctx) ?? '', account))
     const userId = jwt?.userId ?? ''
 
     // Fails closed: without a user there is no one to grant the permission to.

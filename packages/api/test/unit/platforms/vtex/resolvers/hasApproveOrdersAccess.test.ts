@@ -24,13 +24,17 @@ const ACCOUNT = 'storeaccount'
 const makeJwt = (payload: Record<string, unknown>) =>
   `header.${Buffer.from(JSON.stringify(payload)).toString('base64')}.signature`
 
-const makeContext = (jwtPayload: Record<string, unknown> | null) => ({
+const makeContext = (
+  jwtPayload: Record<string, unknown> | null,
+  storageCookies: Array<[string, { value: string }]> = []
+) => ({
   account: ACCOUNT,
   headers: {
     cookie: jwtPayload
       ? `VtexIdclientAutCookie_${ACCOUNT}=${makeJwt(jwtPayload)}`
       : '',
   },
+  storage: { cookies: new Map(storageCookies) },
   clients: {
     commerce: {
       licenseManager: {
@@ -85,6 +89,57 @@ describe('hasApproveOrdersAccess', () => {
     ).not.toHaveBeenCalled()
     expect(result).toBe(false)
     expect(OTELLogger).not.toHaveBeenCalled()
+  })
+
+  it('looks up the user of the storage-updated auth token, the one the request authenticates as', async () => {
+    const ctx = makeContext({ userId: 'original-user' }, [
+      [
+        `VtexIdclientAutCookie_${ACCOUNT}`,
+        { value: makeJwt({ userId: 'refreshed-user' }) },
+      ],
+    ])
+    ctx.clients.commerce.licenseManager.isResourceGranted.mockResolvedValueOnce(
+      true
+    )
+
+    await resolve(ctx)
+
+    expect(
+      ctx.clients.commerce.licenseManager.isResourceGranted
+    ).toHaveBeenCalledWith({
+      userId: 'refreshed-user',
+      resourceKey: 'ApproveOrders',
+    })
+  })
+
+  it('returns false without calling License Manager when the auth cookie is malformed', async () => {
+    const ctx = makeContext(null)
+    ctx.headers.cookie = `VtexIdclientAutCookie_${ACCOUNT}=not-a-jwt`
+
+    const result = await resolve(ctx)
+
+    expect(
+      ctx.clients.commerce.licenseManager.isResourceGranted
+    ).not.toHaveBeenCalled()
+    expect(result).toBe(false)
+    expect(OTELLogger).not.toHaveBeenCalled()
+  })
+
+  it('returns false and logs when the call hits its deadline', async () => {
+    const ctx = makeContext({ userId: 'user-1' })
+    ctx.clients.commerce.licenseManager.isResourceGranted.mockRejectedValueOnce(
+      new DOMException(
+        'The operation was aborted due to timeout',
+        'TimeoutError'
+      )
+    )
+
+    const result = await resolve(ctx)
+
+    expect(result).toBe(false)
+    expect(OTELLogger).toHaveBeenCalledWith('warn', expect.any(String), {
+      kind: 'rejected',
+    })
   })
 
   it('returns false and logs the kind and status when the call is rejected', async () => {

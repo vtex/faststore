@@ -76,6 +76,14 @@ export interface RecommendationArgs {
   locale?: string
 }
 
+// Deadline for License Manager permission checks. Their callers render a page
+// and fall back to a default when the check fails, so a stalled upstream must
+// not hold the response open.
+const LICENSE_MANAGER_TIMEOUT_MS = 3000
+
+// Stands in for an identifier in a URL that is logged.
+const REDACTED_PATH_SEGMENT = '[redacted]'
+
 const BASE_INIT = {
   method: 'POST',
   headers: {
@@ -1072,13 +1080,21 @@ export const VtexCommerce = (
           'X-FORWARDED-HOST': forwardedHost,
         })
 
+        const path = (user: string) =>
+          `${base}/api/license-manager/storefront/bff/users/${user}/resources/${resourceKey}/granted?an=${account}`
+
         return fetchAPI(
-          `${base}/api/license-manager/storefront/bff/users/${userId}/resources/${resourceKey}/granted?an=${account}`,
+          path(userId),
           {
             method: 'GET',
             headers,
+            // Callers fall back to a default on failure; the deadline makes a
+            // stalled upstream reach that fallback instead of holding the
+            // whole GraphQL response open.
+            signal: AbortSignal.timeout(LICENSE_MANAGER_TIMEOUT_MS),
           },
-          {}
+          // The user id in the path stays out of the failure log.
+          { logUrl: path(REDACTED_PATH_SEGMENT) }
         )
       },
     },
