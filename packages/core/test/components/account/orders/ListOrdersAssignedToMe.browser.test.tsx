@@ -177,6 +177,76 @@ afterEach(async () => {
 })
 
 describe('ListOrders, Assigned to me view', () => {
+  describe('user who cannot approve orders', () => {
+    // A stale `pendingMyApproval=true` and a count must not turn anything on.
+    function renderNonApprover(props: Partial<ListOrdersProps> = {}) {
+      return renderList({
+        canViewAssignedToMe: false,
+        filters: makeFilters({ pendingMyApproval: true }),
+        pendingApprovalsCount: 4,
+        ...props,
+      })
+    }
+
+    it('shows no tabs, badge or tab panel', async () => {
+      renderNonApprover()
+
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+      expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+      expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('fs-account-tabs-badge')
+      ).not.toBeInTheDocument()
+      expect(await getSentEvents()).toEqual([])
+    })
+
+    it('shows the existing no-orders state, not the approval one', async () => {
+      renderNonApprover({ listOrders: { list: [] } as never, total: 0 })
+
+      expect(screen.getByText("You don't have any orders")).toBeInTheDocument()
+      expect(
+        screen.queryByText('No orders are waiting for your approval')
+      ).not.toBeInTheDocument()
+      expect(await getSentEvents()).toEqual([])
+    })
+
+    it('shows the list without the approval error', async () => {
+      renderNonApprover({ approvalListError: true })
+
+      expect(
+        screen.queryByText(
+          "We couldn't load the orders waiting for your approval."
+        )
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('row', { name: 'View order order-1 details' })
+      ).toBeInTheDocument()
+      expect(await getSentEvents()).toEqual([])
+    })
+
+    it('opens an order at once and sends no event', async () => {
+      renderNonApprover()
+      await flushDynamicImports()
+
+      fireEvent.click(
+        screen.getByRole('row', { name: 'View order order-1 details' })
+      )
+
+      expect(assignedHref).toBe(`${ORDERS_PATH}/order-1`)
+      expect(await getSentEvents()).toEqual([])
+    })
+
+    it('keeps no view flag when a filter is cleared', () => {
+      renderNonApprover({
+        filters: makeFilters({ pendingMyApproval: true, status: ['invoiced'] }),
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Clear All' }))
+
+      expect(assignedHref).toBe(ORDERS_PATH)
+    })
+  })
+
   describe('view tabs', () => {
     it('renders no tabs when the user cannot view Assigned to me', () => {
       renderList({ canViewAssignedToMe: false })
