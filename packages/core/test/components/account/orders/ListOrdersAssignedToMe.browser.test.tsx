@@ -766,6 +766,29 @@ describe('ListOrders, Assigned to me view', () => {
       expect(assignedHref).toBe(`${ORDERS_PATH}/order-1`)
     })
 
+    it('tracks a double click once', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+
+      fireEvent.click(row())
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(selectedOrderEvents()).toHaveLength(1)
+      expect(assignedHref).toBe(`${ORDERS_PATH}/order-1`)
+    })
+
+    it('opens orders again once the page is shown from history', async () => {
+      await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
+
+      fireEvent.click(row())
+      await flushDynamicImports()
+      window.dispatchEvent(new Event('pageshow'))
+      fireEvent.click(row())
+      await flushDynamicImports()
+
+      expect(selectedOrderEvents()).toHaveLength(2)
+    })
+
     it('still opens the order when analytics fails', async () => {
       await renderAssigned({ id: 'unit-2', name: null }, 'unit-1')
       mockSendAnalyticsEvent.mockImplementationOnce(() => {

@@ -1,7 +1,7 @@
 import { Icon, IconButton } from '@faststore/ui'
 
 import { useRouter } from 'next/router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import StatusBadge from 'src/components/account/components/StatusBadge'
 import { useFormatPrice } from 'src/components/account/utils/useFormatPrice'
@@ -15,9 +15,14 @@ import {
   pickOrderStatusCmsLabels,
   resolveListOrdersLabels,
 } from '../listOrdersLabels'
-import { sendAssignedOrdersEvent } from '../sendAssignedOrdersEvent'
+import {
+  sendAssignedOrdersEvent,
+  settleWithin,
+} from '../sendAssignedOrdersEvent'
 
 const MAX_ITEM_FIELDS = 5
+/** Longest wait for the select event before the order opens anyway. */
+const SELECT_EVENT_MAX_WAIT_MS = 300
 const MAX_ORDER_FIELDS = 5
 
 function formatOrderDate(date: string, locale: string) {
@@ -131,6 +136,22 @@ export default function ListOrdersTable({
   const { locale } = useRouter()
   const formatPrice = useFormatPrice()
 
+  // Set while an order is opening, so a double click or a repeated Enter
+  // neither sends the select event twice nor queues a second navigation.
+  const openingOrderRef = useRef(false)
+
+  useEffect(() => {
+    // A page restored from the back-forward cache keeps the flag: clear it so
+    // the rows open again.
+    const resetOpening = () => {
+      openingOrderRef.current = false
+    }
+
+    window.addEventListener('pageshow', resetOpening)
+
+    return () => window.removeEventListener('pageshow', resetOpening)
+  }, [])
+
   const [expandedRows, setExpandedRows] = useState<
     Record<string, { item: boolean; order: boolean }>
   >({})
@@ -215,9 +236,13 @@ export default function ListOrdersTable({
                 return
               }
 
-              // The event goes out before the page starts to unload; the
-              // send never rejects, so the order always opens.
-              void sendAssignedOrdersEvent({
+              if (openingOrderRef.current) return
+              openingOrderRef.current = true
+
+              // The event goes out before the page starts to unload. The send
+              // never rejects and the wait is capped, so the order always
+              // opens, even when the analytics chunk stalls.
+              const sent = sendAssignedOrdersEvent({
                 name: 'assigned_orders_select_order',
                 params: {
                   order_id: item.orderId,
@@ -226,7 +251,9 @@ export default function ListOrdersTable({
                     userUnitId
                   ),
                 },
-              }).then(() => {
+              })
+
+              void settleWithin(sent, SELECT_EVENT_MAX_WAIT_MS).then(() => {
                 window.location.href = orderUrl
               })
             }
