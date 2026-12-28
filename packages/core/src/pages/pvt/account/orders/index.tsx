@@ -12,15 +12,21 @@ import CUSTOM_COMPONENTS from 'src/customizations/src/components'
 
 import { getGlobalSectionsData } from 'src/components/cms/GlobalSections'
 
+import { logger } from '@faststore/diagnostics'
 import { gql } from '@generated/gql'
 import type {
+  ServerApproveOrdersAccessQueryQuery,
+  ServerApproveOrdersAccessQueryQueryVariables,
   ServerListOrdersQueryQuery,
   ServerListOrdersQueryQueryVariables,
+  ServerPendingApprovalsCountQueryQuery,
+  ServerPendingApprovalsCountQueryQueryVariables,
 } from '@generated/graphql'
 import { default as AfterSection } from 'src/customizations/src/myAccount/extensions/orders/after'
 import { default as BeforeSection } from 'src/customizations/src/myAccount/extensions/orders/before'
 import type { MyAccountProps } from 'src/experimental/myAccountServerSideProps'
 import type { AccountOrdersListPageData } from 'src/sdk/account/accountPageContext'
+import { getB2BSessionClaims } from 'src/sdk/account/getB2BSessionClaims'
 import type { AccountNavigationLabels } from 'src/sdk/account/getMyAccountRoutes'
 import { getIsB2BBuyer } from 'src/sdk/account/getIsB2BBuyer'
 import { execute } from 'src/server'
@@ -34,6 +40,13 @@ import { groupOrderStatusByLabel } from 'src/utils/userOrderStatus'
 import storeConfig from 'discovery.config'
 import PageProvider from 'src/sdk/overrides/PageProvider'
 import { extractStatusFromError } from 'src/utils/utilities'
+
+const OTELLogger = logger('@faststore/core')
+
+const ORDERS_PATH = '/pvt/account/orders'
+
+// The badge is advisory: the page never waits longer than this for the count.
+const PENDING_COUNT_TIMEOUT_MS = 3000
 
 const COMPONENTS: Record<string, ComponentType<any>> = {
   ...GLOBAL_COMPONENTS,
@@ -113,6 +126,10 @@ const query = gql(`
           type
           value
         }
+        orgUnit {
+          id
+          name
+        }
       }
       paging {
         total
@@ -127,12 +144,240 @@ const query = gql(`
   }
 `)
 
+const approveOrdersAccessQuery = gql(`
+  query ServerApproveOrdersAccessQuery {
+    hasApproveOrdersAccess
+  }
+`)
+
+const pendingApprovalsCountQuery = gql(`
+  query ServerPendingApprovalsCountQuery {
+    listUserOrders(pendingMyApproval: true, perPage: 1) {
+      paging {
+        total
+      }
+    }
+  }
+`)
+
+type RequestHeaders = Record<string, unknown>
+
+type OrdersPageFailure = {
+  operation:
+    | 'hasApproveOrdersAccess'
+    | 'pendingApprovalsCount'
+    | 'listUserOrders'
+  kind: 'graphql_error' | 'exception' | 'missing_total' | 'timeout'
+  status?: number
+}
+
+/**
+ * Logs a failure of the *Assigned to me* flow. Only the operation, the failure
+ * kind and the HTTP status are logged: never the upstream message, which can
+ * echo response text, nor any cookie, token or user id.
+ */
+function logOrdersPageFailure(
+  severity: 'warn' | 'error',
+  { operation, kind, status }: OrdersPageFailure
+) {
+  const message = `[orders page] ${operation} failed.`
+  const detail =
+    status === undefined ? { operation, kind } : { operation, kind, status }
+
+  // Also to stdout: OpenTelemetry logs are dropped while telemetry is off.
+  if (severity === 'error') {
+    console.error(message, detail)
+  } else {
+    console.warn(message, detail)
+  }
+  OTELLogger(severity, '%s %o', message, detail)
+}
+
+/**
+ * Whether the user holds `ApproveOrders`. The resolver fails closed and logs
+ * its own failures, so only a throw from `execute` is logged here.
+ */
+async function fetchCanApproveOrders(headers: RequestHeaders) {
+  try {
+    const result = await execute<
+      ServerApproveOrdersAccessQueryQueryVariables,
+      ServerApproveOrdersAccessQueryQuery
+    >({ variables: {}, operation: approveOrdersAccessQuery }, { headers })
+
+    return result.data?.hasApproveOrdersAccess === true
+  } catch (error) {
+    logOrdersPageFailure('warn', {
+      operation: 'hasApproveOrdersAccess',
+      kind: 'exception',
+      status: extractStatusFromError(error),
+    })
+
+    return false
+  }
+}
+
+const COUNT_TIMED_OUT = Symbol('pendingApprovalsCountTimedOut')
+
+/**
+ * Unfiltered count of the orders waiting on the user. It never carries the
+ * search, status or date filters. `null` when the count is unavailable,
+ * including when it takes longer than `PENDING_COUNT_TIMEOUT_MS`.
+ */
+async function fetchPendingApprovalsCount(
+  headers: RequestHeaders
+): Promise<number | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  try {
+    const timeout = new Promise<typeof COUNT_TIMED_OUT>((resolve) => {
+      timer = setTimeout(
+        () => resolve(COUNT_TIMED_OUT),
+        PENDING_COUNT_TIMEOUT_MS
+      )
+    })
+
+    const result = await Promise.race([
+      execute<
+        ServerPendingApprovalsCountQueryQueryVariables,
+        ServerPendingApprovalsCountQueryQuery
+      >({ variables: {}, operation: pendingApprovalsCountQuery }, { headers }),
+      timeout,
+    ])
+
+    if (result === COUNT_TIMED_OUT) {
+      logOrdersPageFailure('warn', {
+        operation: 'pendingApprovalsCount',
+        kind: 'timeout',
+      })
+
+      return null
+    }
+
+    if (result.errors?.length) {
+      logOrdersPageFailure('warn', {
+        operation: 'pendingApprovalsCount',
+        kind: 'graphql_error',
+        status: extractStatusFromError(result.errors[0]),
+      })
+
+      return null
+    }
+
+    const total = result.data?.listUserOrders?.paging?.total
+
+    if (typeof total !== 'number') {
+      logOrdersPageFailure('warn', {
+        operation: 'pendingApprovalsCount',
+        kind: 'missing_total',
+      })
+
+      return null
+    }
+
+    return total
+  } catch (error) {
+    logOrdersPageFailure('warn', {
+      operation: 'pendingApprovalsCount',
+      kind: 'exception',
+      status: extractStatusFromError(error),
+    })
+
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+type ApprovalsState = {
+  canViewAssignedToMe: boolean
+  pendingApprovalsCount: number | null
+}
+
+const NOT_ENTITLED: ApprovalsState = {
+  canViewAssignedToMe: false,
+  pendingApprovalsCount: null,
+}
+
+/**
+ * Entitlement and pending count, run alongside the list query.
+ * - Not a B2B buyer: nothing to fetch.
+ * - *All orders*: the permission check, then the count when granted.
+ * - *Assigned to me* (permission already checked): the count only when a
+ *   filter is active; with no filter the count is the list's own total.
+ */
+async function resolveApprovals({
+  headers,
+  isB2BBuyer,
+  requestsAssignedToMe,
+  isAssignedToMe,
+  hasListFilter,
+}: {
+  headers: RequestHeaders
+  isB2BBuyer: boolean
+  requestsAssignedToMe: boolean
+  isAssignedToMe: boolean
+  hasListFilter: boolean
+}): Promise<ApprovalsState> {
+  if (!isB2BBuyer) {
+    return NOT_ENTITLED
+  }
+
+  if (requestsAssignedToMe) {
+    if (!isAssignedToMe) {
+      return NOT_ENTITLED
+    }
+
+    return {
+      canViewAssignedToMe: true,
+      pendingApprovalsCount: hasListFilter
+        ? await fetchPendingApprovalsCount(headers)
+        : null,
+    }
+  }
+
+  if (!(await fetchCanApproveOrders(headers))) {
+    return NOT_ENTITLED
+  }
+
+  return {
+    canViewAssignedToMe: true,
+    pendingApprovalsCount: await fetchPendingApprovalsCount(headers),
+  }
+}
+
+function buildOrdersUrl(filters: {
+  page: number
+  status: string[]
+  dateInitial: string
+  dateFinal: string
+  text: string
+  clientEmail: string
+  pendingMyApproval: boolean
+}) {
+  const params = new URLSearchParams()
+
+  filters.status.forEach((value) => params.append('status', value))
+  if (filters.dateInitial) params.set('dateInitial', filters.dateInitial)
+  if (filters.dateFinal) params.set('dateFinal', filters.dateFinal)
+  if (filters.text) params.set('text', filters.text)
+  if (filters.clientEmail) params.set('clientEmail', filters.clientEmail)
+  if (filters.pendingMyApproval) params.set('pendingMyApproval', 'true')
+  params.set('page', String(filters.page))
+
+  return `${ORDERS_PATH}?${params.toString()}`
+}
+
 const getServerSidePropsBase: GetServerSideProps<
   ListOrdersPageProps,
   Record<string, string>,
   Locator
 > = async (context) => {
   const isB2BBuyer = getIsB2BBuyer({
+    headers: context.req.headers as Record<string, string>,
+    account: storeConfig.api.storeId,
+  })
+
+  const { unitId: userUnitId } = getB2BSessionClaims({
     headers: context.req.headers as Record<string, string>,
     account: storeConfig.api.storeId,
   })
@@ -167,7 +412,10 @@ const getServerSidePropsBase: GetServerSideProps<
   const dateFinal = (context.query.dateFinal as string | undefined) || ''
   const text = (context.query.text as string | undefined) || ''
   const clientEmail = (context.query.clientEmail as string | undefined) || ''
-  const pendingMyApproval = context.query.pendingMyApproval === 'true'
+  // Only a B2B buyer can ask for *Assigned to me*. For everyone else the flag
+  // is dropped before any call.
+  const requestsAssignedToMe =
+    isB2BBuyer && context.query.pendingMyApproval === 'true'
 
   const groupedStatus = groupOrderStatusByLabel()
   const allStatuses =
@@ -184,18 +432,41 @@ const getServerSidePropsBase: GetServerSideProps<
       }, [] as string[])
       .filter(Boolean) || []
 
+  // A search, status or date filter narrows the list, so its total is not the
+  // pending count.
+  const hasListFilter =
+    allStatuses.length > 0 ||
+    Boolean(dateInitial) ||
+    Boolean(dateFinal) ||
+    Boolean(text) ||
+    Boolean(clientEmail)
+
+  const headers = { ...context.req.headers }
+
+  // With the flag, the permission is checked before the list so the flag never
+  // reaches OMS for a user who is not entitled.
+  const canApproveOrders = requestsAssignedToMe
+    ? await fetchCanApproveOrders(headers)
+    : false
+  const isAssignedToMe = requestsAssignedToMe && canApproveOrders
+
+  const approvalsPromise = resolveApprovals({
+    headers,
+    isB2BBuyer,
+    requestsAssignedToMe,
+    isAssignedToMe,
+    hasListFilter,
+  })
+
   const [
     pageContent,
     listOrders,
+    approvals,
     globalSections,
     globalSectionsHeader,
     globalSectionsFooter,
   ] = await Promise.all([
-    fetchMyAccountPageContent(
-      'myAccountOrders',
-      contentContext,
-      '/pvt/account/orders'
-    ),
+    fetchMyAccountPageContent('myAccountOrders', contentContext, ORDERS_PATH),
     execute<ServerListOrdersQueryQueryVariables, ServerListOrdersQueryQuery>(
       {
         variables: {
@@ -206,34 +477,92 @@ const getServerSidePropsBase: GetServerSideProps<
           dateFinal,
           text,
           clientEmail,
-          pendingMyApproval,
+          pendingMyApproval: isAssignedToMe,
         },
         operation: query,
       },
-      { headers: { ...context.req.headers } }
+      { headers }
     ),
+    approvalsPromise,
     globalSectionsPromise,
     globalSectionsHeaderPromise,
     globalSectionsFooterPromise,
   ])
 
+  let listUserOrders = listOrders.data?.listUserOrders
+  let approvalListError = false
+
   if (listOrders.errors) {
-    console.error(...listOrders.errors)
-
     const statusCode = extractStatusFromError(listOrders.errors[0])
+    const isAuthError = statusCode === 403 || statusCode === 401
 
-    const destination =
-      statusCode === 403 || statusCode === 401
-        ? `/pvt/account/403?from=${encodeURIComponent('/pvt/account/orders')}`
+    if (isAssignedToMe && !isAuthError) {
+      // The view shows its own error state instead of redirecting, so the
+      // failure is logged here.
+      logOrdersPageFailure('error', {
+        operation: 'listUserOrders',
+        kind: 'graphql_error',
+        status: statusCode,
+      })
+
+      approvalListError = true
+      listUserOrders = {
+        list: [],
+        paging: { total: 0, pages: 0, currentPage: page, perPage },
+      }
+    } else {
+      console.error(...listOrders.errors)
+
+      const destination = isAuthError
+        ? `/pvt/account/403?from=${encodeURIComponent(ORDERS_PATH)}`
         : '/pvt/account/404'
 
-    return {
-      redirect: {
-        destination,
-        permanent: false,
-      },
+      return {
+        redirect: {
+          destination,
+          permanent: false,
+        },
+      }
     }
   }
+
+  const paging = listUserOrders?.paging
+  const total = paging?.total ?? 0
+
+  // A page past the end of *Assigned to me* (e.g. after approving the last
+  // order of the last page) goes to the last page with the same filters.
+  if (
+    isAssignedToMe &&
+    !approvalListError &&
+    (listUserOrders?.list?.length ?? 0) === 0 &&
+    total > 0 &&
+    page > 1
+  ) {
+    const lastPage = paging?.pages || Math.ceil(total / perPage)
+
+    if (lastPage >= 1 && lastPage < page) {
+      return {
+        redirect: {
+          destination: buildOrdersUrl({
+            page: lastPage,
+            status,
+            dateInitial,
+            dateFinal,
+            text,
+            clientEmail,
+            pendingMyApproval: true,
+          }),
+          permanent: false,
+        },
+      }
+    }
+  }
+
+  // On *Assigned to me* with no filter, the list's total is the count.
+  const pendingApprovalsCount =
+    isAssignedToMe && !hasListFilter && !approvalListError
+      ? (paging?.total ?? null)
+      : approvals.pendingApprovalsCount
 
   const { pageSections, navigationData } = extractAccountNavigationData(
     pageContent.sections
@@ -248,21 +577,25 @@ const getServerSidePropsBase: GetServerSideProps<
   return {
     props: {
       globalSections: globalSectionsResult,
-      accountName: listOrders.data.accountProfile.name ?? '',
+      accountName: listOrders.data?.accountProfile?.name ?? '',
       navigationLabels: navigationData as AccountNavigationLabels,
       accountPageData: {
-        listOrders: listOrders.data.listUserOrders,
-        total: listOrders.data.listUserOrders.paging.total,
-        perPage: listOrders.data.listUserOrders.paging.perPage,
+        listOrders: listUserOrders,
+        total: paging?.total ?? 0,
+        perPage: paging?.perPage ?? perPage,
         filters: {
-          page: listOrders.data.listUserOrders.paging.currentPage ?? page,
+          page: paging?.currentPage ?? page,
           status,
           dateInitial,
           dateFinal,
           text,
           clientEmail,
-          pendingMyApproval,
+          pendingMyApproval: isAssignedToMe,
         },
+        canViewAssignedToMe: approvals.canViewAssignedToMe,
+        pendingApprovalsCount,
+        approvalListError,
+        userUnitId,
       },
       pageSections,
       isB2BBuyer,

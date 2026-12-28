@@ -27,6 +27,11 @@ export type B2BSessionClaims = {
    * visibility).
    */
   hasCustomerId: boolean
+  /**
+   * The buyer's org unit id (`unitId` claim), or `null` when the token has
+   * none. The orders page compares it with each row's org unit.
+   */
+  unitId: string | null
 }
 
 export function getB2BSessionClaims({
@@ -38,5 +43,14 @@ export function getB2BSessionClaims({
   ]
   const jwt = parseJwt(authCookie)
 
-  return { hasOrgAssociation: !!jwt?.unitId, hasCustomerId: !!jwt?.customerId }
+  const unitId =
+    typeof jwt?.unitId === 'string' && jwt.unitId.trim() !== ''
+      ? jwt.unitId
+      : null
+
+  return {
+    hasOrgAssociation: !!jwt?.unitId,
+    hasCustomerId: !!jwt?.customerId,
+    unitId,
+  }
 }
