@@ -58,6 +58,31 @@ function Page({
     {} as Record<string, string>
   )
 
+  const organization = settings?.seo?.organization
+  const organizationJsonLd = {
+    ...(organization?.id && { id: organization.id }),
+    ...(organization?.url && { url: organization.url }),
+    ...(organization?.sameAs?.length && { sameAs: organization.sameAs }),
+    ...(organization?.logo && { logo: organization.logo }),
+    ...(organization?.name && { name: organization.name }),
+    ...(organization?.legalName && { legalName: organization.legalName }),
+    ...(organization?.email && { email: organization.email }),
+    ...(organization?.telephone && { telephone: organization.telephone }),
+    ...(hasJsonLdValue(organization?.image) && {
+      image: {
+        type: 'ImageObject',
+        ...(organization?.image?.url && { url: organization.image.url }),
+        ...(organization?.image?.caption && {
+          caption: organization.image.caption,
+        }),
+        ...(organization?.image?.id && { id: organization.image.id }),
+      },
+    }),
+    ...(Object.keys(organizationAddress).length !== 0 && {
+      address: organizationAddress,
+    }),
+  }
+
   const storeUrl = getStoreURL(router.locale)
 
   // `||` so empty CMS fields fall back to the store defaults.
@@ -106,55 +131,13 @@ function Page({
       </Head>
 
       {/*
-        Only emit Organization when the CMS has a value for it. A cleared
-        Organization is kept as an empty object, which would otherwise render
-        a bare `{"@type":"Organization"}` next to a store's own markup.
+        Only emit Organization when one of the fields it renders has a value.
+        A cleared Organization is kept as an empty object, which would
+        otherwise render a bare `{"@type":"Organization"}` next to a store's
+        own markup.
       */}
-      {hasJsonLdValue(settings?.seo?.organization) && (
-        <OrganizationJsonLd
-          type="Organization"
-          {...(settings?.seo?.organization?.id && {
-            id: settings.seo.organization.id,
-          })}
-          {...(settings?.seo?.organization?.url && {
-            url: settings.seo.organization.url,
-          })}
-          {...(settings?.seo?.organization?.sameAs?.length && {
-            sameAs: settings.seo.organization.sameAs,
-          })}
-          {...(settings?.seo?.organization?.logo && {
-            logo: settings.seo.organization.logo,
-          })}
-          {...(settings?.seo?.organization?.name && {
-            name: settings.seo.organization.name,
-          })}
-          {...(settings?.seo?.organization?.legalName && {
-            legalName: settings.seo.organization.legalName,
-          })}
-          {...(settings?.seo?.organization?.email && {
-            email: settings.seo.organization.email,
-          })}
-          {...(settings?.seo?.organization?.telephone && {
-            telephone: settings.seo.organization.telephone,
-          })}
-          {...(hasJsonLdValue(settings?.seo?.organization?.image) && {
-            image: {
-              type: 'ImageObject',
-              ...(settings?.seo?.organization?.image?.url && {
-                url: settings.seo.organization.image.url,
-              }),
-              ...(settings?.seo?.organization?.image?.caption && {
-                caption: settings.seo.organization.image.caption,
-              }),
-              ...(settings?.seo?.organization?.image?.id && {
-                id: settings.seo.organization.image.id,
-              }),
-            },
-          })}
-          {...(Object.keys(organizationAddress).length !== 0 && {
-            address: organizationAddress,
-          })}
-        />
+      {hasJsonLdValue(organizationJsonLd) && (
+        <OrganizationJsonLd type="Organization" {...organizationJsonLd} />
       )}
 
       {/*

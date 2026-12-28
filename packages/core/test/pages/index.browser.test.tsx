@@ -170,6 +170,7 @@ describe('Home page SEO', () => {
         address: { streetAddress: '' },
       },
     ],
+    ['only filled with fields it does not render', { foundingDate: '1880' }],
   ])('skips Organization structured data when it is %s', (_, organization) => {
     renderHome({ organization })
 
