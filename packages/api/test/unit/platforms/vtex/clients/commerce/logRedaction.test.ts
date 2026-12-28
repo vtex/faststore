@@ -109,6 +109,56 @@ const calls: Array<[string, (clients: Clients) => Promise<unknown>]> = [
       }),
   ],
   [
+    'checkout.orderForm (cart id)',
+    ({ commerce }) => commerce.checkout.orderForm({ id: MARKER }),
+  ],
+  [
+    'checkout.updateOrderFormItems (cart id)',
+    ({ commerce }) =>
+      commerce.checkout.updateOrderFormItems({ id: MARKER, orderItems: [] }),
+  ],
+  [
+    'checkout.shippingData (cart id)',
+    ({ commerce }) =>
+      commerce.checkout.shippingData({
+        id: MARKER,
+        index: 0,
+        selectedAddresses: [],
+      }),
+  ],
+  [
+    'checkout.marketingData (cart id)',
+    ({ commerce }) =>
+      commerce.checkout.marketingData({ id: MARKER, marketingData: {} }),
+  ],
+  [
+    'checkout.clientPreferencesData (cart id)',
+    ({ commerce }) =>
+      commerce.checkout.clientPreferencesData({
+        id: MARKER,
+        clientPreferencesData: {},
+      }),
+  ],
+  [
+    'checkout.clearOrderFormMessages (cart id)',
+    ({ commerce }) => commerce.checkout.clearOrderFormMessages({ id: MARKER }),
+  ],
+  [
+    'checkout.setCustomData (cart id)',
+    ({ commerce }) =>
+      commerce.checkout.setCustomData({
+        id: MARKER,
+        appId: 'app',
+        key: 'key',
+        value: 'value',
+      }),
+  ],
+  [
+    'orderEntry.getOrderFormItems (cart id)',
+    ({ commerce }) =>
+      commerce.orderEntry.getOrderFormItems({ orderFormId: MARKER }),
+  ],
+  [
     'session (postal code)',
     ({ commerce }) => commerce.session(`postalCode=${MARKER}`),
   ],

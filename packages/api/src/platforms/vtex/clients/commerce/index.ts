@@ -202,6 +202,10 @@ export const VtexCommerce = (
   ctx: GraphqlContext
 ) => {
   const base = `https://${account}.${environment}.com.br`
+  // The order form id gives access to the shopper's cart, so failed requests
+  // log the order form route with the id redacted.
+  const orderFormLogUrl = (path = '') =>
+    `${base}/api/checkout/pub/orderForm/${REDACTED}${path}`
   const storeCookies = getStoreCookie(ctx)
   const withCookie = getWithCookie(ctx)
   const withAppKeyAndToken = getWithAppKeyAndToken()
@@ -423,7 +427,10 @@ export const VtexCommerce = (
             headers,
             body: JSON.stringify(mappedBody),
           },
-          { storeCookies }
+          {
+            storeCookies,
+            logUrl: orderFormLogUrl('/attachments/shippingData'),
+          }
         )
       },
       marketingData: ({
@@ -445,7 +452,10 @@ export const VtexCommerce = (
             body: JSON.stringify(marketingData),
             method: 'POST',
           },
-          { storeCookies }
+          {
+            storeCookies,
+            logUrl: orderFormLogUrl('/attachments/marketingData'),
+          }
         )
       },
       clientPreferencesData: ({
@@ -467,7 +477,10 @@ export const VtexCommerce = (
             body: JSON.stringify(clientPreferencesData),
             method: 'POST',
           },
-          { storeCookies }
+          {
+            storeCookies,
+            logUrl: orderFormLogUrl('/attachments/clientPreferencesData'),
+          }
         )
       },
       orderForm: ({
@@ -512,7 +525,7 @@ export const VtexCommerce = (
             headers,
             ...(id ? {} : { body: '{}' }),
           },
-          { storeCookies }
+          id ? { storeCookies, logUrl: orderFormLogUrl() } : { storeCookies }
         )
       },
       clearOrderFormMessages: ({ id }: { id: string }) => {
@@ -527,7 +540,8 @@ export const VtexCommerce = (
             ...BASE_INIT,
             headers,
             body: '{}',
-          }
+          },
+          { logUrl: orderFormLogUrl('/messages/clear') }
         )
       },
       updateOrderFormItems: ({
@@ -563,7 +577,7 @@ export const VtexCommerce = (
             }),
             method: 'PATCH',
           },
-          { storeCookies }
+          { storeCookies, logUrl: orderFormLogUrl('/items') }
         )
       },
       setCustomData: ({
@@ -588,7 +602,8 @@ export const VtexCommerce = (
             headers,
             body: JSON.stringify({ value }),
             method: 'PUT',
-          }
+          },
+          { logUrl: orderFormLogUrl(`/customData/${appId}/${key}`) }
         )
       },
       region: async ({
@@ -1349,7 +1364,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers: autHeaders,
           },
-          {}
+          { logUrl: orderFormLogUrl() }
         )
       },
     },
