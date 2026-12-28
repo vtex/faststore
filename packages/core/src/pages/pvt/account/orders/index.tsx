@@ -191,8 +191,8 @@ function getErrorStatus(error: unknown): number | undefined {
     return extensions.status
   }
 
-  const json = typeof message === 'string' ? message.match(/{.*}$/) : null
-  const parsed = json ? parseJsonQuietly(json[0]) : undefined
+  const json = typeof message === 'string' ? trailingJsonObject(message) : null
+  const parsed = json ? parseJsonQuietly(json) : undefined
 
   if (typeof parsed?.status === 'number') {
     return parsed.status
@@ -204,6 +204,17 @@ function getErrorStatus(error: unknown): number | undefined {
       : undefined
 
   return typeof inner?.status === 'number' ? inner.status : undefined
+}
+
+/**
+ * The text from the first `{` of the message's last line to its end, when that
+ * line ends with `}`. Plain string search keeps it linear on long messages.
+ */
+function trailingJsonObject(message: string): string | null {
+  const lastLine = message.slice(message.lastIndexOf('\n') + 1)
+  const start = lastLine.indexOf('{')
+
+  return start !== -1 && lastLine.endsWith('}') ? lastLine.slice(start) : null
 }
 
 function parseJsonQuietly(
