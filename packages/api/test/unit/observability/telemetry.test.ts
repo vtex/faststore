@@ -324,6 +324,36 @@ describe('ResolverTrace error redaction', () => {
     )
   })
 
+  it('keeps the code that native fetch puts on the error cause', async () => {
+    // Node's native fetch rejects with `TypeError: fetch failed` and keeps the
+    // system code on `cause`.
+    const fetchError = Object.assign(new TypeError('fetch failed'), {
+      cause: {
+        code: 'ECONNREFUSED',
+        message: `connect ECONNREFUSED for ${SECRET}`,
+      },
+    })
+    mockFetch.mockRejectedValueOnce(fetchError)
+    const traced = ResolverTrace(
+      () =>
+        fetchAPI('https://store.vtexcommercestable.com.br/api/oms/user/orders'),
+      'Query(listUserOrders)'
+    )
+
+    await expect(
+      traced('source', {}, makeContext(true), resolverInfo)
+    ).rejects.toBe(fetchError)
+
+    expect(everythingRecorded()).not.toContain('secret-jwt')
+    expect(otel.span.recordException).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'TypeError',
+        message: 'TypeError (ECONNREFUSED)',
+        code: 'ECONNREFUSED',
+      })
+    )
+  })
+
   it('drops a code that is not a system error code', async () => {
     const error = Object.assign(new Error('boom'), {
       code: `bad ${SECRET}`,

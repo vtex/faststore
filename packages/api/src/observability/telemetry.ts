@@ -75,9 +75,10 @@ type ResolverErrorSummary = {
   stack?: string
 }
 
-// System error codes such as `ECONNREFUSED` or `ETIMEDOUT`, which node-fetch's
-// `FetchError` carries when the upstream can't be reached. Anything else is
-// dropped, so free text can't get in through `code`.
+// System error codes such as `ECONNREFUSED` or `ETIMEDOUT`, set when the
+// upstream can't be reached: on the error itself by node-fetch's `FetchError`,
+// and on `error.cause` by Node's native fetch (`TypeError: fetch failed`).
+// Anything else is dropped, so free text can't get in through `code`.
 const ERROR_CODE = /^[A-Z0-9_]+$/
 
 /**
@@ -91,11 +92,12 @@ function summarizeResolverError(error: unknown): ResolverErrorSummary {
     return { name: typeof error }
   }
 
-  const { name, message, extensions, code, stack } = error as {
+  const { name, message, extensions, code, cause, stack } = error as {
     name?: unknown
     message?: unknown
     extensions?: { type?: unknown; status?: unknown }
     code?: unknown
+    cause?: { code?: unknown } | null
     stack?: unknown
   }
 
@@ -111,8 +113,13 @@ function summarizeResolverError(error: unknown): ResolverErrorSummary {
     summary.status = extensions.status
   }
 
-  if (typeof code === 'string' && ERROR_CODE.test(code)) {
-    summary.code = code
+  const systemCode = [code, cause?.code].find(
+    (candidate): candidate is string =>
+      typeof candidate === 'string' && ERROR_CODE.test(candidate)
+  )
+
+  if (systemCode) {
+    summary.code = systemCode
   }
 
   const frames =

@@ -192,9 +192,9 @@ function buildListUserQuotesParams({
   return params
 }
 
-// Stands in for shopper data (emails, user, contract or document ids, search
-// text, postal codes) in the `logUrl` given to `fetchAPI`, which logs it when
-// a request fails.
+// Stands in for shopper data (emails, user or contract ids, postal codes) in
+// the path of the `logUrl` given to `fetchAPI`, which logs it when a request
+// fails. `fetchAPI` already leaves the query string out of its log.
 const REDACTED = '[redacted]'
 
 export const VtexCommerce = (
@@ -620,8 +620,7 @@ export const VtexCommerce = (
           {
             headers,
           },
-          // The query carries the postal code or the coordinates.
-          { storeCookies, logUrl: `${base}/api/checkout/pub/regions/` }
+          { storeCookies }
         )
       },
       address: async ({
@@ -640,7 +639,8 @@ export const VtexCommerce = (
           },
           {
             storeCookies,
-            logUrl: `${base}/api/checkout/pub/postal-code/${country}/${REDACTED}`,
+            // `country` is an unvalidated string, so it is left out too.
+            logUrl: `${base}/api/checkout/pub/postal-code/${REDACTED}/${REDACTED}`,
           }
         )
       },
@@ -890,8 +890,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          // The query carries the search text and the client email.
-          { storeCookies, logUrl: `${base}/api/oms/user/orders` }
+          { storeCookies }
         )
       },
       getCommercialAuthorizationsByOrderId: ({
@@ -1094,7 +1093,7 @@ export const VtexCommerce = (
             headers,
           },
           {
-            logUrl: `${base}/api/license-manager/storefront/bff/users/${REDACTED}/resources/${resourceKey}/granted?an=${account}`,
+            logUrl: `${base}/api/license-manager/storefront/bff/users/${REDACTED}/resources/${resourceKey}/granted`,
           }
         )
       },
@@ -1119,7 +1118,7 @@ export const VtexCommerce = (
             headers,
           },
           {
-            logUrl: `${base}/api/dataentities/CL/documents/${REDACTED}?_fields=_all`,
+            logUrl: `${base}/api/dataentities/CL/documents/${REDACTED}`,
           }
         )
       },
@@ -1151,9 +1150,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {
-            logUrl: `${base}/api/dataentities/shopper/search?_where=${REDACTED}&_fields=_all&_schema=v1`,
-          }
+          {}
         )
       },
     },
@@ -1174,8 +1171,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          // The query may carry the label the shopper searched for.
-          { storeCookies, logUrl: `${base}/api/quoting/quotes` }
+          { storeCookies }
         )
       },
     },
@@ -1388,19 +1384,10 @@ export const VtexCommerce = (
           params.append('locale', locale)
         }
 
-        const logParams = new URLSearchParams(params)
-
-        if (userId) {
-          logParams.set('userId', REDACTED)
-        }
-
         return fetchAPI(
           `${recommendationBase}/recommendations?${params.toString()}`,
           { headers: recommendationHeaders },
-          {
-            storeCookies,
-            logUrl: `${recommendationBase}/recommendations?${logParams.toString()}`,
-          }
+          { storeCookies }
         )
       },
 

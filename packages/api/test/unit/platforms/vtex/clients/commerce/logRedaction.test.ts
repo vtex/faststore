@@ -28,13 +28,13 @@ const apiOptions = {
 
 const contextFactory = await GraphqlVtexContextFactory(apiOptions)
 
-type Commerce = ReturnType<typeof clients.getClients>['commerce']
+type Clients = ReturnType<typeof clients.getClients>
 
 // Each call puts the marker in its URL, in the query string or in the path.
-const calls: Array<[string, (commerce: Commerce) => Promise<unknown>]> = [
+const calls: Array<[string, (clients: Clients) => Promise<unknown>]> = [
   [
     'oms.listUserOrders (search text and client email)',
-    (commerce) =>
+    ({ commerce }) =>
       commerce.oms.listUserOrders({
         text: MARKER,
         clientEmail: `${MARKER}@example.com`,
@@ -43,22 +43,22 @@ const calls: Array<[string, (commerce: Commerce) => Promise<unknown>]> = [
   ],
   [
     'licenseManager.getUserByEmail',
-    (commerce) =>
+    ({ commerce }) =>
       commerce.licenseManager.getUserByEmail({
         email: `${MARKER}@example.com`,
       }),
   ],
   [
     'licenseManager.getUserById',
-    (commerce) => commerce.licenseManager.getUserById({ userId: MARKER }),
+    ({ commerce }) => commerce.licenseManager.getUserById({ userId: MARKER }),
   ],
   [
     'licenseManager.getUserRoles',
-    (commerce) => commerce.licenseManager.getUserRoles({ userId: MARKER }),
+    ({ commerce }) => commerce.licenseManager.getUserRoles({ userId: MARKER }),
   ],
   [
     'licenseManager.isResourceGranted',
-    (commerce) =>
+    ({ commerce }) =>
       commerce.licenseManager.isResourceGranted({
         userId: MARKER,
         resourceKey: 'buyer_organization_view',
@@ -66,38 +66,56 @@ const calls: Array<[string, (commerce: Commerce) => Promise<unknown>]> = [
   ],
   [
     'units.getUnitByUserId',
-    (commerce) => commerce.units.getUnitByUserId({ userId: MARKER }),
+    ({ commerce }) => commerce.units.getUnitByUserId({ userId: MARKER }),
   ],
-  ['profile.addresses', (commerce) => commerce.profile.addresses(MARKER)],
+  ['profile.addresses', ({ commerce }) => commerce.profile.addresses(MARKER)],
   [
     'masterData.getContractById',
-    (commerce) => commerce.masterData.getContractById({ contractId: MARKER }),
+    ({ commerce }) =>
+      commerce.masterData.getContractById({ contractId: MARKER }),
   ],
   [
     'masterData.getShopperById',
-    (commerce) => commerce.masterData.getShopperById({ userId: MARKER }),
+    ({ commerce }) => commerce.masterData.getShopperById({ userId: MARKER }),
   ],
   [
     'quotes.listUserQuotes (label)',
-    (commerce) => commerce.quotes.listUserQuotes({ label: MARKER }),
+    ({ commerce }) => commerce.quotes.listUserQuotes({ label: MARKER }),
   ],
   [
     'checkout.region (postal code)',
-    (commerce) =>
+    ({ commerce }) =>
       commerce.checkout.region({ postalCode: MARKER, country: 'USA' }),
   ],
   [
     'checkout.address',
-    (commerce) =>
+    ({ commerce }) =>
       commerce.checkout.address({ postalCode: MARKER, country: 'USA' }),
   ],
   [
     'recommendation.recommendations (userId)',
-    (commerce) =>
+    ({ commerce }) =>
       commerce.recommendation.recommendations({
         campaignVrn: 'campaign-1',
         userId: MARKER,
       }),
+  ],
+  [
+    'recommendation.recommendations (cart products)',
+    ({ commerce }) =>
+      commerce.recommendation.recommendations({
+        campaignVrn: 'campaign-1',
+        products: [MARKER],
+      }),
+  ],
+  [
+    'session (postal code)',
+    ({ commerce }) => commerce.session(`postalCode=${MARKER}`),
+  ],
+  [
+    'search.pickupPointAvailability (postal code)',
+    ({ search }) =>
+      search.pickupPointAvailability({ postalCode: MARKER, country: 'USA' }),
   ],
 ]
 
@@ -126,9 +144,9 @@ describe('VTEX Commerce failed request logs', () => {
       text: async () => `{"message":"no record for ${MARKER}"}`,
     })
 
-    const { commerce } = clients.getClients(apiOptions, contextFactory({}))
-
-    await expect(call(commerce)).rejects.toThrow()
+    await expect(
+      call(clients.getClients(apiOptions, contextFactory({})))
+    ).rejects.toThrow()
 
     // The marker did reach the request, so the assertion below is meaningful.
     expect(String(mockFetch.mock.calls[0][0])).toContain(MARKER)
