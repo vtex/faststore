@@ -177,6 +177,7 @@ type UserOrderFromList {
   readyForHandlingDate: String
   deliveryDates: [String]
   customFields: [UserOrderFromListCustomFields]
+  purchaseAgentUnits: [String]
 }
 
 type UserOrderCustomData {
@@ -782,6 +783,21 @@ type UserOrderFromListMinimal {
   ShippingEstimatedDate: String
   customFields: [UserOrderFromListCustomFields]
   currencyCode: String
+  """
+  Org unit the order belongs to. Null when OMS returns no unit.
+  """
+  orgUnit: UserOrderOrgUnit
+}
+
+type UserOrderOrgUnit {
+  """
+  Org unit id of the order's purchase agent.
+  """
+  id: String
+  """
+  Org unit name. Null until OMS returns it on the listing.
+  """
+  name: String
 }
 
 type UserOrderBudgetData {

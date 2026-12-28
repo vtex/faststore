@@ -800,6 +800,9 @@ export const Query = {
         ShippingEstimatedDate: order.ShippingEstimatedDate,
         customFields: order.customFields,
         currencyCode: order.currencyCode,
+        orgUnit: order.purchaseAgentUnits?.[0]
+          ? { id: order.purchaseAgentUnits[0], name: null }
+          : null,
       })),
       paging: orders.paging,
     }
