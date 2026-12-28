@@ -76,6 +76,9 @@ export interface RecommendationArgs {
   locale?: string
 }
 
+// Stands in for an identifier in a URL that is logged.
+const REDACTED_PATH_SEGMENT = '[redacted]'
+
 const BASE_INIT = {
   method: 'POST',
   headers: {
@@ -1066,19 +1069,36 @@ export const VtexCommerce = (
       isResourceGranted: ({
         userId,
         resourceKey,
-      }: { userId: string; resourceKey: string }): Promise<boolean> => {
+        timeoutMs,
+      }: {
+        userId: string
+        resourceKey: string
+        /**
+         * Optional deadline. On expiry the call rejects, so the caller's
+         * failure path runs instead of a stalled upstream holding the GraphQL
+         * response open. Without it the call has no deadline.
+         */
+        timeoutMs?: number
+      }): Promise<boolean> => {
         const headers: HeadersInit = withCookie({
           'content-type': 'application/json',
           'X-FORWARDED-HOST': forwardedHost,
         })
 
+        const path = (user: string) =>
+          `${base}/api/license-manager/storefront/bff/users/${user}/resources/${resourceKey}/granted?an=${account}`
+
         return fetchAPI(
-          `${base}/api/license-manager/storefront/bff/users/${userId}/resources/${resourceKey}/granted?an=${account}`,
+          path(userId),
           {
             method: 'GET',
             headers,
+            ...(timeoutMs === undefined
+              ? {}
+              : { signal: AbortSignal.timeout(timeoutMs) }),
           },
-          {}
+          // The user id in the path stays out of the failure log.
+          { logUrl: path(REDACTED_PATH_SEGMENT) }
         )
       },
     },
