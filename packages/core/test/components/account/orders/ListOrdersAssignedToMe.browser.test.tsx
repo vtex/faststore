@@ -656,13 +656,20 @@ describe('ListOrders, Assigned to me view', () => {
           filters: makeFilters({ pendingMyApproval: true, ...filters }),
           listOrders: { list: [] } as never,
           total: 0,
+          pendingApprovalsCount: 3,
         })
 
         expect(screen.getByText('No results found')).toBeInTheDocument()
         expect(
           screen.queryByText('No orders are waiting for your approval')
         ).not.toBeInTheDocument()
-        expect(await getSentEvents()).toEqual([])
+        // The view still opened: it is counted, with no org unit on the page.
+        expect(await getSentEvents()).toEqual([
+          {
+            name: 'assigned_orders_view',
+            params: { pending_count: 3, org_unit_count: 0 },
+          },
+        ])
       }
     )
 

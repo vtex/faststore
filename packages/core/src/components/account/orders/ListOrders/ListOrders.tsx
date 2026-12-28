@@ -324,13 +324,15 @@ export default function ListOrders({
   useEffect(() => {
     if (!isAssignedToMe) return
 
-    let event: AssignedOrdersEvents | null = null
+    let event: AssignedOrdersEvents
 
     if (showApprovalError) {
       event = { name: 'assigned_orders_error', params: {} }
     } else if (showApprovalEmpty) {
       event = { name: 'assigned_orders_empty', params: {} }
-    } else if (!isEmpty) {
+    } else {
+      // Also a filtered no-results, with no org unit on the page, so every
+      // successful open of the view is counted.
       event = {
         name: 'assigned_orders_view',
         params: {
@@ -339,8 +341,6 @@ export default function ListOrders({
         },
       }
     }
-
-    if (!event) return
 
     const key = JSON.stringify(event)
 
@@ -352,7 +352,6 @@ export default function ListOrders({
     isAssignedToMe,
     showApprovalError,
     showApprovalEmpty,
-    isEmpty,
     pendingApprovalsCount,
     total,
     listOrgUnitCount,
