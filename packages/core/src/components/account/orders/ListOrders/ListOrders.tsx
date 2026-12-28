@@ -33,6 +33,7 @@ import {
   resolveListOrdersLabels,
 } from './listOrdersLabels'
 import ListOrdersTable, { Pagination } from './ListOrdersTable/ListOrdersTable'
+import { sendAssignedOrdersEvent } from './sendAssignedOrdersEvent'
 import SelectedFiltersTags from './SelectedTags/SelectedTags'
 import styles from './styles.module.scss'
 
@@ -64,6 +65,8 @@ export type ListOrdersProps = {
   pendingApprovalsCount?: number | null
   /** *Assigned to me* was rendered and its list failed to load. */
   approvalListError?: boolean
+  /** The signed-in user's org unit; `null` when unknown. */
+  userUnitId?: string | null
 }
 
 function getSelectedFacets({
@@ -182,16 +185,6 @@ function getViewHref(
   return query ? `${ordersHref}?${query}` : ordersHref
 }
 
-function sendAssignedOrdersEvent(event: AssignedOrdersEvents) {
-  import('@faststore/sdk')
-    .then(({ sendAnalyticsEvent }) => {
-      sendAnalyticsEvent<AssignedOrdersEvents>(event)
-    })
-    .catch(() => {
-      // Analytics is best effort: a failed chunk load must not break the page.
-    })
-}
-
 function countOrgUnits(list: ListOrdersProps['listOrders']['list']): number {
   const ids = new Set<string>()
 
@@ -221,6 +214,7 @@ export default function ListOrders({
   canViewAssignedToMe = false,
   pendingApprovalsCount = null,
   approvalListError = false,
+  userUnitId = null,
 }: Readonly<ListOrdersProps>) {
   const labels = resolveListOrdersLabels(labelsProp)
   const router = useRouter()
@@ -363,7 +357,7 @@ export default function ListOrders({
     if (sentEventRef.current === key) return
 
     sentEventRef.current = key
-    sendAssignedOrdersEvent(event)
+    void sendAssignedOrdersEvent(event)
   }, [
     isAssignedToMe,
     showApprovalError,
@@ -470,6 +464,8 @@ export default function ListOrders({
         perPage={perPage}
         filters={filters}
         labels={labels}
+        isAssignedToMe={isAssignedToMe}
+        userUnitId={userUnitId}
       />
     )
   }

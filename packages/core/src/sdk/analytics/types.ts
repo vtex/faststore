@@ -97,10 +97,26 @@ export interface AssignedOrdersErrorEvent {
   params: Record<string, never>
 }
 
+export interface AssignedOrdersSelectOrderParams {
+  order_id: string
+  /**
+   * The order's org unit differs from the user's. `false` when either org
+   * unit is unknown.
+   */
+  is_other_org_unit: boolean
+}
+
+/** A row was selected in *Assigned to me*. */
+export interface AssignedOrdersSelectOrderEvent {
+  name: 'assigned_orders_select_order'
+  params: AssignedOrdersSelectOrderParams
+}
+
 export type AssignedOrdersEvents =
   | AssignedOrdersViewEvent
   | AssignedOrdersEmptyEvent
   | AssignedOrdersErrorEvent
+  | AssignedOrdersSelectOrderEvent
 
 /**
  * RC event types

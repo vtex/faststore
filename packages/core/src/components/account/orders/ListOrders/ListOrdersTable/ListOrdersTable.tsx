@@ -15,6 +15,7 @@ import {
   pickOrderStatusCmsLabels,
   resolveListOrdersLabels,
 } from '../listOrdersLabels'
+import { sendAssignedOrdersEvent } from '../sendAssignedOrdersEvent'
 
 const MAX_ITEM_FIELDS = 5
 const MAX_ORDER_FIELDS = 5
@@ -40,6 +41,21 @@ type ListOrdersTableProps = {
     clientEmail: string
     pendingMyApproval?: boolean
   }
+  /** The rows are the *Assigned to me* view: selecting one is tracked. */
+  isAssignedToMe?: boolean
+  /** The signed-in user's org unit; `null` when unknown. */
+  userUnitId?: string | null
+}
+
+/**
+ * Whether the order belongs to an org unit other than the user's. Unknown on
+ * either side counts as the same unit, so the event never overstates it.
+ */
+function isOtherOrgUnit(
+  orderUnitId: string | null | undefined,
+  userUnitId: string | null | undefined
+): boolean {
+  return Boolean(orderUnitId && userUnitId && orderUnitId !== userUnitId)
 }
 
 export function Pagination({
@@ -102,9 +118,13 @@ export default function ListOrdersTable({
   perPage,
   filters,
   labels: labelsProp,
-}: ListOrdersTableProps & {
-  labels?: ListOrdersSectionLabels
-}) {
+  isAssignedToMe = false,
+  userUnitId = null,
+}: Readonly<
+  ListOrdersTableProps & {
+    labels?: ListOrdersSectionLabels
+  }
+>) {
   const labels = resolveListOrdersLabels(labelsProp)
   const statusLabels = pickOrderStatusCmsLabels(labels)
   const { isDesktop } = useScreenResize()
@@ -189,14 +209,36 @@ export default function ListOrdersTable({
             const additionalInfoIdOrder = `additional-info-${item.orderId}-order`
             const additionalInfoIdItem = `additional-info-${item.orderId}-item`
 
+            const openOrder = () => {
+              if (!isAssignedToMe) {
+                window.location.href = orderUrl
+                return
+              }
+
+              // The event goes out before the page starts to unload; the
+              // send never rejects, so the order always opens.
+              void sendAssignedOrdersEvent({
+                name: 'assigned_orders_select_order',
+                params: {
+                  order_id: item.orderId,
+                  is_other_org_unit: isOtherOrgUnit(
+                    item.orgUnit?.id,
+                    userUnitId
+                  ),
+                },
+              }).then(() => {
+                window.location.href = orderUrl
+              })
+            }
+
             const handleRowClick = () => {
-              window.location.href = orderUrl
+              openOrder()
             }
 
             const handleRowKeyDown = (e: React.KeyboardEvent) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
-                window.location.href = orderUrl
+                openOrder()
               }
             }
 
