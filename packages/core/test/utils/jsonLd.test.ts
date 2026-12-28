@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { serializeJsonLd } from '../../src/utils/jsonLd'
+import { hasJsonLdValue, serializeJsonLd } from '../../src/utils/jsonLd'
 
 describe('serializeJsonLd', () => {
   it('serializes plain data as JSON', () => {
@@ -24,5 +24,30 @@ describe('serializeJsonLd', () => {
     expect(output).not.toContain('&')
     expect(output).not.toContain('\u2028')
     expect(JSON.parse(output)).toEqual({ name })
+  })
+})
+
+describe('hasJsonLdValue', () => {
+  it.each([
+    undefined,
+    null,
+    '',
+    '   ',
+    [],
+    [''],
+    {},
+    { name: '', address: { streetAddress: ' ' }, sameAs: [] },
+  ])('is false for %j', (value) => {
+    expect(hasJsonLdValue(value)).toBe(false)
+  })
+
+  it.each([
+    'Store',
+    ['https://a.b/'],
+    { name: 'Store' },
+    { address: { addressCountry: 'BR' } },
+    { foundingYear: 0 },
+  ])('is true for %j', (value) => {
+    expect(hasJsonLdValue(value)).toBe(true)
   })
 })

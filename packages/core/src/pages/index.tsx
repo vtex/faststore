@@ -17,7 +17,7 @@ import { injectGlobalSections } from 'src/server/cms/global'
 import type { PreviewData } from 'src/server/content/types'
 import { contentService } from 'src/server/content/service'
 import { getDynamicContent } from 'src/utils/dynamicContent'
-import { serializeJsonLd } from 'src/utils/jsonLd'
+import { hasJsonLdValue, serializeJsonLd } from 'src/utils/jsonLd'
 import storeConfig from '../../discovery.config'
 
 type Props = {
@@ -105,7 +105,12 @@ function Page({
         />
       </Head>
 
-      {settings?.seo?.organization && (
+      {/*
+        Only emit Organization when the CMS has a value for it. A cleared
+        Organization is kept as an empty object, which would otherwise render
+        a bare `{"@type":"Organization"}` next to a store's own markup.
+      */}
+      {hasJsonLdValue(settings?.seo?.organization) && (
         <OrganizationJsonLd
           type="Organization"
           {...(settings?.seo?.organization?.id && {
@@ -132,16 +137,16 @@ function Page({
           {...(settings?.seo?.organization?.telephone && {
             telephone: settings.seo.organization.telephone,
           })}
-          {...(settings?.seo?.organization?.image && {
+          {...(hasJsonLdValue(settings?.seo?.organization?.image) && {
             image: {
               type: 'ImageObject',
-              ...(settings.seo.organization.image.url && {
+              ...(settings?.seo?.organization?.image?.url && {
                 url: settings.seo.organization.image.url,
               }),
-              ...(settings.seo.organization.image.caption && {
+              ...(settings?.seo?.organization?.image?.caption && {
                 caption: settings.seo.organization.image.caption,
               }),
-              ...(settings.seo.organization.image.id && {
+              ...(settings?.seo?.organization?.image?.id && {
                 id: settings.seo.organization.image.id,
               }),
             },

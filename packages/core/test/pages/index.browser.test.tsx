@@ -6,14 +6,20 @@ import { render } from '@testing-library/react'
 import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { nextSeo } = vi.hoisted(() => ({ nextSeo: vi.fn() }))
+const { nextSeo, organizationJsonLd } = vi.hoisted(() => ({
+  nextSeo: vi.fn(),
+  organizationJsonLd: vi.fn(),
+}))
 
 vi.mock('next-seo', () => ({
   NextSeo: (props: unknown) => {
     nextSeo(props)
     return null
   },
-  OrganizationJsonLd: () => null,
+  OrganizationJsonLd: (props: unknown) => {
+    organizationJsonLd(props)
+    return null
+  },
 }))
 
 vi.mock('next/head', () => ({
@@ -85,6 +91,7 @@ const getWebSiteJsonLd = (container: HTMLElement) => {
 describe('Home page SEO', () => {
   beforeEach(() => {
     nextSeo.mockClear()
+    organizationJsonLd.mockClear()
   })
 
   it('falls back to the store defaults when CMS SEO fields are empty', () => {
@@ -148,5 +155,43 @@ describe('Home page SEO', () => {
         publisher: { '@id': 'https://store.example/#org' },
       })
     )
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['an empty object', {}],
+    [
+      'only cleared fields',
+      {
+        name: '',
+        url: ' ',
+        sameAs: [''],
+        image: { url: '' },
+        address: { streetAddress: '' },
+      },
+    ],
+  ])('skips Organization structured data when it is %s', (_, organization) => {
+    renderHome({ organization })
+
+    expect(organizationJsonLd).not.toHaveBeenCalled()
+  })
+
+  it('renders Organization structured data with only the filled fields', () => {
+    renderHome({
+      organization: {
+        id: '#org',
+        name: 'Store',
+        url: '',
+        image: {},
+        address: { addressCountry: 'BR', postalCode: '' },
+      },
+    })
+
+    expect(organizationJsonLd).toHaveBeenCalledWith({
+      type: 'Organization',
+      id: '#org',
+      name: 'Store',
+      address: { addressCountry: 'BR' },
+    })
   })
 })
