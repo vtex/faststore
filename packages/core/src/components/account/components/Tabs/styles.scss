@@ -27,6 +27,14 @@
   cursor: pointer;
   background: none;
   border: none;
+
+  // The base reset removes the outline from every button, so keyboard focus
+  // needs its own ring, apart from the selected tab's underline.
+  &:focus-visible {
+    outline: 3px solid var(--fs-color-focus-ring);
+    outline-offset: 2px;
+    box-shadow: none;
+  }
 }
 
 [data-fs-account-tabs-tab-active="true"] {

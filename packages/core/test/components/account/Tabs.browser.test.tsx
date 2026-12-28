@@ -298,6 +298,33 @@ describe('Tabs', () => {
     })
   })
 
+  // The base reset sets `outline: none` on every button, so the stylesheet
+  // must bring back a visible focus ring for keyboard users.
+  it('styles a visible focus ring for keyboard focus', () => {
+    const { css } = compile(
+      resolve(
+        __dirname,
+        '../../../src/components/account/components/Tabs/styles.scss'
+      )
+    )
+    const style = document.createElement('style')
+    style.textContent = css
+    document.head.appendChild(style)
+
+    const focusRule = Array.from(style.sheet?.cssRules ?? []).find(
+      (rule): rule is CSSStyleRule =>
+        rule instanceof CSSStyleRule &&
+        rule.selectorText === '[data-fs-account-tabs-tab]:focus-visible'
+    )
+
+    style.remove()
+
+    expect(focusRule).toBeDefined()
+    expect(focusRule?.style.getPropertyValue('outline')).toBe(
+      '3px solid var(--fs-color-focus-ring)'
+    )
+  })
+
   it('has no accessibility violations', async () => {
     const { container } = render(<ControlledTabs />)
 
