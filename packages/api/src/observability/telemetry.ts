@@ -67,18 +67,101 @@ export const ResolverTrace = <
   }
 }
 
+type ResolverErrorSummary = {
+  name: string
+  type?: string
+  status?: number
+  stack?: string
+}
+
+/**
+ * What a resolver failure may log: the error's name, its FastStore type and
+ * HTTP status, and the stack frames. The message is left out because client
+ * errors carry the upstream response body there (see `fetchAPI`), which can
+ * echo customer data.
+ */
+function summarizeResolverError(error: unknown): ResolverErrorSummary {
+  if (typeof error !== 'object' || error === null) {
+    return { name: typeof error }
+  }
+
+  const { name, message, extensions, stack } = error as {
+    name?: unknown
+    message?: unknown
+    extensions?: { type?: unknown; status?: unknown }
+    stack?: unknown
+  }
+
+  const summary: ResolverErrorSummary = {
+    name: typeof name === 'string' ? name : 'Error',
+  }
+
+  if (typeof extensions?.type === 'string') {
+    summary.type = extensions.type
+  }
+
+  if (typeof extensions?.status === 'number') {
+    summary.status = extensions.status
+  }
+
+  const frames =
+    typeof stack === 'string' ? stackFrames(stack, message) : undefined
+
+  if (frames) {
+    summary.stack = frames
+  }
+
+  return summary
+}
+
+/**
+ * The stack without its `name: message` header, so only the frames remain.
+ * The header's name is the one the error had when it was created (for
+ * `FastStoreError` that is still `Error`), so any single-line name is
+ * accepted. A stack that does not start with the header is dropped, since
+ * there is no safe way to tell the message apart from the frames.
+ */
+function stackFrames(stack: string, message: unknown): string | undefined {
+  const text = typeof message === 'string' ? message : ''
+  const headerEnd = text === '' ? stack.indexOf('\n') : headerEndOf(stack, text)
+
+  return headerEnd === -1 ? undefined : stack.slice(headerEnd + 1)
+}
+
+function headerEndOf(stack: string, message: string): number {
+  const marker = `: ${message}\n`
+  const markerStart = stack.indexOf(marker)
+
+  if (markerStart === -1 || stack.slice(0, markerStart).includes('\n')) {
+    return -1
+  }
+
+  return markerStart + marker.length - 1
+}
+
 /** Marks the span as failed and rethrows, keeping call sites linear. */
 function recordResolverError(
   error: unknown,
   span: OTELAPI.Span,
   resolverName: string
 ): never {
+  const summary = summarizeResolverError(error)
+  const label =
+    summary.status === undefined
+      ? summary.name
+      : `${summary.name} (${summary.status})`
+
   span.setStatus({ code: OTELAPI.SpanStatusCode.ERROR })
-  span.recordException(error as Error)
+  span.recordException({
+    name: summary.name,
+    message: label,
+    stack: summary.stack,
+  })
   span.end()
 
-  console.error(`Error at resolver: ${resolverName}: \n %o`, error)
-  OTELLogger('error', 'Error at resolver: %s\n%o', resolverName, error)
+  console.error(`Error at resolver: ${resolverName}: \n %o`, summary)
+  OTELLogger('error', 'Error at resolver: %s\n%o', resolverName, summary)
 
+  // The caller still gets the original error, message included.
   throw error
 }
