@@ -62,7 +62,11 @@ describe('hasApproveOrdersAccess', () => {
 
     expect(
       ctx.clients.commerce.licenseManager.isResourceGranted
-    ).toHaveBeenCalledWith({ userId: 'user-1', resourceKey: 'ApproveOrders' })
+    ).toHaveBeenCalledWith({
+      userId: 'user-1',
+      resourceKey: 'ApproveOrders',
+      timeoutMs: 3000,
+    })
     expect(result).toBe(true)
     expect(OTELLogger).not.toHaveBeenCalled()
   })
@@ -109,6 +113,7 @@ describe('hasApproveOrdersAccess', () => {
     ).toHaveBeenCalledWith({
       userId: 'refreshed-user',
       resourceKey: 'ApproveOrders',
+      timeoutMs: 3000,
     })
   })
 

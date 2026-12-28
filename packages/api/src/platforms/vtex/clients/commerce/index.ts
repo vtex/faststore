@@ -76,11 +76,6 @@ export interface RecommendationArgs {
   locale?: string
 }
 
-// Deadline for License Manager permission checks. Their callers render a page
-// and fall back to a default when the check fails, so a stalled upstream must
-// not hold the response open.
-const LICENSE_MANAGER_TIMEOUT_MS = 3000
-
 // Stands in for an identifier in a URL that is logged.
 const REDACTED_PATH_SEGMENT = '[redacted]'
 
@@ -1074,7 +1069,17 @@ export const VtexCommerce = (
       isResourceGranted: ({
         userId,
         resourceKey,
-      }: { userId: string; resourceKey: string }): Promise<boolean> => {
+        timeoutMs,
+      }: {
+        userId: string
+        resourceKey: string
+        /**
+         * Optional deadline. On expiry the call rejects, so the caller's
+         * failure path runs instead of a stalled upstream holding the GraphQL
+         * response open. Without it the call has no deadline.
+         */
+        timeoutMs?: number
+      }): Promise<boolean> => {
         const headers: HeadersInit = withCookie({
           'content-type': 'application/json',
           'X-FORWARDED-HOST': forwardedHost,
@@ -1088,10 +1093,9 @@ export const VtexCommerce = (
           {
             method: 'GET',
             headers,
-            // Callers fall back to a default on failure; the deadline makes a
-            // stalled upstream reach that fallback instead of holding the
-            // whole GraphQL response open.
-            signal: AbortSignal.timeout(LICENSE_MANAGER_TIMEOUT_MS),
+            ...(timeoutMs === undefined
+              ? {}
+              : { signal: AbortSignal.timeout(timeoutMs) }),
           },
           // The user id in the path stays out of the failure log.
           { logUrl: path(REDACTED_PATH_SEGMENT) }

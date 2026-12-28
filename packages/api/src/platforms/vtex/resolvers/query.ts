@@ -111,6 +111,12 @@ const AD_HOC_CARD_RESOURCE_KEY = 'UseAdHocCard'
 const APPROVE_ORDERS_RESOURCE_KEY = 'ApproveOrders'
 
 /**
+ * Deadline for the `ApproveOrders` check. The orders page waits on it, and a
+ * timeout fails closed like any other failure.
+ */
+const APPROVE_ORDERS_TIMEOUT_MS = 3000
+
+/**
  * Failure kinds `hasApproveOrdersAccess` may log. The log carries only one of
  * these and the HTTP status: never the upstream message, which can echo
  * response text, nor any cookie, token or user id.
@@ -870,6 +876,7 @@ export const Query = {
       granted = await commerce.licenseManager.isResourceGranted({
         userId,
         resourceKey: APPROVE_ORDERS_RESOURCE_KEY,
+        timeoutMs: APPROVE_ORDERS_TIMEOUT_MS,
       })
     } catch (error) {
       logApproveOrdersAccessFailure('rejected', getErrorStatus(error))
