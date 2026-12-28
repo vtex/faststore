@@ -33,7 +33,6 @@ Each file in `src/commands/` defines one oclif command:
 - `cms-sync.ts` — sync CMS content (legacy Headless CMS or CP schema publish, auto-detected from `discovery.config.js` `contentSource.type`). CP mode runs a pre-flight (`vtex --version` + `vtex whoami` vs `api.storeId`, via `utils/vtex.ts`), then `generate-schema`/`upload-schema` **interactively** with paths relative to the store root. When `experimental.enableFaststoreMyAccount` is on, it file-merges the core My Account schemas with the store's `cms/faststore/{components,pages}` into a staging dir under `.faststore` (store overrides core) and uses those two merged dirs as the single generate/upload input.
 - `create.ts` — scaffold new stores
 - `generate.ts` — top-level type generation entry
-- `generate-graphql.ts` — GraphQL type generation
 - `generate-types.ts` — TypeScript type generation
 - `generate-i18n.ts` — i18n message generation (paired with `generate-i18n.test.ts`)
 - `cache-graphql.ts` — cache GraphQL persisted documents
