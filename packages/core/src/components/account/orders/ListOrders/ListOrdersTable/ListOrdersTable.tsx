@@ -179,6 +179,13 @@ export default function ListOrdersTable({
                 )}`
               : '-'
 
+            // Shown only when the listing names the org unit: the id alone
+            // means nothing to the user.
+            const orgUnitName = item.orgUnit?.name
+            const orgUnitLine = orgUnitName
+              ? `${labels.orgUnitLabel}: ${orgUnitName}`
+              : null
+
             const additionalInfoIdOrder = `additional-info-${item.orderId}-order`
             const additionalInfoIdItem = `additional-info-${item.orderId}-item`
 
@@ -216,6 +223,16 @@ export default function ListOrdersTable({
                     >
                       Total: {totalPrice}
                     </p>
+                    {/* Mobile has no order-fields column, so the org unit
+                        sits under the total there. */}
+                    {!isDesktop && orgUnitLine && (
+                      <p
+                        data-fs-list-orders-table-product-info-org-unit
+                        title={orgUnitLine}
+                      >
+                        {orgUnitLine}
+                      </p>
+                    )}
                   </div>
                 </td>
 
@@ -248,6 +265,14 @@ export default function ListOrdersTable({
                       )}
                     </td>
                     <td data-fs-list-orders-table-cell>
+                      {orgUnitLine && (
+                        <p
+                          data-fs-list-orders-table-product-info-org-unit
+                          title={orgUnitLine}
+                        >
+                          {orgUnitLine}
+                        </p>
+                      )}
                       {hasOrderOrItemCustomFields && (
                         <>
                           {displayedOrderLevel.length > 0 && (

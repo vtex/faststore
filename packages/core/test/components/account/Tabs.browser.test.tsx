@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { resolve } from 'node:path'
 import { useState } from 'react'
 import { compile } from 'sass'
@@ -7,7 +8,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import Tabs from 'src/components/account/components/Tabs'
-import type { TabsItem } from 'src/components/account/components/Tabs'
+import type {
+  TabsActivation,
+  TabsItem,
+} from 'src/components/account/components/Tabs'
 
 afterEach(cleanup)
 
@@ -25,10 +29,12 @@ function ControlledTabs({
   items = ITEMS,
   initialId = items[0].id,
   onSelect,
+  activation,
 }: {
   items?: TabsItem[]
   initialId?: string
   onSelect?: (id: string) => void
+  activation?: TabsActivation
 }) {
   const [selectedId, setSelectedId] = useState(initialId)
 
@@ -37,6 +43,7 @@ function ControlledTabs({
       <Tabs
         items={items}
         selectedId={selectedId}
+        activation={activation}
         onSelect={(id) => {
           onSelect?.(id)
           setSelectedId(id)
@@ -323,6 +330,81 @@ describe('Tabs', () => {
     expect(focusRule?.style.getPropertyValue('outline')).toBe(
       '3px solid var(--fs-color-focus-ring)'
     )
+  })
+
+  describe('with manual activation', () => {
+    it('moves focus with the arrow keys, Home and End without selecting', () => {
+      const onSelect = vi.fn()
+      render(<ControlledTabs activation="manual" onSelect={onSelect} />)
+
+      const [all, mine, other] = screen.getAllByRole('tab')
+      all.focus()
+
+      fireEvent.keyDown(all, { key: 'ArrowRight' })
+      expect(mine).toHaveFocus()
+
+      fireEvent.keyDown(mine, { key: 'End' })
+      expect(other).toHaveFocus()
+
+      fireEvent.keyDown(other, { key: 'ArrowRight' })
+      expect(all).toHaveFocus()
+
+      fireEvent.keyDown(all, { key: 'ArrowLeft' })
+      expect(other).toHaveFocus()
+
+      fireEvent.keyDown(other, { key: 'Home' })
+      expect(all).toHaveFocus()
+
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(all).toHaveAttribute('aria-selected', 'true')
+      expect(all).toHaveAttribute('tabindex', '0')
+      expect(mine).toHaveAttribute('aria-selected', 'false')
+      expect(other).toHaveAttribute('aria-selected', 'false')
+    })
+
+    // A tab is a native button, so Enter and Space reach `onSelect` through
+    // the button's click. userEvent runs that browser default; fireEvent
+    // would not.
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('selects the focused tab on %s', async (_, keys) => {
+      const user = userEvent.setup()
+      const onSelect = vi.fn()
+      render(<ControlledTabs activation="manual" onSelect={onSelect} />)
+
+      const [all, mine] = screen.getAllByRole('tab')
+      all.focus()
+      fireEvent.keyDown(all, { key: 'ArrowRight' })
+      expect(mine).toHaveFocus()
+
+      await act(() => user.keyboard(keys))
+
+      expect(onSelect).toHaveBeenCalledTimes(1)
+      expect(onSelect).toHaveBeenCalledWith('tab-mine')
+      expect(mine).toHaveAttribute('aria-selected', 'true')
+      expect(mine).toHaveFocus()
+    })
+
+    it('still selects a tab on click', () => {
+      const onSelect = vi.fn()
+      render(<ControlledTabs activation="manual" onSelect={onSelect} />)
+
+      fireEvent.click(screen.getByRole('tab', { name: /Assigned to me/ }))
+
+      expect(onSelect).toHaveBeenCalledWith('tab-mine')
+    })
+  })
+
+  it('selects on focus move by default (automatic activation)', () => {
+    const onSelect = vi.fn()
+    render(<Tabs items={ITEMS} selectedId="tab-all" onSelect={onSelect} />)
+
+    const [all] = screen.getAllByRole('tab')
+    all.focus()
+    fireEvent.keyDown(all, { key: 'ArrowRight' })
+
+    expect(onSelect).toHaveBeenCalledWith('tab-mine')
   })
 
   it('has no accessibility violations', async () => {

@@ -1,2 +1,2 @@
 export { default } from './Tabs'
-export type { TabsItem, TabsProps } from './Tabs'
+export type { TabsActivation, TabsItem, TabsProps } from './Tabs'
