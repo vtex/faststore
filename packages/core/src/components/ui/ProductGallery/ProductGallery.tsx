@@ -1,6 +1,6 @@
 import { NextSeo } from 'next-seo'
 import dynamic from 'next/dynamic'
-import { Suspense, useEffect, useState, type MouseEvent } from 'react'
+import { Suspense, useEffect, useMemo, useState, type MouseEvent } from 'react'
 
 import { useSearch } from '@faststore/sdk'
 import { useUI } from '@faststore/ui'
@@ -178,6 +178,55 @@ function ProductGallery({
     )
   }, [pages, term, sort, selectedFacets, hasProductsLoaded])
 
+  const compareLabel = productComparison?.labels?.compareButton
+
+  // Render ALL products.
+  // Each page has its own Suspense boundary so a refetch on page N does not
+  // unmount pages that already have data (avoids CLS when returning from a PDP
+  // with infinite-scroll pages restored). GalleryPageHeightLock keeps the last
+  // measured page height while skeletons are shown so the list does not
+  // collapse — including the initial !hasProductsLoaded frame.
+  //
+  // Memoized so that re-renders of the gallery that do not change the pages
+  // leave their Suspense boundaries untouched. When the gallery is rendered on
+  // the server, those boundaries hydrate after the rest of the page, and
+  // `useScreenResize` updates this component synchronously in a layout effect
+  // right after the page hydrates. Passing new elements to a boundary that has
+  // not hydrated yet makes React discard its server HTML (React error #421).
+  const galleryPages = useMemo(
+    () =>
+      pages.map((page) => (
+        <GalleryPageHeightLock key={`gallery-page-${page}`} page={page}>
+          {hasProductsLoaded ? (
+            <Suspense
+              fallback={<ProductGridSkeleton loading count={itemsPerPage} />}
+            >
+              <ProductGalleryPage
+                page={page}
+                title={title}
+                productCard={productCard}
+                itemsPerPage={itemsPerPage}
+                firstPage={pages[0]}
+                shouldShowComparison={showComparisonProducts}
+                compareLabel={compareLabel}
+              />
+            </Suspense>
+          ) : (
+            <ProductGridSkeleton loading count={itemsPerPage} />
+          )}
+        </GalleryPageHeightLock>
+      )),
+    [
+      pages,
+      hasProductsLoaded,
+      itemsPerPage,
+      title,
+      productCard,
+      showComparisonProducts,
+      compareLabel,
+    ]
+  )
+
   return (
     <section data-testid="product-gallery" data-fs-product-listing>
       {searchTerm && (
@@ -347,36 +396,7 @@ function ProductGallery({
                 </LinkButtonPrev.Component>
               </div>
             )}
-            {/* Render ALL products.
-                Each page has its own Suspense boundary so a refetch on page N
-                does not unmount pages that already have data (avoids CLS when
-                returning from a PDP with infinite-scroll pages restored).
-                GalleryPageHeightLock keeps the last measured page height while
-                skeletons are shown so the list does not collapse — including
-                the initial !hasProductsLoaded frame. */}
-            {pages.map((page) => (
-              <GalleryPageHeightLock key={`gallery-page-${page}`} page={page}>
-                {hasProductsLoaded ? (
-                  <Suspense
-                    fallback={
-                      <ProductGridSkeleton loading count={itemsPerPage} />
-                    }
-                  >
-                    <ProductGalleryPage
-                      page={page}
-                      title={title}
-                      productCard={productCard}
-                      itemsPerPage={itemsPerPage}
-                      firstPage={pages[0]}
-                      shouldShowComparison={showComparisonProducts}
-                      compareLabel={productComparison?.labels?.compareButton}
-                    />
-                  </Suspense>
-                ) : (
-                  <ProductGridSkeleton loading count={itemsPerPage} />
-                )}
-              </GalleryPageHeightLock>
-            ))}
+            {galleryPages}
             {/* Add link to next page. This helps on SEO */}
             {next !== false && (
               <div data-fs-product-listing-pagination="bottom">
