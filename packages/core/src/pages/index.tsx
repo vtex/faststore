@@ -40,7 +40,15 @@ function Page({
     globalSettings,
   }
 
-  const publisherId = settings?.seo?.publisherId || storeConfig.seo.publisherId
+  const organization = settings?.seo?.organization
+  // The Organization emitted below carries this ID as its `@id`, so falling
+  // back to it links WebSite to Organization by reference without filling
+  // the same value twice. An explicit Publisher ID still wins, since the
+  // publisher can be an organization described elsewhere on the page.
+  const publisherId =
+    settings?.seo?.publisherId ||
+    storeConfig.seo.publisherId ||
+    organization?.id?.trim()
   const titleTemplate =
     settings?.seo?.titleTemplate ??
     storeConfig.seo.titleTemplate ??
@@ -58,9 +66,8 @@ function Page({
     {} as Record<string, string>
   )
 
-  const organization = settings?.seo?.organization
   const organizationJsonLd = {
-    ...(organization?.id && { id: organization.id }),
+    ...(organization?.id?.trim() && { id: organization.id.trim() }),
     ...(organization?.url && { url: organization.url }),
     ...(organization?.sameAs?.length && { sameAs: organization.sameAs }),
     ...(organization?.logo && { logo: organization.logo }),
@@ -94,9 +101,13 @@ function Page({
   // search results. The sitelinks search box (`potentialAction`) is not
   // emitted: Google retired it. next-seo's SiteLinksSearchBoxJsonLd always
   // adds `potentialAction`, so the script is rendered directly.
+  // The stable `@id` lets a store's own structured data point at this node
+  // (e.g. `isPartOf: { "@id": "https://store.com/#website" }`) instead of
+  // declaring a second WebSite.
   const websiteJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    '@id': `${storeUrl.replace(/\/$/, '')}/#website`,
     name: settings?.seo?.name || storeConfig.seo.name,
     url: storeUrl,
     ...(publisherId && { publisher: { '@id': publisherId } }),

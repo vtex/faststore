@@ -137,9 +137,47 @@ describe('Home page SEO', () => {
     expect(getWebSiteJsonLd(container)).toEqual({
       '@context': 'https://schema.org',
       '@type': 'WebSite',
+      '@id': 'https://store.example/#website',
       name: 'Default store',
       url: 'https://store.example/',
     })
+  })
+
+  it('links WebSite to the Organization ID when no Publisher ID is set', () => {
+    const { container } = renderHome({
+      publisherId: '',
+      organization: { id: ' https://store.example/#organization ' },
+    })
+
+    expect(getWebSiteJsonLd(container)).toEqual(
+      expect.objectContaining({
+        publisher: { '@id': 'https://store.example/#organization' },
+      })
+    )
+    expect(organizationJsonLd).toHaveBeenCalledWith({
+      type: 'Organization',
+      id: 'https://store.example/#organization',
+    })
+  })
+
+  it('prefers the Publisher ID over the Organization ID', () => {
+    const { container } = renderHome({
+      publisherId: 'https://group.example/#organization',
+      organization: { id: 'https://store.example/#organization' },
+    })
+
+    expect(getWebSiteJsonLd(container).publisher).toEqual({
+      '@id': 'https://group.example/#organization',
+    })
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['blank', { id: ' ', name: 'Store' }],
+  ])('adds no publisher when the Organization ID is %s', (_, organization) => {
+    const { container } = renderHome({ organization })
+
+    expect(getWebSiteJsonLd(container)).not.toHaveProperty('publisher')
   })
 
   it('adds the publisher and escapes markup in CMS values', () => {
