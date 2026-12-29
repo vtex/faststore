@@ -79,6 +79,21 @@ describe('validateLocaleForHostname', () => {
       )
     })
 
+    it('ignores the trailing dot of a fully qualified Host', () => {
+      expect(validateLocaleForHostname('store.example.com.', 'en-US')).toBe(
+        true
+      )
+      expect(validateLocaleForHostname('store.example.com.', 'fr-CA')).toBe(
+        false
+      )
+    })
+
+    it('ignores a forged preview x-forwarded-host on a trailing-dot Host', () => {
+      expect(
+        validateLocaleForHostname('store.example.com.', 'fr-CA', PREVIEW_HOST)
+      ).toBe(false)
+    })
+
     it('rejects a locale bound to another host', () => {
       expect(validateLocaleForHostname('store.example.com', 'fr-CA')).toBe(
         false

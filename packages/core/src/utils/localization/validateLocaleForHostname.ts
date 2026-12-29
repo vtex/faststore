@@ -3,6 +3,14 @@ import type { LocalesSettings } from '../../typings/locales'
 import { getRequestHostname } from '../getRequestHostname'
 import { isPreviewHost } from '../isPreviewHost'
 
+/**
+ * `URL.hostname` keeps the final dot of a fully qualified name, so
+ * `store.com.` and `store.com` are compared without it.
+ */
+function stripTrailingDot(hostname: string): string {
+  return hostname.replace(/\.$/, '')
+}
+
 function getLocalesSettings(): LocalesSettings {
   return storeConfig.localization as LocalesSettings
 }
@@ -34,7 +42,7 @@ function hasValidBindingForHostname(
     try {
       const bindingUrl = new URL(binding.url)
 
-      return bindingUrl.hostname === hostname
+      return stripTrailingDot(bindingUrl.hostname) === hostname
     } catch {
       return false
     }
@@ -88,7 +96,9 @@ export function validateLocaleForHostname(
     return true
   }
 
-  const normalizedHostname = getRequestHostname(hostname)
+  const requestHostname = getRequestHostname(hostname)
+  const normalizedHostname =
+    requestHostname && stripTrailingDot(requestHostname)
 
   if (!normalizedHostname) {
     return false
