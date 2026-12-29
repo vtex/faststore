@@ -1,4 +1,5 @@
 import type { GetServerSidePropsContext, GetServerSidePropsResult } from 'next'
+import { singleForwardedHost } from '../trustedForwardedHost'
 import { validateLocaleForHostname } from './validateLocaleForHostname'
 
 type ServerPropsHandler<P> = (
@@ -23,7 +24,11 @@ export function withLocaleValidationSSR<P extends Record<string, any>>(
       return getServerSidePropsFn(context)
     }
 
-    const isValid = validateLocaleForHostname(hostname, locale)
+    const isValid = validateLocaleForHostname(
+      hostname,
+      locale,
+      singleForwardedHost(req.headers['x-forwarded-host'])
+    )
 
     if (!isValid) {
       return {

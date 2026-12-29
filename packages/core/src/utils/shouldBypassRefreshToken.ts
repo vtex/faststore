@@ -1,14 +1,7 @@
 import { getRequestHostname } from './getRequestHostname'
 import { isLocalHost } from './isLocalHost'
-import { isHostAllowed, singleForwardedHost } from './trustedForwardedHost'
-
-/**
- * WebOps preview deployments are served under `<preview>.preview.vtex.app`.
- *
- * Only this subdomain is matched: `{account}.vtex.app` is a production default
- * domain and MUST keep the refresh-token flow.
- */
-const PREVIEW_HOST_SUFFIXES = ['.preview.vtex.app']
+import { isPreviewHost } from './isPreviewHost'
+import { singleForwardedHost } from './trustedForwardedHost'
 
 /**
  * Returns `true` when the refresh-token flow must be skipped for the given
@@ -28,10 +21,9 @@ export function shouldBypassRefreshToken(
 ): boolean {
   if (!hostname) return false
   const normalizedHostname = hostname.toLowerCase().replace(/\.$/, '')
-  return (
-    isLocalHost(normalizedHostname) ||
-    isHostAllowed(normalizedHostname, PREVIEW_HOST_SUFFIXES)
-  )
+  // `{account}.vtex.app` is a production default domain and MUST keep the
+  // refresh-token flow: only `<preview>.preview.vtex.app` is a preview.
+  return isLocalHost(normalizedHostname) || isPreviewHost(normalizedHostname)
 }
 
 /**
