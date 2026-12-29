@@ -143,22 +143,28 @@ describe('Home page SEO', () => {
     })
   })
 
-  it('links WebSite to the Organization ID when no Publisher ID is set', () => {
-    const { container } = renderHome({
-      publisherId: '',
-      organization: { id: ' https://store.example/#organization ' },
-    })
-
-    expect(getWebSiteJsonLd(container)).toEqual(
-      expect.objectContaining({
-        publisher: { '@id': 'https://store.example/#organization' },
+  it.each([
+    ['empty', ''],
+    ['blank', '  '],
+  ])(
+    'links WebSite to the Organization ID when the Publisher ID is %s',
+    (_, publisherId) => {
+      const { container } = renderHome({
+        publisherId,
+        organization: { id: ' https://store.example/#organization ' },
       })
-    )
-    expect(organizationJsonLd).toHaveBeenCalledWith({
-      type: 'Organization',
-      id: 'https://store.example/#organization',
-    })
-  })
+
+      expect(getWebSiteJsonLd(container)).toEqual(
+        expect.objectContaining({
+          publisher: { '@id': 'https://store.example/#organization' },
+        })
+      )
+      expect(organizationJsonLd).toHaveBeenCalledWith({
+        type: 'Organization',
+        id: 'https://store.example/#organization',
+      })
+    }
+  )
 
   it('prefers the Publisher ID over the Organization ID', () => {
     const { container } = renderHome({

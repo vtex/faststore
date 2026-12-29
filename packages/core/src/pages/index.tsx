@@ -45,9 +45,10 @@ function Page({
   // back to it links WebSite to Organization by reference without filling
   // the same value twice. An explicit Publisher ID still wins, since the
   // publisher can be an organization described elsewhere on the page.
+  // Each value is trimmed so a blank field falls through to the next one.
   const publisherId =
-    settings?.seo?.publisherId ||
-    storeConfig.seo.publisherId ||
+    settings?.seo?.publisherId?.trim() ||
+    storeConfig.seo.publisherId?.trim() ||
     organization?.id?.trim()
   const titleTemplate =
     settings?.seo?.titleTemplate ??
