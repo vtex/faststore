@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.14.0-dev.0](https://github.com/vtex/faststore/compare/v4.13.1-dev.1...v4.14.0-dev.0) (2026-12-30)
+
+### Features
+
+- **core:** link home WebSite JSON-LD publisher to the Organization ID ([#3669](https://github.com/vtex/faststore/issues/3669)) ([26a51a9](https://github.com/vtex/faststore/commit/26a51a9e74c2805bca195b0497bdbf95a483ec7f)), closes [vtex/faststore#3653](https://github.com/vtex/faststore/issues/3653) [#3653](https://github.com/vtex/faststore/issues/3653) [#3599](https://github.com/vtex/faststore/issues/3599) [#3653](https://github.com/vtex/faststore/issues/3653) [vtex/faststore#3599](https://github.com/vtex/faststore/issues/3599) [vtex/faststore#3653](https://github.com/vtex/faststore/issues/3653)
+
 ## [4.13.1-dev.1](https://github.com/vtex/faststore/compare/v4.13.1-dev.0...v4.13.1-dev.1) (2026-12-30)
 
 ### Bug Fixes
