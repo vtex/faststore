@@ -137,7 +137,6 @@ describe('Home page SEO', () => {
     expect(getWebSiteJsonLd(container)).toEqual({
       '@context': 'https://schema.org',
       '@type': 'WebSite',
-      '@id': 'https://store.example/#website',
       name: 'Default store',
       url: 'https://store.example/',
     })

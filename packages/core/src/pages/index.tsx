@@ -102,13 +102,9 @@ function Page({
   // search results. The sitelinks search box (`potentialAction`) is not
   // emitted: Google retired it. next-seo's SiteLinksSearchBoxJsonLd always
   // adds `potentialAction`, so the script is rendered directly.
-  // The stable `@id` lets a store's own structured data point at this node
-  // (e.g. `isPartOf: { "@id": "https://store.com/#website" }`) instead of
-  // declaring a second WebSite.
   const websiteJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    '@id': `${storeUrl.replace(/\/$/, '')}/#website`,
     name: settings?.seo?.name || storeConfig.seo.name,
     url: storeUrl,
     ...(publisherId && { publisher: { '@id': publisherId } }),
