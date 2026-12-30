@@ -45,7 +45,16 @@ function Page({
     globalSettings,
   }
 
-  const publisherId = settings?.seo?.publisherId || storeConfig.seo.publisherId
+  const organization = settings?.seo?.organization
+  // The Organization emitted below carries this ID as its `@id`, so falling
+  // back to it links WebSite to Organization by reference without filling
+  // the same value twice. An explicit Publisher ID still wins, since the
+  // publisher can be an organization described elsewhere on the page.
+  // Each value is trimmed so a blank field falls through to the next one.
+  const publisherId =
+    settings?.seo?.publisherId?.trim() ||
+    storeConfig.seo.publisherId?.trim() ||
+    organization?.id?.trim()
   const titleTemplate =
     settings?.seo?.titleTemplate ??
     storeConfig.seo.titleTemplate ??
@@ -53,7 +62,6 @@ function Page({
 
   // Blank CMS values are left out, so a cleared field never reaches the
   // structured data and an Organization with nothing to say isn't rendered.
-  const organization = settings?.seo?.organization
   // next-seo only maps `id` and `type` to `@id` and `@type` at the top
   // level, so the nested image uses the JSON-LD keys directly.
   const organizationImage = pickJsonLdValues({
@@ -62,7 +70,8 @@ function Page({
     caption: organization?.image?.caption,
   })
   const organizationJsonLd = pickJsonLdValues({
-    id: organization?.id,
+    // Trimmed like the `publisher` fallback above, so both carry the same ID.
+    id: organization?.id?.trim(),
     url: organization?.url,
     sameAs: organization?.sameAs?.filter(hasJsonLdValue),
     logo: organization?.logo,

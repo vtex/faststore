@@ -70,6 +70,7 @@ vi.mock('src/server/cms/global', () => ({ injectGlobalSections: vi.fn() }))
 vi.mock('src/server/content/service', () => ({ contentService: {} }))
 vi.mock('src/utils/dynamicContent', () => ({ getDynamicContent: vi.fn() }))
 
+import storeConfig from 'discovery.config'
 import HomePage from 'src/pages/index'
 
 type HomePageProps = React.ComponentProps<typeof HomePage>
@@ -140,6 +141,66 @@ describe('Home page SEO', () => {
       name: 'Default store',
       url: 'https://store.example/',
     })
+  })
+
+  it.each([
+    ['empty', ''],
+    ['blank', '  '],
+  ])(
+    'links WebSite to the Organization ID when the Publisher ID is %s',
+    (_, publisherId) => {
+      const { container } = renderHome({
+        publisherId,
+        organization: { id: ' https://store.example/#organization ' },
+      })
+
+      expect(getWebSiteJsonLd(container)).toEqual(
+        expect.objectContaining({
+          publisher: { '@id': 'https://store.example/#organization' },
+        })
+      )
+      expect(organizationJsonLd).toHaveBeenCalledWith({
+        type: 'Organization',
+        id: 'https://store.example/#organization',
+      })
+    }
+  )
+
+  it('prefers the Publisher ID over the Organization ID', () => {
+    const { container } = renderHome({
+      publisherId: 'https://group.example/#organization',
+      organization: { id: 'https://store.example/#organization' },
+    })
+
+    expect(getWebSiteJsonLd(container).publisher).toEqual({
+      '@id': 'https://group.example/#organization',
+    })
+  })
+
+  it('prefers the configured Publisher ID over the Organization ID', () => {
+    storeConfig.seo.publisherId = 'https://group.example/#config'
+
+    try {
+      const { container } = renderHome({
+        publisherId: ' ',
+        organization: { id: 'https://store.example/#organization' },
+      })
+
+      expect(getWebSiteJsonLd(container).publisher).toEqual({
+        '@id': 'https://group.example/#config',
+      })
+    } finally {
+      storeConfig.seo.publisherId = ''
+    }
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['blank', { id: ' ', name: 'Store' }],
+  ])('adds no publisher when the Organization ID is %s', (_, organization) => {
+    const { container } = renderHome({ organization })
+
+    expect(getWebSiteJsonLd(container)).not.toHaveProperty('publisher')
   })
 
   it('adds the publisher and escapes markup in CMS values', () => {
