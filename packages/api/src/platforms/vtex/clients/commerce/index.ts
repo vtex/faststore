@@ -192,11 +192,20 @@ function buildListUserQuotesParams({
   return params
 }
 
+// Stands in for shopper data (emails, user or contract ids, postal codes) in
+// the path of the `logUrl` given to `fetchAPI`, which logs it when a request
+// fails. `fetchAPI` already leaves the query string out of its log.
+const REDACTED = '[redacted]'
+
 export const VtexCommerce = (
   { account, environment, incrementAddress, subDomainPrefix }: Options,
   ctx: GraphqlContext
 ) => {
   const base = `https://${account}.${environment}.com.br`
+  // The order form id gives access to the shopper's cart, so failed requests
+  // log the order form route with the id redacted.
+  const orderFormLogUrl = (path = '') =>
+    `${base}/api/checkout/pub/orderForm/${REDACTED}${path}`
   const storeCookies = getStoreCookie(ctx)
   const withCookie = getWithCookie(ctx)
   const withAppKeyAndToken = getWithAppKeyAndToken()
@@ -418,7 +427,10 @@ export const VtexCommerce = (
             headers,
             body: JSON.stringify(mappedBody),
           },
-          { storeCookies }
+          {
+            storeCookies,
+            logUrl: orderFormLogUrl('/attachments/shippingData'),
+          }
         )
       },
       marketingData: ({
@@ -440,7 +452,10 @@ export const VtexCommerce = (
             body: JSON.stringify(marketingData),
             method: 'POST',
           },
-          { storeCookies }
+          {
+            storeCookies,
+            logUrl: orderFormLogUrl('/attachments/marketingData'),
+          }
         )
       },
       clientPreferencesData: ({
@@ -462,7 +477,10 @@ export const VtexCommerce = (
             body: JSON.stringify(clientPreferencesData),
             method: 'POST',
           },
-          { storeCookies }
+          {
+            storeCookies,
+            logUrl: orderFormLogUrl('/attachments/clientPreferencesData'),
+          }
         )
       },
       orderForm: ({
@@ -507,7 +525,7 @@ export const VtexCommerce = (
             headers,
             ...(id ? {} : { body: '{}' }),
           },
-          { storeCookies }
+          id ? { storeCookies, logUrl: orderFormLogUrl() } : { storeCookies }
         )
       },
       clearOrderFormMessages: ({ id }: { id: string }) => {
@@ -522,7 +540,8 @@ export const VtexCommerce = (
             ...BASE_INIT,
             headers,
             body: '{}',
-          }
+          },
+          { logUrl: orderFormLogUrl('/messages/clear') }
         )
       },
       updateOrderFormItems: ({
@@ -558,7 +577,7 @@ export const VtexCommerce = (
             }),
             method: 'PATCH',
           },
-          { storeCookies }
+          { storeCookies, logUrl: orderFormLogUrl('/items') }
         )
       },
       setCustomData: ({
@@ -583,7 +602,8 @@ export const VtexCommerce = (
             headers,
             body: JSON.stringify({ value }),
             method: 'PUT',
-          }
+          },
+          { logUrl: orderFormLogUrl(`/customData/${appId}/${key}`) }
         )
       },
       region: async ({
@@ -632,7 +652,11 @@ export const VtexCommerce = (
           {
             headers,
           },
-          { storeCookies }
+          {
+            storeCookies,
+            // `country` is an unvalidated string, so it is left out too.
+            logUrl: `${base}/api/checkout/pub/postal-code/${REDACTED}/${REDACTED}`,
+          }
         )
       },
       cancelOrder: ({
@@ -792,7 +816,10 @@ export const VtexCommerce = (
         return fetchAPI(
           `${base}/api/profile-system/pvt/profiles/${userId}/addresses`,
           { headers },
-          { storeCookies }
+          {
+            storeCookies,
+            logUrl: `${base}/api/profile-system/pvt/profiles/${REDACTED}/addresses`,
+          }
         )
       },
     },
@@ -956,7 +983,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          { logUrl: `${base}/api/units/v1/${REDACTED}/unit` }
         )
       },
       getOrgUnitById: ({
@@ -1013,7 +1040,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          { logUrl: `${base}/api/license-manager/users/${REDACTED}` }
         )
       },
       getUserByEmail: ({
@@ -1034,7 +1061,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          { logUrl: `${base}/api/license-manager/pvt/users/${REDACTED}` }
         )
       },
       getUserRoles: ({
@@ -1054,7 +1081,9 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          {
+            logUrl: `${base}/api/license-manager/storefront/users/${REDACTED}/roles`,
+          }
         )
       },
       /**
@@ -1078,7 +1107,9 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          {
+            logUrl: `${base}/api/license-manager/storefront/bff/users/${REDACTED}/resources/${resourceKey}/granted`,
+          }
         )
       },
     },
@@ -1101,7 +1132,9 @@ export const VtexCommerce = (
             method: 'GET',
             headers,
           },
-          {}
+          {
+            logUrl: `${base}/api/dataentities/CL/documents/${REDACTED}`,
+          }
         )
       },
       getShopperById: ({
@@ -1331,7 +1364,7 @@ export const VtexCommerce = (
             method: 'GET',
             headers: autHeaders,
           },
-          {}
+          { logUrl: orderFormLogUrl() }
         )
       },
     },

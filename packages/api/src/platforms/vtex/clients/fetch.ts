@@ -12,6 +12,13 @@ const USER_AGENT = `${packageJson.name}@${packageJson.version}`
 
 interface FetchAPIOptions {
   storeCookies?: (headers: Headers) => void
+  /**
+   * URL to log in place of the request URL when the request fails. Without
+   * it, the request URL is logged without its query string. Pass it when the
+   * path carries shopper data (emails, user or contract ids, postal codes),
+   * with those segments replaced.
+   */
+  logUrl?: string
 }
 
 // Headers that may carry credentials: store API keys (`X-VTEX-API-AppKey`,
@@ -22,6 +29,14 @@ interface FetchAPIOptions {
 const SENSITIVE_HEADER = /authorization|cookie|token|secret|api-?key|appkey/i
 
 const REDACTED = '[redacted]'
+
+// The query string often carries shopper data (search text, emails, postal
+// codes, coordinates, cart product ids), so it is never logged.
+const withoutQuery = (url: string) => {
+  const end = url.search(/[?#]/)
+
+  return end === -1 ? url : url.slice(0, end)
+}
 
 export const redactHeaders = (
   headers?: HeadersInit
@@ -75,7 +90,7 @@ export const fetchAPI = async (
   // it can carry personal data (e.g. the newsletter email and name).
   console.error(
     // Only the URL: a `Request` instance could carry unredacted headers.
-    typeof info === 'string' ? info : info.url,
+    options?.logUrl ?? withoutQuery(typeof info === 'string' ? info : info.url),
     init && {
       ...init,
       headers: redactHeaders(init.headers),

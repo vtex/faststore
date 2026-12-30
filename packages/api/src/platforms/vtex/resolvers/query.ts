@@ -19,6 +19,7 @@ import type {
   StoreContract,
   UserOrderFromList,
 } from '../../../__generated__/schema'
+import { summarizeError } from '../../../observability/telemetry'
 import { recommendations } from './recommendations'
 import {
   BadRequestError,
@@ -968,9 +969,12 @@ export const Query = {
         try {
           contract = await commerce.masterData.getContractById({ contractId })
         } catch (err) {
+          // Only the failure kind: the message of a client error is the
+          // Master Data response body, and the contract id identifies the
+          // shopper's company.
           console.error(
-            `Error while getting contract data for contract ID (${contractId}).`,
-            err
+            'Error while getting contract data.',
+            summarizeError(err)
           )
         }
 

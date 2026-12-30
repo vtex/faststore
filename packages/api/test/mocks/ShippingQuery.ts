@@ -100,7 +100,11 @@ export const addressFetch = {
   init: {
     headers: { 'content-type': 'application/json', 'X-FORWARDED-HOST': '' },
   },
-  options: { storeCookies: expect.any(Function) },
+  options: {
+    storeCookies: expect.any(Function),
+    logUrl:
+      'https://storeframework.vtexcommercestable.com.br/api/checkout/pub/postal-code/[redacted]/[redacted]',
+  },
   result: {
     address: {
       postalCode: '32808',
