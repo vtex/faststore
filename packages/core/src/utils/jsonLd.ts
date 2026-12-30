@@ -19,3 +19,37 @@ export function serializeJsonLd(data: Record<string, unknown>) {
     (char) => UNSAFE_CHARACTERS[char]
   )
 }
+
+/**
+ * Tells whether a CMS value holds any content: a non-blank string, or an
+ * array or object with at least one such value. The CMS keeps objects whose
+ * fields were all cleared (e.g. `{}` or `{ name: '' }`), so checking the
+ * object alone isn't enough to decide whether to emit structured data.
+ */
+export function hasJsonLdValue(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return value.trim() !== ''
+  }
+
+  if (Array.isArray(value)) {
+    return value.some(hasJsonLdValue)
+  }
+
+  if (value && typeof value === 'object') {
+    return Object.values(value).some(hasJsonLdValue)
+  }
+
+  return value !== null && value !== undefined
+}
+
+/**
+ * Keeps only the entries that hold content, as defined by `hasJsonLdValue`,
+ * so blank CMS values don't end up in the structured data.
+ */
+export function pickJsonLdValues<T extends Record<string, unknown>>(
+  values: T
+): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => hasJsonLdValue(value))
+  ) as Partial<T>
+}

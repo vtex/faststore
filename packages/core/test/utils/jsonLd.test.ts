@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { serializeJsonLd } from '../../src/utils/jsonLd'
+import {
+  hasJsonLdValue,
+  pickJsonLdValues,
+  serializeJsonLd,
+} from '../../src/utils/jsonLd'
 
 describe('serializeJsonLd', () => {
   it('serializes plain data as JSON', () => {
@@ -24,5 +28,45 @@ describe('serializeJsonLd', () => {
     expect(output).not.toContain('&')
     expect(output).not.toContain('\u2028')
     expect(JSON.parse(output)).toEqual({ name })
+  })
+})
+
+describe('hasJsonLdValue', () => {
+  it.each([
+    undefined,
+    null,
+    '',
+    '   ',
+    [],
+    [''],
+    {},
+    { name: '', address: { streetAddress: ' ' }, sameAs: [] },
+  ])('is false for %j', (value) => {
+    expect(hasJsonLdValue(value)).toBe(false)
+  })
+
+  it.each([
+    'Store',
+    ['https://a.b/'],
+    { name: 'Store' },
+    { address: { addressCountry: 'BR' } },
+    { foundingYear: 0 },
+  ])('is true for %j', (value) => {
+    expect(hasJsonLdValue(value)).toBe(true)
+  })
+})
+
+describe('pickJsonLdValues', () => {
+  it('keeps only the entries with content', () => {
+    expect(
+      pickJsonLdValues({
+        name: 'Store',
+        url: ' ',
+        email: undefined,
+        sameAs: [''],
+        address: { addressCountry: 'BR' },
+        image: {},
+      })
+    ).toEqual({ name: 'Store', address: { addressCountry: 'BR' } })
   })
 })

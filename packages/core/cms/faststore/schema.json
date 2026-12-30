@@ -489,17 +489,14 @@
             "organization": {
               "title": "Organization",
               "type": "object",
-              "required": ["name", "url"],
               "properties": {
                 "name": {
                   "title": "Organization name",
-                  "type": "string",
-                  "default": "VTEX"
+                  "type": "string"
                 },
                 "legalName": {
                   "title": "Organization legal name",
-                  "type": "string",
-                  "default": "VTEX Commerce"
+                  "type": "string"
                 },
                 "id": {
                   "title": "Organization ID",
@@ -508,8 +505,7 @@
                 },
                 "url": {
                   "title": "Organization URL",
-                  "type": "string",
-                  "default": "https://vtex.com"
+                  "type": "string"
                 },
                 "sameAs": {
                   "title": "Organization URLs",

@@ -6,14 +6,20 @@ import { render } from '@testing-library/react'
 import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { nextSeo } = vi.hoisted(() => ({ nextSeo: vi.fn() }))
+const { nextSeo, organizationJsonLd } = vi.hoisted(() => ({
+  nextSeo: vi.fn(),
+  organizationJsonLd: vi.fn(),
+}))
 
 vi.mock('next-seo', () => ({
   NextSeo: (props: unknown) => {
     nextSeo(props)
     return null
   },
-  OrganizationJsonLd: () => null,
+  OrganizationJsonLd: (props: unknown) => {
+    organizationJsonLd(props)
+    return null
+  },
 }))
 
 vi.mock('next/head', () => ({
@@ -85,6 +91,7 @@ const getWebSiteJsonLd = (container: HTMLElement) => {
 describe('Home page SEO', () => {
   beforeEach(() => {
     nextSeo.mockClear()
+    organizationJsonLd.mockClear()
   })
 
   it('falls back to the store defaults when CMS SEO fields are empty', () => {
@@ -148,5 +155,87 @@ describe('Home page SEO', () => {
         publisher: { '@id': 'https://store.example/#org' },
       })
     )
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['an empty object', {}],
+    [
+      'only cleared fields',
+      {
+        name: '',
+        url: ' ',
+        sameAs: [''],
+        image: { url: '' },
+        address: { streetAddress: '' },
+      },
+    ],
+    ['only filled with fields it does not render', { foundingDate: '1880' }],
+    [
+      'only filled with image fields it does not render',
+      { image: { foo: 'x' } },
+    ],
+  ])('skips Organization structured data when it is %s', (_, organization) => {
+    renderHome({ organization })
+
+    expect(organizationJsonLd).not.toHaveBeenCalled()
+  })
+
+  it('renders Organization structured data with only the filled fields', () => {
+    renderHome({
+      organization: {
+        id: '#org',
+        name: 'Store',
+        url: '',
+        image: {},
+        address: { addressCountry: 'BR', postalCode: '' },
+      },
+    })
+
+    expect(organizationJsonLd).toHaveBeenCalledWith({
+      type: 'Organization',
+      id: '#org',
+      name: 'Store',
+      address: { addressCountry: 'BR' },
+    })
+  })
+
+  it('leaves out blank values when other fields are filled', () => {
+    renderHome({
+      organization: {
+        name: 'Store',
+        url: ' ',
+        sameAs: ['', 'https://social.example/store'],
+        address: { addressCountry: 'BR', postalCode: ' ' },
+      },
+    })
+
+    expect(organizationJsonLd).toHaveBeenCalledWith({
+      type: 'Organization',
+      name: 'Store',
+      sameAs: ['https://social.example/store'],
+      address: { addressCountry: 'BR' },
+    })
+  })
+
+  it('renders the image as a typed ImageObject with its filled fields', () => {
+    renderHome({
+      organization: {
+        image: {
+          id: '#logo',
+          url: 'https://store.example/logo.png',
+          caption: '',
+        },
+      },
+    })
+
+    expect(organizationJsonLd).toHaveBeenCalledWith({
+      type: 'Organization',
+      image: {
+        '@type': 'ImageObject',
+        '@id': '#logo',
+        url: 'https://store.example/logo.png',
+      },
+    })
   })
 })
