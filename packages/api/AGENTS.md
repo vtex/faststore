@@ -15,8 +15,8 @@
 
 ## Key Directories
 
-- `src/typeDefs/` — `.graphql` files (type definitions, queries, mutations)
 - `src/platforms/vtex/` — VTEX platform integration (most platform-specific code lives here)
+- `src/platforms/vtex/typeDefs/` — `.graphql` SDL for the whole FastStore schema (types, queries, mutations), exported as `platformTypeDefs`
 - `src/directives/` — GraphQL directives (auth, caching)
 - `src/observability/` — observability hooks
 - `src/__generated__/` — generated GraphQL schema and types (DO NOT edit)
@@ -40,14 +40,36 @@
 
 ### Workflow
 
-1. Edit `.graphql` type definitions in `src/typeDefs/`.
-2. Run `pnpm generate:schema` (in this package) to regenerate the schema.
-3. Run `pnpm generate:codegen` (in `@faststore/core`) to regenerate consumer types.
-4. Check `@generated/` and `src/__generated__/` for new types — do not commit raw query strings without running these steps.
+1. Edit the `.graphql` files in `src/platforms/vtex/typeDefs/` (and the matching resolvers in `src/platforms/vtex/resolvers/`).
+2. From the repository root, regenerate everything:
+
+   ```bash
+   pnpm turbo run generate --filter=@faststore/core
+   ```
+
+   Turbo runs `@faststore/api#generate`, builds the upstream packages (`@faststore/api` and its dependencies, then `@faststore/cli`), and finally runs `@faststore/core#generate`.
+
+3. Check `src/__generated__/schema.ts` (this package) and `packages/core/@generated/` for the new types. Commit the regenerated files together with the `.graphql` change; do not commit new query strings without running this step.
+
+What each `generate` script does:
+
+- `@faststore/api`: `graphql-codegen --config codegen.yml`. Reads `src/**/*.graphql` and writes `src/__generated__/schema.ts`.
+- `@faststore/core`: `gen-types` + `cache-graphql`, both through `@faststore/cli` (`node ../cli/bin/run ...`). `gen-types` merges `platformTypeDefs` with store extensions into `@generated/schema.graphql`, then runs GraphQL Codegen (client preset, config inline in `packages/cli/src/utils/generate-types.ts`) over `src/**/*.{ts,tsx}` into `@generated/`, including `persisted-documents.json` (operation hash to document). `cache-graphql` reads that file and writes the names of the cacheable queries to `@generated/cached-operations.json`; core sends those operations as `GET` and everything else as `POST` (`src/sdk/graphql/request.ts`). The CLI loads `platformTypeDefs` from the **built** `@faststore/api` (`dist/`), so rebuild `@faststore/api` after any SDL change, or core keeps generating from the old schema.
+
+Manual alternative, when you want to run each step yourself:
+
+```bash
+# from the repository root; each step runs only if the previous one succeeded
+(cd packages/api && pnpm generate) &&
+  pnpm turbo run build --filter=@faststore/cli... &&
+  (cd packages/core && pnpm generate)
+```
+
+Step 1 regenerates the api schema types, step 2 builds `@faststore/api` (and its deps) and `@faststore/cli`, and step 3 regenerates the core types and the persisted query files. Don't run step 3 after a failed step: it would succeed against the old `@faststore/api` build and look like the new schema was generated.
 
 ### Persisted documents
 
-Query IDs are cached by `@faststore/cli`. The CLI MUST be built before `@faststore/api`'s `generate` step runs (enforced by `turbo.json`).
+`gen-types` writes the persisted documents and `cache-graphql` derives the list of cacheable queries from them, both through `@faststore/cli` as part of `@faststore/core`'s `generate`. The CLI MUST be built before `@faststore/core`'s `generate` step runs (enforced by `turbo.json`: `@faststore/core#generate` depends on `@faststore/cli#build`).
 
 ## Build Pipeline
 

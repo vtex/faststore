@@ -386,11 +386,11 @@ pnpm lhci
 
 **Business logic:** Hooks → `packages/sdk/src/`. Core SDK → `packages/core/src/sdk/`. Utilities → `packages/core/src/utils/`.
 
-**API / GraphQL:** Type definitions → `packages/api/src/typeDefs/`. Platform integration → `packages/api/src/platforms/vtex/`. Directives → `packages/api/src/directives/`. Generated types → `@generated/` or `__generated__/`.
+**API / GraphQL:** FastStore schema (SDL) → `packages/api/src/platforms/vtex/typeDefs/`. Native resolvers → `packages/api/src/platforms/vtex/resolvers/`. Store schema extensions → `src/graphql/{vtex,thirdParty}/typeDefs/` and `src/graphql/{vtex,thirdParty}/resolvers/` in the store (`@faststore/cli` merges the typeDefs during `generate` and copies the store's `src/` into `.faststore/src/customizations/src/`, the store's copy of core; in this repo `packages/core/src/customizations/src/` only holds empty placeholder resolvers). Platform integration → `packages/api/src/platforms/vtex/`. Directives → `packages/api/src/directives/`. Generated types → `@generated/` or `__generated__/`.
 
 **Styles:** UI styles → `packages/ui/src/components/`. Global → `packages/ui/src/styles/`. Core → `packages/core/src/styles/`. Component styles → `ComponentName.scss` next to `ComponentName.tsx`.
 
-**Configuration:** CMS → `packages/core/cms/faststore/sections.json`. Next.js → `packages/core/next.config.js`. Discovery → `packages/core/discovery.config.default.js`. GraphQL codegen → `packages/core/codegen.ts` or `packages/api/codegen.yml`.
+**Configuration:** CMS → `packages/core/cms/faststore/sections.json`. Next.js → `packages/core/next.config.js`. Discovery → `packages/core/discovery.config.default.js`. GraphQL codegen → `packages/api/codegen.yml` (reads `src/**/*.graphql`, writes `src/__generated__/schema.ts`). Core types in `packages/core/@generated/` come from `@faststore/cli` `generate-types`, which uses its own inline codegen config (`packages/cli/src/utils/generate-types.ts`); `packages/core/codegen.ts` is not read by any `generate` script. Regenerate both with `pnpm turbo run generate --filter=@faststore/core` (see [`packages/api/AGENTS.md`](packages/api/AGENTS.md#workflow)).
 
 ## Common Tasks
 
