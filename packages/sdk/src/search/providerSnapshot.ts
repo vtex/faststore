@@ -1,4 +1,3 @@
-import type { MutableRefObject } from 'react'
 import { createContext } from 'react'
 
 import type { State } from '../types'
@@ -14,10 +13,8 @@ import type { State } from '../types'
 export type ProviderSnapshot = {
   state: Partial<State>
   itemsPerPage?: number
-  /** Content key of `state` and `itemsPerPage`. */
-  key: string
-  /** Key of the props that the global store has already applied. */
-  appliedKey: MutableRefObject<string | null>
+  /** Whether the global store has already applied these props. */
+  applied: { current: boolean }
 }
 
 export const ProviderSnapshotContext = createContext<ProviderSnapshot | null>(

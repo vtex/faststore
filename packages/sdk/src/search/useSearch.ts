@@ -26,10 +26,7 @@ const select = (
   provider: ProviderSnapshot | null,
   isServerSnapshot = false
 ): UseSearchState => {
-  if (
-    !provider ||
-    (!isServerSnapshot && provider.appliedKey.current === provider.key)
-  ) {
+  if (!provider || (!isServerSnapshot && provider.applied.current)) {
     return store
   }
 
@@ -39,7 +36,10 @@ const select = (
     ...store,
     state,
     itemsPerPage: provider.itemsPerPage || store.itemsPerPage,
-    serializedState: () => format(state),
+    // This object outlives the sync (see `isSameSnapshot`), so it must read the
+    // live store from then on.
+    serializedState: () =>
+      provider.applied.current ? store.serializedState() : format(state),
   }
 }
 

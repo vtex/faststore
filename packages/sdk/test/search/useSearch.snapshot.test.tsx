@@ -152,6 +152,52 @@ describe('useSearch inside a SearchProvider', () => {
     expect(useSearchState.getState().state.base).toBe('/kitchen')
   })
 
+  test('a new navigation to an equivalent URL resets the filters the shopper changed', () => {
+    // e.g. searching the same term again from the header after filtering
+    const { rerender } = render(
+      <SearchProvider {...providerProps}>
+        <span />
+      </SearchProvider>
+    )
+
+    act(() => {
+      useSearchState.getState().setState({
+        selectedFacets: [...facets, { key: 'brand', value: 'acme' }],
+      })
+    })
+
+    // Same content, but a new `selectedFacets` array: a new URL parse.
+    rerender(
+      <SearchProvider {...providerProps} selectedFacets={[...facets]}>
+        <span />
+      </SearchProvider>
+    )
+
+    expect(useSearchState.getState().state.selectedFacets).toEqual(facets)
+  })
+
+  test('serializedState reads the live store after a setState in the same handler', () => {
+    let search: ReturnType<typeof useSearch> | undefined
+
+    function Capture() {
+      search = useSearch()
+      return null
+    }
+
+    render(
+      <SearchProvider {...providerProps}>
+        <Capture />
+      </SearchProvider>
+    )
+
+    act(() => {
+      search?.setState({ sort: 'name_asc' })
+      expect(search?.serializedState().searchParams.get('sort')).toBe(
+        'name_asc'
+      )
+    })
+  })
+
   test('calls onChange once, with the fully applied state, on mount', () => {
     const onChange = vi.fn()
 

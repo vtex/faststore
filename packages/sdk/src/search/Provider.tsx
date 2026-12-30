@@ -44,15 +44,16 @@ export const Provider = ({
   ...rest
 }: PropsWithChildren<Props>) => {
   const key = getProviderKey(rest, itemsPerPage)
-  const appliedKey = useRef<string | null>(null)
   const latestRest = useRef(rest)
   latestRest.current = rest
 
   const snapshot = useMemo<ProviderSnapshot>(
-    () => ({ state: rest, itemsPerPage, key, appliedKey }),
-    // `rest` is a new object on every render; `key` tracks its content.
+    () => ({ state: rest, itemsPerPage, applied: { current: false } }),
+    // `rest` is a new object on every render; `key` tracks its content. A new
+    // `selectedFacets` reference means a new navigation, even to an equivalent
+    // URL, and must reset the filters the shopper changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key]
+    [key, rest.selectedFacets]
   )
 
   useIsomorphicLayoutEffect(() => {
@@ -64,6 +65,9 @@ export const Provider = ({
   // Apply the props to the global store in a single update, so subscribers
   // (and `onChange`) never see a partially applied state.
   useIsomorphicLayoutEffect(() => {
+    // Layout effects run again when a Suspense boundary above is revealed.
+    if (snapshot.applied.current) return
+
     const current = useSearchState.getState()
     const nextState = { ...current.state, ...latestRest.current }
     const nextItemsPerPage =
@@ -79,8 +83,8 @@ export const Provider = ({
       })
     }
 
-    appliedKey.current = key
-  }, [key])
+    snapshot.applied.current = true
+  }, [snapshot])
 
   // Stable, content-based key for the search "content" (term/sort/facets).
   // `parseSearchState` produces a new `selectedFacets` array on every URL parse
