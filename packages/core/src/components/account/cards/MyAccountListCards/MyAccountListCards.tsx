@@ -1,6 +1,5 @@
 import { useRouter } from 'next/router'
-import type { KeyboardEvent, Ref } from 'react'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import {
   Button,
@@ -12,6 +11,8 @@ import {
 } from '@faststore/ui'
 
 import AccountHeader from '../../components/Header'
+import Tabs from '../../components/Tabs'
+import type { TabsItem } from '../../components/Tabs'
 import type { MyAccountListCardsSectionLabels } from './myAccountListCardsLabels'
 import { resolveMyAccountListCardsLabels } from './myAccountListCardsLabels'
 import styles from './styles.module.scss'
@@ -102,10 +103,7 @@ type TabsHeaderProps = {
   isShared: boolean
   hasOrgAssociation: boolean
   labels: Required<MyAccountListCardsSectionLabels>
-  personalTabRef: Ref<HTMLButtonElement>
-  sharedTabRef: Ref<HTMLButtonElement>
   onTabChange: (tab: CardsTabVariant) => void
-  onTabKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void
 }
 
 // Extracted so the tab-vs-shared-only branching doesn't add to the main
@@ -115,10 +113,7 @@ function TabsHeader({
   isShared,
   hasOrgAssociation,
   labels,
-  personalTabRef,
-  sharedTabRef,
   onTabChange,
-  onTabKeyDown,
 }: Readonly<TabsHeaderProps>) {
   if (sharedOnly) {
     return (
@@ -134,42 +129,26 @@ function TabsHeader({
     )
   }
 
+  const items: TabsItem[] = [
+    { id: PERSONAL_TAB_ID, label: labels.personalTabLabel, panelId: PANEL_ID },
+  ]
+
+  if (hasOrgAssociation) {
+    items.push({
+      id: SHARED_TAB_ID,
+      label: labels.sharedTabLabel,
+      panelId: PANEL_ID,
+    })
+  }
+
   return (
-    <div data-fs-list-cards-tabs-row>
-      <div data-fs-list-cards-tabs role="tablist">
-        <button
-          ref={personalTabRef}
-          id={PERSONAL_TAB_ID}
-          type="button"
-          role="tab"
-          aria-selected={!isShared}
-          aria-controls={PANEL_ID}
-          tabIndex={isShared ? -1 : 0}
-          data-fs-list-cards-tab
-          data-fs-list-cards-tab-active={!isShared}
-          onClick={() => onTabChange('personal')}
-          onKeyDown={onTabKeyDown}
-        >
-          {labels.personalTabLabel}
-        </button>
-        {hasOrgAssociation && (
-          <button
-            ref={sharedTabRef}
-            id={SHARED_TAB_ID}
-            type="button"
-            role="tab"
-            aria-selected={isShared}
-            aria-controls={PANEL_ID}
-            tabIndex={isShared ? 0 : -1}
-            data-fs-list-cards-tab
-            data-fs-list-cards-tab-active={isShared}
-            onClick={() => onTabChange('shared')}
-            onKeyDown={onTabKeyDown}
-          >
-            {labels.sharedTabLabel}
-          </button>
-        )}
-      </div>
+    <Tabs
+      items={items}
+      selectedId={isShared ? SHARED_TAB_ID : PERSONAL_TAB_ID}
+      onSelect={(id) =>
+        onTabChange(id === SHARED_TAB_ID ? 'shared' : 'personal')
+      }
+    >
       {isShared && hasOrgAssociation && (
         <Tooltip
           content={labels.sharedCardsTooltipLabel}
@@ -178,7 +157,7 @@ function TabsHeader({
           <Icon name="Info" width={24} height={24} />
         </Tooltip>
       )}
-    </div>
+    </Tabs>
   )
 }
 
@@ -293,8 +272,6 @@ export default function MyAccountListCards({
   )
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const personalTabRef = useRef<HTMLButtonElement>(null)
-  const sharedTabRef = useRef<HTMLButtonElement>(null)
 
   const isShared = activeTab === 'shared'
   // A tab shows the error state when the whole page failed or its own query did.
@@ -324,19 +301,6 @@ export default function MyAccountListCards({
     setPage(1)
   }
 
-  // Arrow-key navigation between tabs, per the WAI-ARIA tabs pattern. Only
-  // meaningful when both tabs are rendered (hasOrgAssociation); a single tab
-  // has nothing to move to.
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!hasOrgAssociation) return
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-
-    event.preventDefault()
-    const nextTab: CardsTabVariant = isShared ? 'personal' : 'shared'
-    handleTabChange(nextTab)
-    ;(nextTab === 'personal' ? personalTabRef : sharedTabRef).current?.focus()
-  }
-
   const noCardsLabel = isShared
     ? labels.noSharedCardsLabel
     : labels.noPersonalCardsLabel
@@ -352,10 +316,7 @@ export default function MyAccountListCards({
         isShared={isShared}
         hasOrgAssociation={hasOrgAssociation}
         labels={labels}
-        personalTabRef={personalTabRef}
-        sharedTabRef={sharedTabRef}
         onTabChange={handleTabChange}
-        onTabKeyDown={handleTabKeyDown}
       />
 
       <div

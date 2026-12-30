@@ -357,6 +357,46 @@ describe('VTEX Commerce', () => {
     })
   })
 
+  describe('licenseManager', () => {
+    describe('isResourceGranted', () => {
+      it('keeps the user id out of the failure log URL and sets no deadline by default', async () => {
+        fetchAPIMocked.mockResolvedValueOnce(true)
+
+        const { commerce } = clients.getClients(apiOptions, context)
+        const result = await commerce.licenseManager.isResourceGranted({
+          userId: 'user-42',
+          resourceKey: 'UseAdHocCard',
+        })
+
+        expect(result).toBe(true)
+        const [url, init, options] = fetchAPIMocked.mock.calls[0]
+        expect(url).toContain(
+          '/api/license-manager/storefront/bff/users/user-42/resources/UseAdHocCard/granted'
+        )
+        expect(init.signal).toBeUndefined()
+        expect(options.logUrl).toContain(
+          '/users/[redacted]/resources/UseAdHocCard/granted'
+        )
+        expect(options.logUrl).not.toContain('user-42')
+      })
+
+      it('sets a deadline when the caller passes timeoutMs', async () => {
+        fetchAPIMocked.mockResolvedValueOnce(true)
+
+        const { commerce } = clients.getClients(apiOptions, context)
+        await commerce.licenseManager.isResourceGranted({
+          userId: 'user-42',
+          resourceKey: 'ApproveOrders',
+          timeoutMs: 3000,
+        })
+
+        const [, init] = fetchAPIMocked.mock.calls[0]
+        expect(init.signal).toBeInstanceOf(AbortSignal)
+        expect(init.signal.aborted).toBe(false)
+      })
+    })
+  })
+
   describe('storeFront', () => {
     describe('attachedContracts', () => {
       it('requests the attached contracts with details=true', async () => {

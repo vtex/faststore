@@ -903,6 +903,13 @@ export type Query = {
    * outage never locks buyers out of their own cards.
    */
   hasAdHocCardAccess: Scalars['Boolean']['output'];
+  /**
+   * Whether the current user holds the `ApproveOrders` platform permission.
+   * Resolved by License Manager from the user's roles. Fails closed (`false`)
+   * when there is no user, the permission service fails, or the answer is not
+   * a boolean. Failures are logged; a plain denial is not.
+   */
+  hasApproveOrdersAccess: Scalars['Boolean']['output'];
   /** Returns whether the current authenticated user belongs to a B2B organization unit. */
   isOrganizationMember: Scalars['Boolean']['output'];
   /**
@@ -2332,6 +2339,7 @@ export type UserOrderFromList = {
   origin: Maybe<Scalars['String']['output']>;
   paymentApprovedDate: Maybe<Scalars['String']['output']>;
   paymentNames: Maybe<Scalars['String']['output']>;
+  purchaseAgentUnits: Maybe<Array<Maybe<Scalars['String']['output']>>>;
   readyForHandlingDate: Maybe<Scalars['String']['output']>;
   salesChannel: Maybe<Scalars['String']['output']>;
   sequence: Maybe<Scalars['String']['output']>;
@@ -2356,6 +2364,8 @@ export type UserOrderFromListMinimal = {
   customFields: Maybe<Array<Maybe<UserOrderFromListCustomFields>>>;
   items: Maybe<Array<Maybe<UserOrderItemsSummarized>>>;
   orderId: Maybe<Scalars['String']['output']>;
+  /** Org unit the order belongs to. Null when OMS returns no unit. */
+  orgUnit: Maybe<UserOrderOrgUnit>;
   status: Maybe<Scalars['String']['output']>;
   statusDescription: Maybe<Scalars['String']['output']>;
   totalValue: Maybe<Scalars['Float']['output']>;
@@ -2524,6 +2534,13 @@ export type UserOrderOfferings = {
   name: Maybe<Scalars['String']['output']>;
   price: Maybe<Scalars['Float']['output']>;
   type: Maybe<Scalars['String']['output']>;
+};
+
+export type UserOrderOrgUnit = {
+  /** Org unit id of the order's purchase agent. */
+  id: Maybe<Scalars['String']['output']>;
+  /** Org unit name. Null until OMS returns it on the listing. */
+  name: Maybe<Scalars['String']['output']>;
 };
 
 export type UserOrderPackage = {
@@ -2892,7 +2909,17 @@ export type ServerListOrdersQueryQueryVariables = Exact<{
 }>;
 
 
-export type ServerListOrdersQueryQuery = { listUserOrders: { list: Array<{ orderId: string | null, creationDate: string | null, clientName: string | null, totalValue: number | null, status: string | null, statusDescription: string | null, ShippingEstimatedDate: string | null, currencyCode: string | null, items: Array<{ seller: string | null, quantity: number | null, description: string | null, ean: string | null, refId: string | null, id: string | null, productId: string | null, sellingPrice: number | null, price: number | null } | null> | null, customFields: Array<{ type: string | null, value: Array<string | null> | null } | null> | null } | null> | null, paging: { total: number | null, pages: number | null, currentPage: number | null, perPage: number | null } | null } | null, accountProfile: { name: string | null } };
+export type ServerListOrdersQueryQuery = { listUserOrders: { list: Array<{ orderId: string | null, creationDate: string | null, clientName: string | null, totalValue: number | null, status: string | null, statusDescription: string | null, ShippingEstimatedDate: string | null, currencyCode: string | null, items: Array<{ seller: string | null, quantity: number | null, description: string | null, ean: string | null, refId: string | null, id: string | null, productId: string | null, sellingPrice: number | null, price: number | null } | null> | null, customFields: Array<{ type: string | null, value: Array<string | null> | null } | null> | null, orgUnit: { id: string | null, name: string | null } | null } | null> | null, paging: { total: number | null, pages: number | null, currentPage: number | null, perPage: number | null } | null } | null, accountProfile: { name: string | null } };
+
+export type ServerApproveOrdersAccessQueryQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ServerApproveOrdersAccessQueryQuery = { hasApproveOrdersAccess: boolean };
+
+export type ServerPendingApprovalsCountQueryQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ServerPendingApprovalsCountQueryQuery = { listUserOrders: { paging: { total: number | null } | null } | null };
 
 export type ServerProfileQueryQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -3668,7 +3695,9 @@ export const ServerCollectionPageQueryDocument = {"__meta__":{"operationName":"S
 export const ServerProductQueryDocument = {"__meta__":{"operationName":"ServerProductQuery","operationHash":"13fc9efa8628b91971e3a8aa985e6cdbed70adae"}} as unknown as TypedDocumentString<ServerProductQueryQuery, ServerProductQueryQueryVariables>;
 export const ServerListCardsQueryDocument = {"__meta__":{"operationName":"ServerListCardsQuery","operationHash":"ec3824debec97f258d794b2c51b22324346aa2b8"}} as unknown as TypedDocumentString<ServerListCardsQueryQuery, ServerListCardsQueryQueryVariables>;
 export const ServerOrderDetailsQueryDocument = {"__meta__":{"operationName":"ServerOrderDetailsQuery","operationHash":"bdf677bbccce12186a5ef15aebdce46585a99782"}} as unknown as TypedDocumentString<ServerOrderDetailsQueryQuery, ServerOrderDetailsQueryQueryVariables>;
-export const ServerListOrdersQueryDocument = {"__meta__":{"operationName":"ServerListOrdersQuery","operationHash":"70d06de1da9c11f10ebde31b66fd74eccd456af5"}} as unknown as TypedDocumentString<ServerListOrdersQueryQuery, ServerListOrdersQueryQueryVariables>;
+export const ServerListOrdersQueryDocument = {"__meta__":{"operationName":"ServerListOrdersQuery","operationHash":"01f93fd1381566ffc40b96725020dc163522191d"}} as unknown as TypedDocumentString<ServerListOrdersQueryQuery, ServerListOrdersQueryQueryVariables>;
+export const ServerApproveOrdersAccessQueryDocument = {"__meta__":{"operationName":"ServerApproveOrdersAccessQuery","operationHash":"f2edbb4211109ae8f5b7c126d36c777209fd5d39"}} as unknown as TypedDocumentString<ServerApproveOrdersAccessQueryQuery, ServerApproveOrdersAccessQueryQueryVariables>;
+export const ServerPendingApprovalsCountQueryDocument = {"__meta__":{"operationName":"ServerPendingApprovalsCountQuery","operationHash":"19c6b2ffa954619ab327be35dcac03fc2d25007a"}} as unknown as TypedDocumentString<ServerPendingApprovalsCountQueryQuery, ServerPendingApprovalsCountQueryQueryVariables>;
 export const ServerProfileQueryDocument = {"__meta__":{"operationName":"ServerProfileQuery","operationHash":"672fe0f00b7b710b63fc6573c0a6b2ec54812b8f"}} as unknown as TypedDocumentString<ServerProfileQueryQuery, ServerProfileQueryQueryVariables>;
 export const ServerListQuotesQueryDocument = {"__meta__":{"operationName":"ServerListQuotesQuery","operationHash":"cce44921361a629c793364adb43319601cc0aa33"}} as unknown as TypedDocumentString<ServerListQuotesQueryQuery, ServerListQuotesQueryQueryVariables>;
 export const ServerQuotesOrganizationMemberQueryDocument = {"__meta__":{"operationName":"ServerQuotesOrganizationMemberQuery","operationHash":"9ba9119f2a361c83af8ecc703cb28f915df10ac8"}} as unknown as TypedDocumentString<ServerQuotesOrganizationMemberQueryQuery, ServerQuotesOrganizationMemberQueryQueryVariables>;

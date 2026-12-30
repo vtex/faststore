@@ -110,7 +110,8 @@
     "is-ci": "^3.0.0",
     "jsdom": "^27.4.0",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "vitest-axe": "catalog:"
   },
   "peerDependencies": {
     "graphql": "catalog:",

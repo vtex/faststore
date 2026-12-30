@@ -50,7 +50,7 @@
     "vite": "catalog:",
     "vite-plugin-dts": "catalog:",
     "vitest": "catalog:",
-    "vitest-axe": "^0.1.0"
+    "vitest-axe": "catalog:"
   },
   "engines": {
     "node": ">=20"

@@ -15,7 +15,11 @@ describe('getB2BSessionClaims', () => {
       account: ACCOUNT,
     })
 
-    expect(result).toEqual({ hasOrgAssociation: true, hasCustomerId: true })
+    expect(result).toEqual({
+      hasOrgAssociation: true,
+      hasCustomerId: true,
+      unitId: 'unit-1',
+    })
   })
 
   it('returns false claims when the token has neither unitId nor customerId', () => {
@@ -26,13 +30,21 @@ describe('getB2BSessionClaims', () => {
       account: ACCOUNT,
     })
 
-    expect(result).toEqual({ hasOrgAssociation: false, hasCustomerId: false })
+    expect(result).toEqual({
+      hasOrgAssociation: false,
+      hasCustomerId: false,
+      unitId: null,
+    })
   })
 
   it('returns false claims (not a throw) when there is no auth cookie at all', () => {
     const result = getB2BSessionClaims({ headers: {}, account: ACCOUNT })
 
-    expect(result).toEqual({ hasOrgAssociation: false, hasCustomerId: false })
+    expect(result).toEqual({
+      hasOrgAssociation: false,
+      hasCustomerId: false,
+      unitId: null,
+    })
   })
 
   it('does not throw when the auth cookie is malformed', () => {
@@ -43,6 +55,10 @@ describe('getB2BSessionClaims', () => {
       account: ACCOUNT,
     })
 
-    expect(result).toEqual({ hasOrgAssociation: false, hasCustomerId: false })
+    expect(result).toEqual({
+      hasOrgAssociation: false,
+      hasCustomerId: false,
+      unitId: null,
+    })
   })
 })

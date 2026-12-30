@@ -56,11 +56,6 @@
       "title": "Delivery By Label",
       "default": "Delivery by"
     },
-    "pendingApprovalLabel": {
-      "type": "string",
-      "title": "Pending Approval Label",
-      "default": "Pending my approval"
-    },
     "statusFilterLabel": {
       "type": "string",
       "title": "Status Filter Label",
@@ -110,6 +105,36 @@
       "type": "string",
       "title": "Invalid Date Range Label",
       "default": "Invalid date range"
+    },
+    "allOrdersLabel": {
+      "type": "string",
+      "title": "All Orders Tab Label",
+      "default": "All orders"
+    },
+    "assignedToMeLabel": {
+      "type": "string",
+      "title": "Assigned To Me Tab Label",
+      "default": "Assigned to me"
+    },
+    "orgUnitLabel": {
+      "type": "string",
+      "title": "Org Unit Label",
+      "default": "Org unit"
+    },
+    "assignedToMeEmptyTitle": {
+      "type": "string",
+      "title": "Assigned To Me Empty State Title",
+      "default": "No orders are waiting for your approval"
+    },
+    "assignedToMeErrorMessage": {
+      "type": "string",
+      "title": "Assigned To Me Error Message",
+      "default": "We couldn't load the orders waiting for your approval."
+    },
+    "retryLabel": {
+      "type": "string",
+      "title": "Retry Button Label",
+      "default": "Try again"
     },
     "orderPlacedStatus": {
       "type": "string",

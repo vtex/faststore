@@ -2,40 +2,11 @@
 
 .page {
   @include meta.load-css("~@faststore/ui/src/components/organisms/EmptyState/styles.scss");
+  @include meta.load-css("../../components/Tabs/styles.scss");
 
   display: flex;
   flex-direction: column;
   gap: var(--fs-spacing-4, 1.5rem);
-
-  [data-fs-list-cards-tabs-row] {
-    display: flex;
-    gap: var(--fs-spacing-0-5, 0.25rem);
-    align-items: center;
-    border-bottom: 1px solid var(--fs-border-color, #d9d9d9);
-  }
-
-  [data-fs-list-cards-tabs] {
-    display: flex;
-    gap: var(--fs-spacing-4, 1.5rem);
-  }
-
-  [data-fs-list-cards-tab] {
-    display: inline-flex;
-    gap: var(--fs-spacing-0-5, 0.25rem);
-    align-items: center;
-    padding: var(--fs-spacing-1, 0.5rem) 0;
-    font: inherit;
-    color: var(--fs-text-secondary, #6f6f6f);
-    cursor: pointer;
-    background: none;
-    border: none;
-  }
-
-  [data-fs-list-cards-tab-active="true"] {
-    font-weight: 600;
-    color: var(--fs-text-link, #0632c1);
-    border-bottom: 2px solid var(--fs-text-link, #0632c1);
-  }
 
   // Shared-only rendering (spec my-account-cards-gating-plan): no tab bar to
   // switch between, just a heading-style label + info tooltip above the grid.

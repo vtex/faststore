@@ -19,6 +19,7 @@ import type {
   StoreContract,
   UserOrderFromList,
 } from '../../../__generated__/schema'
+import { OTELLogger } from '../../../observability/telemetry'
 import { recommendations } from './recommendations'
 import {
   BadRequestError,
@@ -47,7 +48,7 @@ import {
 } from '../utils/contract'
 import { assertProductInContractAssortment } from '../utils/contractAssortment'
 import { mutateChannelContext, mutateLocaleContext } from '../utils/contex'
-import { getAuthCookie, parseJwt } from '../utils/cookies'
+import { getAuthCookie, getUpdatedCookie, parseJwt } from '../utils/cookies'
 import { enhanceSku, type EnhancedSku } from '../utils/enhanceSku'
 import {
   findChannel,
@@ -102,6 +103,45 @@ const SLUG_MISMATCH_ERROR =
  * key the API answers for is `UseAdHocCard`.
  */
 const AD_HOC_CARD_RESOURCE_KEY = 'UseAdHocCard'
+
+/**
+ * License Manager resource key that lets a user approve orders. It decides
+ * whether My Account shows the orders waiting on the user's approval.
+ */
+const APPROVE_ORDERS_RESOURCE_KEY = 'ApproveOrders'
+
+/**
+ * Deadline for the `ApproveOrders` check. The orders page waits on it, and a
+ * timeout fails closed like any other failure.
+ */
+const APPROVE_ORDERS_TIMEOUT_MS = 3000
+
+/**
+ * Failure kinds `hasApproveOrdersAccess` may log. The log carries only one of
+ * these and the HTTP status: never the upstream message, which can echo
+ * response text, nor any cookie, token or user id.
+ */
+type ApproveOrdersAccessFailure = 'rejected' | 'non_boolean'
+
+const logApproveOrdersAccessFailure = (
+  kind: ApproveOrdersAccessFailure,
+  status?: number
+) => {
+  const message =
+    '[hasApproveOrdersAccess] License Manager check failed; denying access.'
+  const detail = status === undefined ? { kind } : { kind, status }
+
+  // Also to stdout: OpenTelemetry logs are dropped while telemetry is off.
+  console.warn(message, detail)
+  OTELLogger('warn', '%s %o', message, detail)
+}
+
+const getErrorStatus = (error: unknown): number | undefined => {
+  const status = (error as { extensions?: { status?: unknown } } | null)
+    ?.extensions?.status
+
+  return typeof status === 'number' ? status : undefined
+}
 
 const shouldFallbackToProductRoute = (error: unknown) =>
   isNotFoundError(error) ||
@@ -760,6 +800,9 @@ export const Query = {
         ShippingEstimatedDate: order.ShippingEstimatedDate,
         customFields: order.customFields,
         currencyCode: order.currencyCode,
+        orgUnit: order.purchaseAgentUnits?.[0]
+          ? { id: order.purchaseAgentUnits[0], name: null }
+          : null,
       })),
       paging: orders.paging,
     }
@@ -810,6 +853,49 @@ export const Query = {
       .catch(() => null)
 
     return typeof granted === 'boolean' ? granted : true
+  },
+  hasApproveOrdersAccess: async (
+    _: unknown,
+    __: unknown,
+    ctx: GraphqlContext
+  ) => {
+    const {
+      account,
+      clients: { commerce },
+    } = ctx
+
+    // Read the token from the merged cookie set (request plus storage
+    // updates), the same one VTEX ID validates and the License Manager call
+    // sends, so the lookup targets the user it authenticates as.
+    const jwt = parseJwt(getAuthCookie(getUpdatedCookie(ctx) ?? '', account))
+    const userId = jwt?.userId ?? ''
+
+    // Fails closed: without a user there is no one to grant the permission to.
+    if (!userId) {
+      return false
+    }
+
+    let granted: unknown
+
+    try {
+      granted = await commerce.licenseManager.isResourceGranted({
+        userId,
+        resourceKey: APPROVE_ORDERS_RESOURCE_KEY,
+        timeoutMs: APPROVE_ORDERS_TIMEOUT_MS,
+      })
+    } catch (error) {
+      logApproveOrdersAccessFailure('rejected', getErrorStatus(error))
+
+      return false
+    }
+
+    if (typeof granted !== 'boolean') {
+      logApproveOrdersAccessFailure('non_boolean')
+
+      return false
+    }
+
+    return granted
   },
   listUserQuotes: async (
     _: unknown,

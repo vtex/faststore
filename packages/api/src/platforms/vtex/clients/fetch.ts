@@ -12,6 +12,12 @@ const USER_AGENT = `${packageJson.name}@${packageJson.version}`
 
 interface FetchAPIOptions {
   storeCookies?: (headers: Headers) => void
+  /**
+   * URL printed in the failure log in place of the request URL. Pass one when
+   * the request URL carries an identifier that must stay out of the logs,
+   * such as a user id in the path.
+   */
+  logUrl?: string
 }
 
 // Headers that may carry credentials: store API keys (`X-VTEX-API-AppKey`,
@@ -75,7 +81,7 @@ export const fetchAPI = async (
   // it can carry personal data (e.g. the newsletter email and name).
   console.error(
     // Only the URL: a `Request` instance could carry unredacted headers.
-    typeof info === 'string' ? info : info.url,
+    options?.logUrl ?? (typeof info === 'string' ? info : info.url),
     init && {
       ...init,
       headers: redactHeaders(init.headers),

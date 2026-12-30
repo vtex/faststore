@@ -936,6 +936,13 @@ export type Query = {
    * outage never locks buyers out of their own cards.
    */
   hasAdHocCardAccess: Scalars['Boolean']['output'];
+  /**
+   * Whether the current user holds the `ApproveOrders` platform permission.
+   * Resolved by License Manager from the user's roles. Fails closed (`false`)
+   * when there is no user, the permission service fails, or the answer is not
+   * a boolean. Failures are logged; a plain denial is not.
+   */
+  hasApproveOrdersAccess: Scalars['Boolean']['output'];
   /** Returns whether the current authenticated user belongs to a B2B organization unit. */
   isOrganizationMember: Scalars['Boolean']['output'];
   /**
@@ -2477,6 +2484,7 @@ export type UserOrderFromList = {
   origin?: Maybe<Scalars['String']['output']>;
   paymentApprovedDate?: Maybe<Scalars['String']['output']>;
   paymentNames?: Maybe<Scalars['String']['output']>;
+  purchaseAgentUnits?: Maybe<Array<Maybe<Scalars['String']['output']>>>;
   readyForHandlingDate?: Maybe<Scalars['String']['output']>;
   salesChannel?: Maybe<Scalars['String']['output']>;
   sequence?: Maybe<Scalars['String']['output']>;
@@ -2503,6 +2511,8 @@ export type UserOrderFromListMinimal = {
   customFields?: Maybe<Array<Maybe<UserOrderFromListCustomFields>>>;
   items?: Maybe<Array<Maybe<UserOrderItemsSummarized>>>;
   orderId?: Maybe<Scalars['String']['output']>;
+  /** Org unit the order belongs to. Null when OMS returns no unit. */
+  orgUnit?: Maybe<UserOrderOrgUnit>;
   status?: Maybe<Scalars['String']['output']>;
   statusDescription?: Maybe<Scalars['String']['output']>;
   totalValue?: Maybe<Scalars['Float']['output']>;
@@ -2686,6 +2696,14 @@ export type UserOrderOfferings = {
   name?: Maybe<Scalars['String']['output']>;
   price?: Maybe<Scalars['Float']['output']>;
   type?: Maybe<Scalars['String']['output']>;
+};
+
+export type UserOrderOrgUnit = {
+  __typename?: 'UserOrderOrgUnit';
+  /** Org unit id of the order's purchase agent. */
+  id?: Maybe<Scalars['String']['output']>;
+  /** Org unit name. Null until OMS returns it on the listing. */
+  name?: Maybe<Scalars['String']['output']>;
 };
 
 export type UserOrderPackage = {

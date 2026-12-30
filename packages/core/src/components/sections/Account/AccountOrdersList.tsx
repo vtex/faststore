@@ -20,7 +20,6 @@ const AccountOrdersList = ({
   startShoppingLabel = defaultListOrdersLabels.startShoppingLabel,
   placedOnLabel = defaultListOrdersLabels.placedOnLabel,
   deliveryByLabel = defaultListOrdersLabels.deliveryByLabel,
-  pendingApprovalLabel = defaultListOrdersLabels.pendingApprovalLabel,
   statusFilterLabel = defaultListOrdersLabels.statusFilterLabel,
   orderDateFilterLabel = defaultListOrdersLabels.orderDateFilterLabel,
   paginationOfLabel = defaultListOrdersLabels.paginationOfLabel,
@@ -31,6 +30,12 @@ const AccountOrdersList = ({
   fromLabel = defaultListOrdersLabels.fromLabel,
   toLabel = defaultListOrdersLabels.toLabel,
   invalidDateRangeLabel = defaultListOrdersLabels.invalidDateRangeLabel,
+  allOrdersLabel = defaultListOrdersLabels.allOrdersLabel,
+  assignedToMeLabel = defaultListOrdersLabels.assignedToMeLabel,
+  orgUnitLabel = defaultListOrdersLabels.orgUnitLabel,
+  assignedToMeEmptyTitle = defaultListOrdersLabels.assignedToMeEmptyTitle,
+  assignedToMeErrorMessage = defaultListOrdersLabels.assignedToMeErrorMessage,
+  retryLabel = defaultListOrdersLabels.retryLabel,
   orderPlacedStatus = defaultListOrdersLabels.orderPlacedStatus,
   pendingApprovalStatus = defaultListOrdersLabels.pendingApprovalStatus,
   paymentPendingStatus = defaultListOrdersLabels.paymentPendingStatus,
@@ -41,8 +46,16 @@ const AccountOrdersList = ({
   cancellationRequestedStatus = defaultListOrdersLabels.cancellationRequestedStatus,
   canceledStatus = defaultListOrdersLabels.canceledStatus,
 }: AccountOrdersListProps) => {
-  const { listOrders, total, perPage, filters } =
-    useAccountPageData<AccountOrdersListPageData>()
+  const {
+    listOrders,
+    total,
+    perPage,
+    filters,
+    canViewAssignedToMe,
+    pendingApprovalsCount,
+    approvalListError,
+    userUnitId,
+  } = useAccountPageData<AccountOrdersListPageData>()
 
   return (
     <Section className="section-account-orders-list">
@@ -51,6 +64,10 @@ const AccountOrdersList = ({
         total={total}
         perPage={perPage}
         filters={filters}
+        canViewAssignedToMe={canViewAssignedToMe}
+        pendingApprovalsCount={pendingApprovalsCount}
+        approvalListError={approvalListError}
+        userUnitId={userUnitId}
         labels={{
           pageTitle,
           searchPlaceholder,
@@ -62,7 +79,6 @@ const AccountOrdersList = ({
           startShoppingLabel,
           placedOnLabel,
           deliveryByLabel,
-          pendingApprovalLabel,
           statusFilterLabel,
           orderDateFilterLabel,
           paginationOfLabel,
@@ -73,6 +89,12 @@ const AccountOrdersList = ({
           fromLabel,
           toLabel,
           invalidDateRangeLabel,
+          allOrdersLabel,
+          assignedToMeLabel,
+          orgUnitLabel,
+          assignedToMeEmptyTitle,
+          assignedToMeErrorMessage,
+          retryLabel,
           orderPlacedStatus,
           pendingApprovalStatus,
           paymentPendingStatus,

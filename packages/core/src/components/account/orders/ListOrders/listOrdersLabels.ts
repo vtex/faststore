@@ -12,7 +12,6 @@ export type ListOrdersSectionLabels = {
   startShoppingLabel?: string
   placedOnLabel?: string
   deliveryByLabel?: string
-  pendingApprovalLabel?: string
   statusFilterLabel?: string
   orderDateFilterLabel?: string
   paginationOfLabel?: string
@@ -23,6 +22,12 @@ export type ListOrdersSectionLabels = {
   fromLabel?: string
   toLabel?: string
   invalidDateRangeLabel?: string
+  allOrdersLabel?: string
+  assignedToMeLabel?: string
+  orgUnitLabel?: string
+  assignedToMeEmptyTitle?: string
+  assignedToMeErrorMessage?: string
+  retryLabel?: string
   orderPlacedStatus?: string
   pendingApprovalStatus?: string
   paymentPendingStatus?: string
@@ -45,7 +50,6 @@ export const defaultListOrdersLabels: Required<ListOrdersSectionLabels> = {
   startShoppingLabel: 'Start shopping',
   placedOnLabel: 'Placed on',
   deliveryByLabel: 'Delivery by',
-  pendingApprovalLabel: 'Pending my approval',
   statusFilterLabel: 'Status',
   orderDateFilterLabel: 'Order Date',
   paginationOfLabel: 'of',
@@ -56,6 +60,15 @@ export const defaultListOrdersLabels: Required<ListOrdersSectionLabels> = {
   fromLabel: 'From',
   toLabel: 'To',
   invalidDateRangeLabel: 'Invalid date range',
+  allOrdersLabel: 'All orders',
+  assignedToMeLabel: 'Assigned to me',
+  orgUnitLabel: 'Org unit',
+  assignedToMeEmptyTitle: 'No orders are waiting for your approval',
+  // The error message and retry label are placeholders until Design provides
+  // the final copy.
+  assignedToMeErrorMessage:
+    "We couldn't load the orders waiting for your approval.",
+  retryLabel: 'Try again',
   orderPlacedStatus: 'Order Placed',
   pendingApprovalStatus: 'Pending approval',
   paymentPendingStatus: 'Payment Pending',
