@@ -31,7 +31,7 @@ describe('ProductComparisonProvider', () => {
     const view = render(<Parent count={0} />)
     view.rerender(<Parent count={1} />)
 
-    expect(values.length).toBe(2)
+    expect(values).toHaveLength(2)
     expect(values[1]).toBe(values[0])
   })
 
