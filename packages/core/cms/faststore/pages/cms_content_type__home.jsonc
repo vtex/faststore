@@ -46,7 +46,7 @@
           },
           "publisherId": {
             "title": "Publisher ID",
-            "description": "A unique identifier used to reference the publisher. This can be a descriptive value (e.g., `#organization`) or a full URL (e.g., `https://example.com/publisher`). Leave it empty to use the Organization ID.",
+            "description": "A unique identifier used to reference the publisher. This can be a descriptive value (e.g., `#organization`) or a full URL (e.g., `https://example.com/publisher`). Leave it empty to use the publisher ID from the store configuration or, if that is not set, the Organization ID.",
             "type": "string"
           },
           "organization": {
