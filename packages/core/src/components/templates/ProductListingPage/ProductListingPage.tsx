@@ -165,10 +165,13 @@ export default function ProductListingPage({
     <LocalizedProductProvider otherLocales={otherLocales} urlSuffix="">
       <SearchProvider
         // Until the router is ready the search state ignores the query string,
-        // so writing it to the URL would drop the shopper's params.
+        // so writing it to the URL would drop the shopper's params, and the
+        // gallery would start at page 0 instead of the `?page=` one.
         onChange={router.isReady ? applySearchState : undefined}
         itemsPerPage={itemsPerPage}
-        shouldResetInfiniteScroll={!storeConfig.experimental?.scrollRestoration}
+        shouldResetInfiniteScroll={
+          router.isReady && !storeConfig.experimental?.scrollRestoration
+        }
         {...searchParams}
       >
         {lcpImageUrl && (
