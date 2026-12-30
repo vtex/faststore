@@ -70,6 +70,7 @@ vi.mock('src/server/cms/global', () => ({ injectGlobalSections: vi.fn() }))
 vi.mock('src/server/content/service', () => ({ contentService: {} }))
 vi.mock('src/utils/dynamicContent', () => ({ getDynamicContent: vi.fn() }))
 
+import storeConfig from 'discovery.config'
 import HomePage from 'src/pages/index'
 
 type HomePageProps = React.ComponentProps<typeof HomePage>
@@ -174,6 +175,23 @@ describe('Home page SEO', () => {
     expect(getWebSiteJsonLd(container).publisher).toEqual({
       '@id': 'https://group.example/#organization',
     })
+  })
+
+  it('prefers the configured Publisher ID over the Organization ID', () => {
+    storeConfig.seo.publisherId = 'https://group.example/#config'
+
+    try {
+      const { container } = renderHome({
+        publisherId: ' ',
+        organization: { id: 'https://store.example/#organization' },
+      })
+
+      expect(getWebSiteJsonLd(container).publisher).toEqual({
+        '@id': 'https://group.example/#config',
+      })
+    } finally {
+      storeConfig.seo.publisherId = ''
+    }
   })
 
   it.each([
