@@ -39,7 +39,7 @@ type UseSearchParams = {
   sort: SearchState['sort']
   serverData?: ServerCollectionPageQueryQuery & ServerManyProductsQueryQuery
 }
-const useSearchParams = ({
+export const useSearchParams = ({
   collection,
   sort,
   serverData,
@@ -55,7 +55,13 @@ const useSearchParams = ({
       value: serverData?.search?.metadata?.logicalOperator ?? 'and',
     },
   ]
-  const { asPath } = useRouter()
+  const { asPath: routerAsPath, isReady } = useRouter()
+  // A static PLP is rendered without the query string, but in the browser
+  // `asPath` already has it before the router is ready. Ignore it until then,
+  // so hydration renders the same search state as the server HTML; the query
+  // is applied on the next render, once Next marks the router ready.
+  const [pathname] = routerAsPath.split('?')
+  const asPath = isReady ? routerAsPath : pathname
 
   const hrefState = useMemo(() => {
     const url = new URL(asPath, 'http://localhost')
@@ -158,7 +164,9 @@ export default function ProductListingPage({
   return (
     <LocalizedProductProvider otherLocales={otherLocales} urlSuffix="">
       <SearchProvider
-        onChange={applySearchState}
+        // Until the router is ready the search state ignores the query string,
+        // so writing it to the URL would drop the shopper's params.
+        onChange={router.isReady ? applySearchState : undefined}
         itemsPerPage={itemsPerPage}
         shouldResetInfiniteScroll={!storeConfig.experimental?.scrollRestoration}
         {...searchParams}
