@@ -42,17 +42,17 @@ export type PageContentType = ContentData & {
       canonical?: string
       name?: string
       publisherId?: string
-      organization: {
+      organization?: {
         id?: string
         url?: string
         sameAs?: string[]
         logo?: string
         image?: {
-          url: string
-          caption: string
-          id: string
+          url?: string
+          caption?: string
+          id?: string
         }
-        name: string
+        name?: string
         legalName?: string
         email?: string
         telephone?: string
