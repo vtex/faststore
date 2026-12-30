@@ -214,6 +214,10 @@ describe('Home page SEO', () => {
       },
     ],
     ['only filled with fields it does not render', { foundingDate: '1880' }],
+    [
+      'only filled with image fields it does not render',
+      { image: { foo: 'x' } },
+    ],
   ])('skips Organization structured data when it is %s', (_, organization) => {
     renderHome({ organization })
 
@@ -236,6 +240,45 @@ describe('Home page SEO', () => {
       id: '#org',
       name: 'Store',
       address: { addressCountry: 'BR' },
+    })
+  })
+
+  it('leaves out blank values when other fields are filled', () => {
+    renderHome({
+      organization: {
+        name: 'Store',
+        url: ' ',
+        sameAs: ['', 'https://social.example/store'],
+        address: { addressCountry: 'BR', postalCode: ' ' },
+      },
+    })
+
+    expect(organizationJsonLd).toHaveBeenCalledWith({
+      type: 'Organization',
+      name: 'Store',
+      sameAs: ['https://social.example/store'],
+      address: { addressCountry: 'BR' },
+    })
+  })
+
+  it('renders the image as a typed ImageObject with its filled fields', () => {
+    renderHome({
+      organization: {
+        image: {
+          id: '#logo',
+          url: 'https://store.example/logo.png',
+          caption: '',
+        },
+      },
+    })
+
+    expect(organizationJsonLd).toHaveBeenCalledWith({
+      type: 'Organization',
+      image: {
+        '@type': 'ImageObject',
+        '@id': '#logo',
+        url: 'https://store.example/logo.png',
+      },
     })
   })
 })

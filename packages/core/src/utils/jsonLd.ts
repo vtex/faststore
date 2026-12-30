@@ -41,3 +41,15 @@ export function hasJsonLdValue(value: unknown): boolean {
 
   return value !== null && value !== undefined
 }
+
+/**
+ * Keeps only the entries that hold content, as defined by `hasJsonLdValue`,
+ * so blank CMS values don't end up in the structured data.
+ */
+export function pickJsonLdValues<T extends Record<string, unknown>>(
+  values: T
+): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => hasJsonLdValue(value))
+  ) as Partial<T>
+}

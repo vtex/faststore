@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { hasJsonLdValue, serializeJsonLd } from '../../src/utils/jsonLd'
+import {
+  hasJsonLdValue,
+  pickJsonLdValues,
+  serializeJsonLd,
+} from '../../src/utils/jsonLd'
 
 describe('serializeJsonLd', () => {
   it('serializes plain data as JSON', () => {
@@ -49,5 +53,20 @@ describe('hasJsonLdValue', () => {
     { foundingYear: 0 },
   ])('is true for %j', (value) => {
     expect(hasJsonLdValue(value)).toBe(true)
+  })
+})
+
+describe('pickJsonLdValues', () => {
+  it('keeps only the entries with content', () => {
+    expect(
+      pickJsonLdValues({
+        name: 'Store',
+        url: ' ',
+        email: undefined,
+        sameAs: [''],
+        address: { addressCountry: 'BR' },
+        image: {},
+      })
+    ).toEqual({ name: 'Store', address: { addressCountry: 'BR' } })
   })
 })
