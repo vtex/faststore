@@ -1,7 +1,10 @@
 import type { Session } from '@faststore/sdk'
 import { describe, expect, it } from 'vitest'
 
-import { toSessionInput } from '../../../src/sdk/session/toSessionInput'
+import {
+  toSessionInput,
+  toSessionVariables,
+} from '../../../src/sdk/session/toSessionInput'
 
 const session: Session = {
   locale: 'en-US',
@@ -39,5 +42,36 @@ describe('toSessionInput', () => {
 
   it('keeps a clean session as is', () => {
     expect(toSessionInput(session)).toEqual(session)
+  })
+})
+
+describe('toSessionVariables', () => {
+  // A server without the field rejects it even when null, so a session
+  // without a key sends what it sent before the field existed
+  it('leaves locationKey out for a session persisted without it', () => {
+    expect(toSessionVariables(session)).toStrictEqual(session)
+  })
+
+  it('leaves locationKey out when it is null', () => {
+    expect(toSessionVariables({ ...session, locationKey: null })).toStrictEqual(
+      session
+    )
+  })
+
+  it('keeps the locationKey a session has', () => {
+    expect(
+      toSessionVariables({ ...session, locationKey: 'location-key' })
+    ).toStrictEqual({ ...session, locationKey: 'location-key' })
+  })
+
+  it('drops the UI state, as toSessionInput does', () => {
+    expect(
+      toSessionVariables({
+        ...session,
+        isValidating: false,
+        isSessionReady: true,
+        hasValidated: true,
+      })
+    ).toStrictEqual(session)
   })
 })

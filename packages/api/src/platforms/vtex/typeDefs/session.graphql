@@ -186,6 +186,10 @@ type StoreSession {
   Refresh token after Information.
   """
   refreshAfter: String
+  """
+  Key of the location the VTEX session resolved for a session without postal code. Set by `validateSession`.
+  """
+  locationKey: String
 }
 
 type StoreB2B {
@@ -275,4 +279,8 @@ input IStoreSession {
   Refresh token after Information.
   """
   refreshAfter: String
+  """
+  Key of the location the VTEX session resolved for a session without postal code. Set by `validateSession`.
+  """
+  locationKey: String
 }

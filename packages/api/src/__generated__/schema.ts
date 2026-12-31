@@ -607,6 +607,8 @@ export type IStoreSession = {
   geoCoordinates?: InputMaybe<IStoreGeoCoordinates>;
   /** Session input locale. */
   locale: Scalars['String']['input'];
+  /** Key of the location the VTEX session resolved for a session without postal code. Set by `validateSession`. */
+  locationKey?: InputMaybe<Scalars['String']['input']>;
   /** Marketing information input. */
   marketingData?: InputMaybe<IStoreMarketingData>;
   /** Session input person. */
@@ -2004,6 +2006,8 @@ export type StoreSession = {
   geoCoordinates?: Maybe<StoreGeoCoordinates>;
   /** Session locale. */
   locale: Scalars['String']['output'];
+  /** Key of the location the VTEX session resolved for a session without postal code. Set by `validateSession`. */
+  locationKey?: Maybe<Scalars['String']['output']>;
   /** Marketing information. */
   marketingData?: Maybe<StoreMarketingData>;
   /** Session input person. */
