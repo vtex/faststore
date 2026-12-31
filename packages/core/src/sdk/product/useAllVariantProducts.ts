@@ -6,6 +6,10 @@ import type {
   ClientProductQueryQueryVariables,
 } from '@generated/graphql'
 
+import {
+  toMatrixVariantPrice,
+  type DiscoveryPriceState,
+} from '../cart/discoveryPrice'
 import { useQuery } from '../graphql/useQuery'
 import { useSession } from '../session'
 
@@ -32,6 +36,8 @@ type FormattedVariantProduct = {
   listPrice: number
   priceWithTaxes: number
   listPriceWithTaxes: number
+  priceState?: DiscoveryPriceState
+  priceLabel?: string
   specifications: Record<string, string>
 }
 
@@ -84,6 +90,7 @@ export const useAllVariantProducts = <
               const outOfStock =
                 item.offers.offers[0].availability ===
                 'https://schema.org/OutOfStock'
+              const matrixPrice = toMatrixVariantPrice(item.offers.offers[0])
 
               return {
                 id: item.sku,
@@ -94,10 +101,12 @@ export const useAllVariantProducts = <
                 },
                 inventory: item.offers.offers[0].quantity,
                 availability: outOfStock ? 'outOfStock' : 'available',
-                price: item.offers.offers[0].price,
+                price: matrixPrice.price,
                 listPrice: item.offers.offers[0].listPrice,
-                priceWithTaxes: item.offers.offers[0].priceWithTaxes,
+                priceWithTaxes: matrixPrice.priceWithTaxes,
                 listPriceWithTaxes: item.offers.offers[0].listPriceWithTaxes,
+                priceState: matrixPrice.priceState,
+                priceLabel: matrixPrice.priceLabel,
                 specifications,
                 offers: item.offers,
                 selectedCount: 0,

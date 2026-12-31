@@ -19,6 +19,11 @@ interface IAllVariantProducts {
   listPrice: number
   priceWithTaxes: number
   listPriceWithTaxes: number
+  priceLabel?: string
+  priceState?: {
+    available: boolean
+    reasonKey?: string | null
+  } | null
   specifications: Record<string, string>
   selectedCount: number
   offers: {

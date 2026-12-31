@@ -49,6 +49,10 @@ export interface SearchProductItemControlProps
    */
   onClick?: (e: MouseEvent<HTMLButtonElement>) => void
   /**
+   * Keeps the add button visible and blocks the click.
+   */
+  buyDisabled?: boolean
+  /**
    * Callback that fires when the input value changes.
    */
   onChangeQuantity: (value: number) => void
@@ -72,6 +76,7 @@ const SearchProductItemControl = forwardRef<
     min = 1,
     max = undefined,
     onClick,
+    buyDisabled,
     onChangeQuantity,
     onValidateBlur,
     ...otherProps
@@ -89,6 +94,10 @@ const SearchProductItemControl = forwardRef<
   }
 
   function handleAddToCart(event: MouseEvent<HTMLButtonElement>) {
+    if (buyDisabled) {
+      return
+    }
+
     if (onClick) {
       setStatusAddToCart('inProgress')
 
@@ -177,7 +186,7 @@ const SearchProductItemControl = forwardRef<
             variant="primary"
             aria-label="Add product to cart"
             onClick={handleAddToCart}
-            disabled={statusAddToCart === 'inProgress'}
+            disabled={buyDisabled || statusAddToCart === 'inProgress'}
             icon={getIcon()}
           />
         </div>

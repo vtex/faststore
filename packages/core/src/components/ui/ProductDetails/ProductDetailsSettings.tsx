@@ -1,11 +1,16 @@
-import type { Dispatch, SetStateAction } from 'react'
+import type { Dispatch, ReactNode, SetStateAction } from 'react'
 import { useMemo } from 'react'
 
 import { Skeleton as UISkeleton } from '@faststore/ui'
 import type { ProductDetailsFragment_ProductFragment } from '@generated/graphql'
 
+import {
+  discoveryPriceText,
+  presentDiscoveryOffer,
+  type DiscoveryPriceState,
+} from 'src/sdk/cart/discoveryPrice'
 import { useBuyButton } from 'src/sdk/cart/useBuyButton'
-import { useFormattedPrice } from 'src/sdk/product/useFormattedPrice'
+import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
 
 import Selectors from 'src/components/ui/SkuSelector'
 import AddToCartLoadingSkeleton from './AddToCartLoadingSkeleton'
@@ -111,6 +116,71 @@ function ProductDetailsSettings({
     [availability]
   )
 
+  const multiplier = unitMultiplier ?? 1
+  const presented = presentDiscoveryOffer(
+    {
+      price,
+      priceWithTaxes,
+      priceState: (
+        product.offers.offers[0] as { priceState?: DiscoveryPriceState }
+      ).priceState,
+    },
+    {
+      spot: price * multiplier,
+      spotWithTaxes: priceWithTaxes * multiplier,
+    }
+  )
+  const sellingPrice = taxesConfiguration?.usePriceWithTaxes
+    ? presented.spotWithTaxes
+    : presented.spot
+  const listingPrice =
+    (taxesConfiguration?.usePriceWithTaxes ? listPriceWithTaxes : listPrice) *
+    multiplier
+
+  const formatPrice = usePriceFormatter()
+
+  let buySection: ReactNode = null
+
+  if (isValidating) {
+    /* NOTE:
+       A loading skeleton had to be used to avoid a Lighthouse's
+       non-composited animation violation due to the button transitioning its
+       background color when changing from its initial disabled to active state.
+       See full explanation on commit https://git.io/JyXV5. */
+    buySection = <AddToCartLoadingSkeleton loadingLabel={loadingLabel} />
+  } else if (outOfStock) {
+    // Use <OutOfStock /> here once that component is ready.
+    buySection = (
+      <NotAvailableButton.Component>
+        {notAvailableButtonTitle}
+      </NotAvailableButton.Component>
+    )
+  } else {
+    buySection = (
+      <BuyButton.Component
+        {...BuyButton.props}
+        icon={
+          <Icon.Component
+            {...Icon.props}
+            name={buyButtonIconName ?? Icon.props.name}
+            aria-label={buyButtonIconAlt ?? Icon.props['aria-label']}
+          />
+        }
+        {...buyProps}
+        disabled={!presented.canBuy}
+        onClick={(event) => {
+          if (!presented.canBuy) {
+            return
+          }
+
+          buyProps.onClick(event)
+        }}
+      >
+        {buyButtonTitle}
+      </BuyButton.Component>
+    )
+  }
+
   return (
     <>
       {!outOfStock &&
@@ -121,17 +191,15 @@ function ProductDetailsSettings({
             <div data-fs-product-details-values-wrapper>
               <ProductPrice.Component
                 data-fs-product-details-prices
-                value={
-                  (taxesConfiguration?.usePriceWithTaxes
-                    ? priceWithTaxes
-                    : price) * (unitMultiplier ?? 1)
+                value={sellingPrice}
+                listPrice={listingPrice}
+                formatter={(value, variant) =>
+                  discoveryPriceText(
+                    presented.priceState,
+                    formatPrice(value),
+                    variant
+                  )
                 }
-                listPrice={
-                  (taxesConfiguration?.usePriceWithTaxes
-                    ? listPriceWithTaxes
-                    : listPrice) * (unitMultiplier ?? 1)
-                }
-                formatter={useFormattedPrice}
                 {...ProductPrice.props}
               />
 
@@ -180,33 +248,7 @@ function ProductDetailsSettings({
           data-fs-product-details-selectors
         />
       )}
-      {isValidating ? (
-        /* NOTE:
-          A loading skeleton had to be used to avoid a Lighthouse's
-          non-composited animation violation due to the button transitioning its
-          background color when changing from its initial disabled to active state.
-          See full explanation on commit https://git.io/JyXV5. */
-        <AddToCartLoadingSkeleton loadingLabel={loadingLabel} />
-      ) : outOfStock ? (
-        // TODO: Adds <OutOfStock /> when component is ready to use
-        <NotAvailableButton.Component>
-          {notAvailableButtonTitle}
-        </NotAvailableButton.Component>
-      ) : (
-        <BuyButton.Component
-          {...BuyButton.props}
-          icon={
-            <Icon.Component
-              {...Icon.props}
-              name={buyButtonIconName ?? Icon.props.name}
-              aria-label={buyButtonIconAlt ?? Icon.props['aria-label']}
-            />
-          }
-          {...buyProps}
-        >
-          {buyButtonTitle}
-        </BuyButton.Component>
-      )}
+      {buySection}
     </>
   )
 }

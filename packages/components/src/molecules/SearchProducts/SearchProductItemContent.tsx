@@ -26,6 +26,7 @@ export interface SearchProductItemContentProps {
     min?: number
     max?: number
     onChangeQuantity(value: number): void
+    buyDisabled?: boolean
     buyProps?: {
       onClick: (e: React.MouseEvent<HTMLButtonElement>) => void
       'data-testid': string
@@ -76,6 +77,7 @@ const SearchProductItemContent = forwardRef<
           onChangeQuantity={quickOrder.onChangeQuantity}
           max={quickOrder.max}
           onValidateBlur={onValidateBlur}
+          buyDisabled={quickOrder.buyDisabled}
           {...quickOrder.buyProps}
         >
           {renderProductItemContent()}
