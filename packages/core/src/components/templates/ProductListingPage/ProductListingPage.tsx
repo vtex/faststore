@@ -7,7 +7,7 @@ import {
 import { BreadcrumbJsonLd, NextSeo } from 'next-seo'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import type {
   ServerCollectionPageQueryQuery,
@@ -39,7 +39,7 @@ type UseSearchParams = {
   sort: SearchState['sort']
   serverData?: ServerCollectionPageQueryQuery & ServerManyProductsQueryQuery
 }
-const useSearchParams = ({
+export const useSearchParams = ({
   collection,
   sort,
   serverData,
@@ -55,7 +55,13 @@ const useSearchParams = ({
       value: serverData?.search?.metadata?.logicalOperator ?? 'and',
     },
   ]
-  const { asPath } = useRouter()
+  const { asPath: routerAsPath, isReady } = useRouter()
+  // A static PLP is rendered without the query string, but in the browser
+  // `asPath` already has it before the router is ready. Ignore it until then,
+  // so hydration renders the same search state as the server HTML; the query
+  // is applied on the next render, once Next marks the router ready.
+  const [pathname] = routerAsPath.split('?')
+  const asPath = isReady ? routerAsPath : pathname
 
   const hrefState = useMemo(() => {
     const url = new URL(asPath, 'http://localhost')
@@ -88,6 +94,24 @@ export default function ProductListingPage({
   const collection = server.collection
   const router = useRouter()
   const applySearchState = useApplySearchState()
+  // Opening a PLP must not write to the URL: Next resets a static page's URL
+  // to the one the shopper opened once the router is ready, and the search
+  // state catches up with the query string in that same render. Changes are
+  // written only after that, so the URL changes only when the shopper does.
+  const searchStateMatchesUrl = useRef(false)
+  useEffect(() => {
+    if (router.isReady) {
+      searchStateMatchesUrl.current = true
+    }
+  }, [router.isReady])
+  const handleSearchStateChange = useCallback(
+    (url: URL) => {
+      if (searchStateMatchesUrl.current) {
+        applySearchState(url)
+      }
+    },
+    [applySearchState]
+  )
   const searchParams = useSearchParams({
     collection,
     sort: settings?.productGallery?.sortBySelection as SearchState['sort'],
@@ -158,9 +182,13 @@ export default function ProductListingPage({
   return (
     <LocalizedProductProvider otherLocales={otherLocales} urlSuffix="">
       <SearchProvider
-        onChange={applySearchState}
+        onChange={handleSearchStateChange}
         itemsPerPage={itemsPerPage}
-        shouldResetInfiniteScroll={!storeConfig.experimental?.scrollRestoration}
+        // Until the router is ready the search state ignores the query string,
+        // so the gallery would start at page 0 instead of the `?page=` one.
+        shouldResetInfiniteScroll={
+          router.isReady && !storeConfig.experimental?.scrollRestoration
+        }
         {...searchParams}
       >
         {lcpImageUrl && (

@@ -53,6 +53,10 @@ export default function ProductListing({
 
   const applySearchState = useApplySearchState()
   useEffect(() => {
+    // Before the router is ready the search state ignores the query string
+    // (see `useSearchParams`), and Next resets the URL once it is ready anyway.
+    if (!router.isReady) return
+
     if (!isContentPlatformSource() || !router.isPreview) {
       applySearchState(serializedState())
     }
