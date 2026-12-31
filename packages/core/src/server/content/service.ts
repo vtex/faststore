@@ -81,7 +81,7 @@ export class ContentService {
 
       const pages = (await this.getMultipleContent(plpParams)).data
       if (!pages?.length) {
-        throw new MissingContentError(this.convertOptionsToParams(options))
+        throw this.missingTemplateError(options)
       }
       return findBestPLPTemplate(
         pages as Partial<PLPContentType>[],
@@ -113,7 +113,7 @@ export class ContentService {
 
       const pages = (await this.getMultipleContent(pdpParams)).data
       if (!pages.length) {
-        throw new MissingContentError(this.convertOptionsToParams(options))
+        throw this.missingTemplateError(options)
       }
       return findBestPDPTemplate(
         pages as Partial<PDPContentType>[],
@@ -308,6 +308,14 @@ export class ContentService {
       ...(slug !== undefined && { slug }),
       isPreview: contentPreviewEnabled || branchPreviewEnabled,
     }
+  }
+
+  // The empty lookup is the template list for the content type, which does not
+  // depend on the page slug, so the slug stays out of the error: it would make
+  // every URL log a different message and suggest a slug lookup failed.
+  private missingTemplateError(options: ContentOptions): MissingContentError {
+    const { slug: _slug, ...params } = this.convertOptionsToParams(options)
+    return new MissingContentError(params)
   }
 
   private convertOptionsToParams(options: ContentOptions): EntryPathParams {

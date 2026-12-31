@@ -563,6 +563,7 @@ describe('ContentService', () => {
       )
       expect(message).toContain('api.storeId')
       expect(message).toContain('contentSource.project')
+      expect(message).not.toContain('"slug"')
     }
 
     it('names the account, project and locale when a PLP has no template', async () => {
