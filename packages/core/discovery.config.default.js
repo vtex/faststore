@@ -143,6 +143,28 @@ module.exports = {
     pdp: '/apple-magic-mouse/p',
   },
 
+  // Security response headers, in the format of the Next.js `headers` option
+  // (https://nextjs.org/docs/pages/api-reference/config/next-config-js/headers).
+  // Each entry takes only `source` (a path pattern) and `headers`
+  // (`{ key, value }` pairs). Allowed headers: Strict-Transport-Security,
+  // Content-Security-Policy, Content-Security-Policy-Report-Only,
+  // X-Frame-Options (DENY or SAMEORIGIN), Referrer-Policy, Permissions-Policy
+  // and X-Content-Type-Options (nosniff). Any other header, such as
+  // Cache-Control, fails the build with a validation error. The CMS preview
+  // loads the store inside an iframe of the VTEX Admin, so the build warns
+  // when X-Frame-Options or a CSP frame-ancestors with only 'self' or 'none'
+  // applies to pages. Headers change with a new build. Example:
+  //
+  // headers: [
+  //   {
+  //     source: '/:path*',
+  //     headers: [
+  //       { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+  //     ],
+  //   },
+  // ],
+  headers: [],
+
   // Lighthouse CI
   lighthouse: {
     server: process.env.BASE_SITE_URL || 'http://localhost:3000',
