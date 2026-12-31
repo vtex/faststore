@@ -1,5 +1,5 @@
 import { UIProvider } from '@faststore/ui'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import {
   afterEach,
   beforeAll,
@@ -11,6 +11,7 @@ import {
 } from 'vitest'
 
 import storeConfig from 'discovery.config'
+import type { PageSectionsRendererProps } from 'src/components/cms/PageSectionsRenderer'
 import RenderSections from 'src/components/cms/RenderSections'
 
 vi.mock('next/router', () => ({
@@ -21,6 +22,15 @@ vi.mock('next/router', () => ({
 // can fire once the DOM environment is torn down ("window is not defined").
 vi.mock('src/sdk/performance/useTTI', () => ({
   default: () => ({ isInteractive: false }),
+}))
+
+vi.mock('src/customizations/src/components/PageSectionsRenderer', () => ({
+  default: ({
+    sections,
+    renderSections,
+  }: Readonly<PageSectionsRendererProps>) => (
+    <div data-testid="custom-layout">{renderSections(sections)}</div>
+  ),
 }))
 
 /**
@@ -51,13 +61,15 @@ const components = {
   Header: () => <header>header</header>,
   Footer: () => <footer>footer</footer>,
   PageSection: () => <section>page section</section>,
+  RegionSlider: () => null,
 }
 
-const renderPage = () =>
+const renderPage = (contentType?: string) =>
   render(
     <UIProvider>
       <RenderSections
         components={components}
+        contentType={contentType}
         globalSections={[
           { name: 'Header', data: eager },
           { name: 'Children', data: {} },
@@ -128,4 +140,23 @@ describe('RenderSections main landmark', () => {
       main.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
   })
+
+  it.each([true, false])(
+    'preserves the custom layout with experimental.mainLandmark set to %s',
+    (mainLandmark) => {
+      experimental.mainLandmark = mainLandmark
+      const { container } = renderPage('pdp')
+      const layout = screen.getByTestId('custom-layout')
+      const main = container.querySelector('main')
+      const pageChildren = screen.getByText('page children')
+
+      expect(Boolean(main)).toBe(mainLandmark)
+      expect(layout.closest('main')).toBe(main)
+      expect(pageChildren.closest('main')).toBe(main)
+      expect(layout.contains(screen.getByText('page section'))).toBe(true)
+      expect(layout.contains(pageChildren)).toBe(false)
+      expect(screen.getByRole('banner').closest('main')).toBeNull()
+      expect(screen.getByRole('contentinfo').closest('main')).toBeNull()
+    }
+  )
 })

@@ -12,14 +12,17 @@ import type { Section } from '@vtex/client-cms'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import storeConfig from 'discovery.config'
+import PageSectionsRenderer from 'src/customizations/src/components/PageSectionsRenderer'
 import useTTI from 'src/sdk/performance/useTTI'
 import { isContentPlatformSource } from 'src/server/content/utils'
 import COMPONENTS from './global/Components'
+import type { PageSectionsRendererProps } from './PageSectionsRenderer'
 import SectionBoundary from './SectionBoundary'
 import ViewportObserver from './ViewportObserver'
 
 interface Props {
   components?: Record<string, ComponentType<any>>
+  contentType?: string
   globalSections?: Array<{ name: string; data: any }> | null
   sections?: Array<{
     name: string
@@ -27,6 +30,7 @@ interface Props {
     $componentKey?: string
   }> | null
   isInteractive?: boolean
+  settings?: Record<string, unknown>
 }
 
 type RenderSectionsBaseProps = Props & {
@@ -47,6 +51,10 @@ type RenderSectionsBaseProps = Props & {
 }
 
 const REGION_SLIDER_SECTION_NAME = 'RegionSlider'
+const EMPTY_SECTIONS: Section[] = []
+const INJECTED_REGION_SLIDER: Section[] = [
+  { name: REGION_SLIDER_SECTION_NAME, data: {} },
+]
 
 const SECTIONS_OUT_OF_VIEWPORT = [
   'CartSidebar',
@@ -70,18 +78,15 @@ function getSectionProps(data: Record<string, unknown>) {
  * `sections` or `globalSections` to avoid double-rendering for legacy hCMS
  * stores that have it persisted in their CMS.
  */
-function withRegionSliderSection(
-  sections: Section[] | null | undefined,
+function getInjectedSections(
+  sections: Section[],
   globalSections: Section[] | null | undefined
 ): Section[] {
-  const base = sections ?? []
   const isPresent =
-    base.some(({ name }) => name === REGION_SLIDER_SECTION_NAME) ||
+    sections.some(({ name }) => name === REGION_SLIDER_SECTION_NAME) ||
     globalSections?.some(({ name }) => name === REGION_SLIDER_SECTION_NAME)
 
-  if (isPresent) return base
-
-  return [...base, { name: REGION_SLIDER_SECTION_NAME, data: {} }]
+  return isPresent ? EMPTY_SECTIONS : INJECTED_REGION_SLIDER
 }
 
 const Toast = dynamic(
@@ -93,8 +98,6 @@ const PreviewTag = dynamic(
   () => import(/* webpackChunkName: "PreviewTag" */ '../common/PreviewTag'),
   { ssr: false }
 )
-
-const EMPTY_SECTIONS: Section[] = []
 
 export const EMPTY_SECTIONS_WARNING =
   '[faststore:empty-page-props] RenderSections received neither globalSections nor sections. The page props are empty, which usually means a cached or skipped Next.js data response.'
@@ -212,20 +215,90 @@ export const RenderSectionsBase = ({
   )
 }
 
+function TrackedPageSections({
+  children,
+  sections,
+  delegatedGroups,
+}: PropsWithChildren<{
+  sections: Section[]
+  delegatedGroups: Map<symbol, Section[]>
+}>) {
+  useEffect(() => {
+    const group = Symbol()
+    delegatedGroups.set(group, sections)
+
+    return () => {
+      delegatedGroups.delete(group)
+    }
+  }, [delegatedGroups, sections])
+
+  return <>{children}</>
+}
+
+function CustomPageSections({
+  contentType,
+  sections,
+  settings,
+  renderSections,
+}: Readonly<PageSectionsRendererProps>) {
+  const delegatedGroups = useMemo(() => new Map<symbol, Section[]>(), [])
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'production') return
+
+    const rendered = Array.from(delegatedGroups.values()).flat()
+    const remaining = new Map<Section, number>()
+    for (const section of sections) {
+      remaining.set(section, (remaining.get(section) ?? 0) + 1)
+    }
+    for (const section of rendered) {
+      remaining.set(section, (remaining.get(section) ?? 0) - 1)
+    }
+
+    if (Array.from(remaining.values()).some((count) => count !== 0)) {
+      const expectedNames = sections.map(({ name }) => name).join(', ')
+      const renderedNames = rendered.map(({ name }) => name).join(', ')
+      console.warn(
+        `PageSectionsRenderer for "${contentType}" must render every section exactly once using the original section objects. Expected: ${expectedNames}. Rendered: ${renderedNames}.`
+      )
+    }
+  }, [delegatedGroups, sections, contentType, settings])
+
+  return (
+    <PageSectionsRenderer
+      contentType={contentType}
+      sections={sections}
+      settings={settings}
+      renderSections={(pageSections) => {
+        const content = renderSections(pageSections)
+        if (process.env.NODE_ENV === 'production') return content
+
+        return (
+          <TrackedPageSections
+            sections={pageSections}
+            delegatedGroups={delegatedGroups}
+          >
+            {content}
+          </TrackedPageSections>
+        )
+      }}
+    />
+  )
+}
+
 function RenderSections({
   children,
+  contentType,
   globalSections,
   sections,
+  settings,
   components = COMPONENTS,
 }: PropsWithChildren<Props>) {
   const { firstSections, lastSections } = useDividedSections(
     globalSections ?? sections
   )
-
-  const augmentedSections = useMemo(
-    () => withRegionSliderSection(sections, globalSections),
-    [sections, globalSections]
-  )
+  const pageSections = sections ?? EMPTY_SECTIONS
+  const injectedSections = getInjectedSections(pageSections, globalSections)
 
   const hasNoSections = globalSections == null && sections == null
 
@@ -241,15 +314,34 @@ function RenderSections({
   const shouldDisplayPreviewTag = isContentPlatformSource() && router.isPreview
   const mainLandmark = storeConfig.experimental?.mainLandmark === true
 
+  const renderSections = (sections: Section[]) => (
+    <RenderSectionsBase
+      sections={sections}
+      components={components}
+      isInteractive={isInteractive}
+    />
+  )
+
   const pageContent = (
     <>
-      {augmentedSections.length > 0 && (
-        <RenderSectionsBase
-          sections={augmentedSections}
-          components={components}
-          isInteractive={isInteractive}
-        />
-      )}
+      {pageSections.length > 0 &&
+        (contentType && contentType !== '404' && contentType !== '500' ? (
+          <SectionBoundary
+            name="PageSectionsRenderer"
+            fallback={renderSections(pageSections)}
+            resetKey={`${contentType}:${router.asPath?.split(/[?#]/, 1)[0]}`}
+          >
+            <CustomPageSections
+              contentType={contentType}
+              sections={pageSections}
+              settings={settings}
+              renderSections={renderSections}
+            />
+          </SectionBoundary>
+        ) : (
+          renderSections(pageSections)
+        ))}
+      {injectedSections.length > 0 && renderSections(injectedSections)}
       {children}
     </>
   )
