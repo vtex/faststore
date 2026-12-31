@@ -52,7 +52,7 @@ const ALLOWED_HEADERS = {
 
       return invalid.length === 0
         ? undefined
-        : `has unknown policy ${invalid.map((t) => `"${t}"`).join(', ')}. Allowed: ${allowed.join(', ')}`
+        : `has unknown policy ${invalid.map((t) => JSON.stringify(t)).join(', ')}. Allowed: ${allowed.join(', ')}`
     },
   },
   'permissions-policy': { name: 'Permissions-Policy' },
