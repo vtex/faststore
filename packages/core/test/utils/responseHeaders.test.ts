@@ -196,6 +196,19 @@ describe('validateResponseHeaders', () => {
     ])
   })
 
+  it('rejects an HSTS value with a repeated directive', () => {
+    for (const value of [
+      'max-age=31536000; max-age=31536000',
+      'max-age=600; includeSubDomains; IncludeSubDomains',
+    ]) {
+      expect(
+        validateResponseHeaders(
+          single({ key: 'Strict-Transport-Security', value })
+        )
+      ).toEqual([expect.stringContaining('repeats the directive')])
+    }
+  })
+
   it('checks the values that have a fixed format', () => {
     expect(
       validateResponseHeaders(

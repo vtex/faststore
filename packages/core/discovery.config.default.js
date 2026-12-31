@@ -158,6 +158,9 @@ module.exports = {
   // such as GTM, Partytown or checkout, images, API calls, or the CMS preview
   // get blocked) and the build cannot catch it. Try it first as
   // Content-Security-Policy-Report-Only in a preview, then switch it on.
+  // Report-only does not enforce frame-ancestors, so check that the CMS
+  // preview still opens with the enforced policy on a preview deployment
+  // before production.
   // Example:
   //
   // headers: [

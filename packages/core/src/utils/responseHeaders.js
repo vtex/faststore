@@ -16,10 +16,23 @@
 const ALLOWED_HEADERS = {
   'strict-transport-security': {
     name: 'Strict-Transport-Security',
-    check: (value) =>
-      /(^|;)\s*max-age=\d+\s*(;|$)/i.test(value)
+    check: (value) => {
+      const names = value
+        .split(';')
+        .map((directive) => directive.split('=')[0].trim().toLowerCase())
+        .filter(Boolean)
+      const repeated = names.filter((name, i) => names.indexOf(name) !== i)
+
+      // Browsers ignore the whole header when a directive repeats (RFC 6797,
+      // section 6.1), so the policy would silently not apply.
+      if (repeated.length > 0) {
+        return `repeats the directive ${[...new Set(repeated)].join(', ')}, which makes browsers ignore the header`
+      }
+
+      return /(^|;)\s*max-age=\d+\s*(;|$)/i.test(value)
         ? undefined
-        : 'must contain max-age=<seconds> (e.g. "max-age=31536000")',
+        : 'must contain max-age=<seconds> (e.g. "max-age=31536000")'
+    },
   },
   'content-security-policy': { name: 'Content-Security-Policy' },
   'content-security-policy-report-only': {
