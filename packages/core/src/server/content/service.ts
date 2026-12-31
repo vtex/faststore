@@ -80,7 +80,9 @@ export class ContentService {
       }
 
       const pages = (await this.getMultipleContent(plpParams)).data
-      if (!pages?.length) throw new MissingContentError(options.cmsOptions)
+      if (!pages?.length) {
+        throw new MissingContentError(this.convertOptionsToParams(options))
+      }
       return findBestPLPTemplate(
         pages as Partial<PLPContentType>[],
         options.slug,
@@ -110,7 +112,9 @@ export class ContentService {
       }
 
       const pages = (await this.getMultipleContent(pdpParams)).data
-      if (!pages.length) throw new MissingContentError(options.cmsOptions)
+      if (!pages.length) {
+        throw new MissingContentError(this.convertOptionsToParams(options))
+      }
       return findBestPDPTemplate(
         pages as Partial<PDPContentType>[],
         product
