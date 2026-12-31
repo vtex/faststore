@@ -2,6 +2,7 @@ import React, {
   createContext,
   type ReactNode,
   useCallback,
+  useMemo,
   useState,
 } from 'react'
 
@@ -108,35 +109,51 @@ function ProductComparisonProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  function handleProductsComparison(products: IProductComparison[]) {
-    const productSelectedWithFullData = products.map((product) => {
-      const productAlreadySelected = products.find((p) => p.id === product.id)
-      return {
-        ...product,
-        ...productAlreadySelected,
-      }
-    })
+  const handleProductsComparison = useCallback(
+    (products: IProductComparison[]) => {
+      const productSelectedWithFullData = products.map((product) => {
+        const productAlreadySelected = products.find((p) => p.id === product.id)
+        return {
+          ...product,
+          ...productAlreadySelected,
+        }
+      })
 
-    setProducts(productSelectedWithFullData)
-  }
+      setProducts(productSelectedWithFullData)
+    },
+    []
+  )
 
-  function clearProducts() {
+  const clearProducts = useCallback(() => {
     setProductIds([])
     setProducts([])
-  }
+  }, [])
+
+  // A new value on every render would update every consumer whenever the
+  // parent renders, including Suspense boundaries below that are still
+  // hydrating, which makes React discard their server HTML (error #421).
+  const value = useMemo(
+    () => ({
+      isOpen,
+      setIsOpen,
+      productIds,
+      products,
+      handleProductsIds,
+      handleProductsComparison,
+      clearProducts,
+    }),
+    [
+      isOpen,
+      productIds,
+      products,
+      handleProductsIds,
+      handleProductsComparison,
+      clearProducts,
+    ]
+  )
 
   return (
-    <ProductComparisonContext.Provider
-      value={{
-        isOpen,
-        setIsOpen,
-        productIds,
-        products,
-        handleProductsIds,
-        handleProductsComparison,
-        clearProducts,
-      }}
-    >
+    <ProductComparisonContext.Provider value={value}>
       {children}
     </ProductComparisonContext.Provider>
   )
