@@ -601,12 +601,18 @@ describe('ContentService', () => {
       expect((error as Error).message).toContain(
         `account: ${config.api.storeId}, project: faststore, locale: default`
       )
+      expect((error as Error).message).toContain(
+        'defaults to faststore when unset'
+      )
     })
 
     it('keeps the Headless CMS message free of Content Platform fields', () => {
+      useHeadlessCms()
       const { message } = new MissingContentError({ contentType: 'plp' })
 
-      expect(message).toContain('for content type plp. Add content')
+      expect(message).toContain(
+        `Missing content on the ${contentSource.type} for content type plp. Add content`
+      )
       expect(message).not.toContain('contentSource.project')
     })
   })
