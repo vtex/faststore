@@ -11,6 +11,7 @@ import {
 import { useCallback, useMemo } from 'react'
 
 import { Image } from 'src/components/ui/Image'
+import CartPriceNotice from 'src/components/cart/CartPriceNotice'
 import type { AnalyticsItem } from 'src/sdk/analytics/types'
 import type { CartItem as ICartItem } from 'src/sdk/cart'
 import { cartStore } from 'src/sdk/cart'
@@ -20,6 +21,7 @@ import {
   formatCartLinePrice,
 } from 'src/sdk/cart/priceLine'
 import type { CartPriceMessages } from 'src/sdk/cart/priceLine'
+import { priceChangeNotice, previousShownPrice } from 'src/sdk/cart/shownPrice'
 import { usePriceFormatter } from 'src/sdk/product/useFormattedPrice'
 import { useSession } from 'src/sdk/session'
 
@@ -84,8 +86,6 @@ function CartItem({
 }: Readonly<Props>) {
   const btnProps = useRemoveButton(item)
 
-  const formatPrice = usePriceFormatter()
-
   const { sendCartItemEvent } = useCartItemEvent()
 
   const onQuantityChange = useCallback(
@@ -107,6 +107,18 @@ function CartItem({
   const price = taxesConfiguration?.usePriceWithTaxes
     ? item.priceWithTaxes
     : item.price
+
+  const priceUnavailable = item.priceState?.available === false
+  const previous = priceUnavailable
+    ? undefined
+    : previousShownPrice(item.itemOffered.sku, price)
+  const formatPrice = usePriceFormatter()
+  const formattedCurrent = formatPrice(price)
+  const formattedPrevious = formatPrice(previous ?? price)
+  const notice =
+    priceChangeNotice(previous, price, (value) =>
+      value === previous ? formattedPrevious : formattedCurrent
+    ) ?? undefined
 
   const listPrice = taxesConfiguration?.usePriceWithTaxes
     ? item.listPriceWithTaxes
@@ -130,10 +142,20 @@ function CartItem({
       quantity={item.quantity}
       onQuantityChange={onQuantityChange}
       removeBtnProps={btnProps}
+      unavailablePrice={
+        priceUnavailable ? (
+          <CartPriceNotice
+            sku={item.itemOffered.sku}
+            message={formatCartLinePrice(item, '', priceMessages)}
+            reasonKey={item.priceState?.reasonKey}
+          />
+        ) : undefined
+      }
       data-sku={item.itemOffered.sku}
       data-seller={item.seller.identifier}
       unitMultiplier={item.itemOffered.unitMultiplier}
       useUnitMultiplier={useUnitMultiplier}
+      notice={notice}
     >
       <UICartItemImage>
         <Image

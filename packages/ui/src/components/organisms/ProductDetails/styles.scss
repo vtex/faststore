@@ -128,6 +128,35 @@
   [data-fs-product-details-values] {
     display: flex;
     justify-content: space-between;
+
+    &:has([data-fs-discovery-price-details]) {
+      display: block;
+    }
+  }
+
+  [data-fs-discovery-price-details] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fs-spacing-2);
+    align-items: flex-start;
+    width: 100%;
+    min-width: 0;
+
+    [data-fs-discovery-price-message] {
+      margin: 0;
+      font-size: var(--fs-text-size-2);
+      font-weight: var(--fs-text-weight-regular);
+      line-height: 1.5;
+      color: var(--fs-color-text);
+      overflow-wrap: break-word;
+      white-space: normal;
+    }
+
+    [data-fs-button] {
+      --fs-button-border-radius: var(--fs-border-radius-pill);
+
+      width: fit-content;
+    }
   }
 
   // -----------------------------

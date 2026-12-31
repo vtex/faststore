@@ -31,6 +31,17 @@
   --fs-cart-item-skus-column-gap          : var(--fs-spacing-1);
   --fs-cart-item-skus-row-gap             : var(--fs-spacing-0);
 
+  // Price notice
+  --fs-cart-item-price-notice-text-size   : var(--fs-text-size-legend);
+  --fs-cart-item-price-notice-text-color  : var(--fs-color-text-light);
+  --fs-cart-item-price-notice-line-height : 1.4;
+
+  // Unavailable price
+  --fs-cart-item-price-unavailable-text-size   : var(--fs-text-size-legend);
+  --fs-cart-item-price-unavailable-text-color  : var(--fs-color-text-light);
+  --fs-cart-item-price-unavailable-row-gap     : var(--fs-spacing-1);
+  --fs-cart-item-price-unavailable-line-height : 1.4;
+
   // --------------------------------------------------------
   // Structural Styles
   // --------------------------------------------------------
@@ -103,6 +114,54 @@
       border-color: transparent;
       border-top-left-radius: 0;
       border-top-right-radius: 0;
+    }
+  }
+
+  [data-fs-cart-item-price-notice] {
+    width: 100%;
+    padding: var(--fs-spacing-1) var(--fs-cart-item-padding) var(--fs-cart-item-padding);
+    font-size: var(--fs-cart-item-price-notice-text-size);
+    line-height: var(--fs-cart-item-price-notice-line-height);
+    color: var(--fs-cart-item-price-notice-text-color);
+  }
+
+  // Phrase that replaces the price, on its own full-width line under the
+  // actions. The price rules do not apply here, so the sentence keeps the
+  // small, regular type of the notice.
+  [data-fs-cart-item-price-unavailable] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fs-cart-item-price-unavailable-row-gap);
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: var(--fs-spacing-1) var(--fs-cart-item-padding) var(--fs-cart-item-padding);
+    font-size: var(--fs-cart-item-price-unavailable-text-size);
+    font-weight: var(--fs-text-weight-regular);
+    line-height: var(--fs-cart-item-price-unavailable-line-height);
+    color: var(--fs-cart-item-price-unavailable-text-color);
+    text-align: start;
+
+    [data-fs-button] {
+      // The retry is neutral on purpose: it does not borrow the primary color.
+      // `secondary` is the only outlined variant of the Button — `primary` is
+      // filled and `tertiary` has no border — so the outline stays and only the
+      // tokens change.
+      --fs-button-border-radius : var(--fs-border-radius-pill);
+      --fs-button-border-width  : var(--fs-border-width);
+      --fs-button-text-size     : var(--fs-text-size-legend);
+
+      --fs-button-secondary-text-color           : var(--fs-color-text);
+      --fs-button-secondary-bkg-color            : var(--fs-color-neutral-0);
+      --fs-button-secondary-border-color         : var(--fs-color-neutral-3);
+
+      --fs-button-secondary-text-color-hover     : var(--fs-color-text);
+      --fs-button-secondary-bkg-color-hover      : var(--fs-color-neutral-1);
+      --fs-button-secondary-border-color-hover   : var(--fs-color-neutral-4);
+
+      --fs-button-secondary-text-color-active    : var(--fs-color-text);
+      --fs-button-secondary-bkg-color-active     : var(--fs-color-neutral-2);
+      --fs-button-secondary-border-color-active  : var(--fs-color-neutral-4);
     }
   }
 

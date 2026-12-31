@@ -80,17 +80,17 @@ export const StoreOffer: Record<string, GraphqlResolver<Root>> = {
     return null
   },
   priceState: (root) => {
-    let stampSource: object | null = null
+    let source: object | null = null
 
     if (isSearchItem(root)) {
-      stampSource = root.product
+      source = root.product
     } else if (isOrderFormItem(root)) {
-      stampSource = root
+      source = root
     }
 
     return {
       ...resolvePriceState(root.priceState),
-      priceAffectingParams: readPriceAffectingParamsStamp(stampSource),
+      priceAffectingParams: readPriceAffectingParamsStamp(source),
     }
   },
   price: (root) => {

@@ -17,6 +17,8 @@ export interface PageGlobalContext {
 export interface PDPContext extends PageGlobalContext {
   data?: ServerProductQueryQuery &
     ClientProductQueryQuery['product'] & { isValidating?: boolean }
+  // One price request per call. Resolves to whether the price is available.
+  retryPrice?: () => Promise<boolean>
 }
 
 export interface PLPContext extends PageGlobalContext {

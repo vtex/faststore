@@ -28,7 +28,10 @@ vi.mock('next/dynamic', () => ({
           'data-testid': chunk,
           'data-props': JSON.stringify(serializableProps),
         },
-        children
+        children,
+        // The checkout button reaches the footer through a prop, so the stub
+        // renders it to keep it in the tree.
+        props.checkoutButton as React.ReactNode
       )
     }
   },
@@ -136,6 +139,52 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks()
+})
+
+describe('CartSidebar unavailable price', () => {
+  it('hides the totals and disables checkout when a line has no price', () => {
+    useCart.mockReturnValue({
+      items: [
+        {
+          ...cartItem,
+          priceState: {
+            available: false,
+            reasonKey: 'PRICE_REQUEST_FAILED',
+          },
+        },
+      ],
+      gifts: [],
+      totalItems: 1,
+      isValidating: false,
+      subTotal: 100,
+      total: 100,
+      subTotalWithTaxes: 110,
+      totalWithTaxes: 110,
+    })
+
+    const { getByTestId, queryByTestId } = render(
+      <CartSidebar {...sidebarProps} />
+    )
+
+    expect(queryByTestId('OrderSummary')).toBeNull()
+
+    const checkout = JSON.parse(
+      getByTestId('UIButton').getAttribute('data-props') ?? '{}'
+    ) as Record<string, unknown>
+
+    expect(checkout.disabled).toBe(true)
+  })
+
+  it('keeps the totals and the enabled checkout when every line has a price', () => {
+    const { getByTestId } = render(<CartSidebar {...sidebarProps} />)
+
+    const checkout = JSON.parse(
+      getByTestId('UIButton').getAttribute('data-props') ?? '{}'
+    ) as Record<string, unknown>
+
+    expect(getByTestId('OrderSummary')).toBeTruthy()
+    expect(checkout.disabled).toBeFalsy()
+  })
 })
 
 describe('CartSidebar recommendation shelf gate', () => {

@@ -31,6 +31,11 @@
   [data-fs-tile] {
     min-width: var(--fs-tiles-tile-min-width);
 
+    &:has([data-fs-discovery-price-message]) {
+      align-self: start;
+      height: auto;
+    }
+
     > * {
       overflow: hidden;
       border-radius: var(--fs-tiles-tile-border-radius);
@@ -42,6 +47,15 @@
       }
 
       @include utilities.media(">=notebook") { grid-auto-rows: 80% auto; }
+
+      // The percentage image row leaves no room for the wrapped phrase
+      // and the retry button, and overflow clips them.
+      &:has([data-fs-discovery-price-message]) {
+        grid-auto-rows: auto;
+        height: auto;
+
+        [data-fs-product-card-image] { height: auto; }
+      }
     }
   }
 

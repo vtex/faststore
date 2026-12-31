@@ -31,6 +31,16 @@ describe('discovery price phrase', () => {
     ).toBe('Sign in to see the price')
   })
 
+  it('shows the request failure phrase', () => {
+    expect(
+      spotText(
+        { available: false, reasonKey: 'PRICE_REQUEST_FAILED' },
+        'R$ 10',
+        true
+      )
+    ).toBe('Price temporarily unavailable')
+  })
+
   it('shows the generic phrase for any other reason, including an empty one', () => {
     expect(
       spotText({ available: false, reasonKey: 'OTHER' }, 'R$ 10', true)
@@ -106,6 +116,18 @@ describe('discovery offer presentation', () => {
       priceState: {
         available: false,
         reasonKey: 'PRICE_REQUIRES_LOGIN',
+      },
+      canBuy: false,
+    })
+  })
+
+  it('marks a request failure and keeps the screen number', () => {
+    expect(presentDiscoveryOffer(offer, screen, 'request-error')).toEqual({
+      spot: 8,
+      spotWithTaxes: 9,
+      priceState: {
+        available: false,
+        reasonKey: 'PRICE_REQUEST_FAILED',
       },
       canBuy: false,
     })

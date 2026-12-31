@@ -102,7 +102,8 @@ describe('ProductCard discovery price', () => {
   it('shows the phrase, an empty list price, no discount badge, and a disabled button', () => {
     const { container } = renderCard()
 
-    expect(screen.getByText('Sign in to see the price')).toBeInTheDocument()
+    const message = container.querySelector('[data-fs-discovery-price-message]')
+    expect(message).toHaveTextContent('Sign in to see the price')
     const listPrice = screen.getByTestId('list-price')
     expect(listPrice).not.toHaveTextContent('R$')
     expect(listPrice).not.toHaveTextContent('Sign in to see the price')
@@ -113,6 +114,25 @@ describe('ProductCard discovery price', () => {
     expect(button).toBeDisabled()
     fireEvent.click(button)
     expect(onButtonClick).not.toHaveBeenCalled()
+  })
+
+  it('shows the request failure phrase and keeps the button disabled', () => {
+    renderCard(
+      product({
+        priceState: {
+          available: false,
+          reasonKey: 'PRICE_REQUEST_FAILED',
+        },
+      })
+    )
+
+    expect(
+      screen.getByText('Price temporarily unavailable')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Try again/ })
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
   })
 
   it('keeps a zero available price and an enabled button', () => {

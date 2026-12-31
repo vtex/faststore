@@ -5,7 +5,7 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { SWRConfig } from 'swr'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockRequest = vi.hoisted(() => vi.fn())
 const mockReplace = vi.hoisted(() => vi.fn())
@@ -150,5 +150,102 @@ describe('useProductQuery', () => {
 
     expect(result.current.error).toBeUndefined()
     expect(mockReplace).not.toHaveBeenCalled()
+  })
+})
+
+describe('useProductQuery retryPrice', () => {
+  const offerResponse = (available: boolean) => ({
+    product: {
+      id: '123',
+      offers: {
+        offers: [
+          {
+            price: 10,
+            priceWithTaxes: 12,
+            priceState: {
+              available,
+              reasonKey: available ? null : 'PRICE_REQUEST_FAILED',
+            },
+          },
+        ],
+      },
+    },
+  })
+
+  const mount = () => {
+    mockUseSession.mockReturnValue({
+      channel: '{"salesChannel":"1"}',
+      locale: 'en-US',
+      b2b: null,
+    })
+
+    return renderHook(usePdpClientQuery, { wrapper: isolatedCache })
+  }
+
+  beforeEach(() => {
+    window.localStorage.removeItem('fsPriceMock')
+  })
+
+  afterEach(() => {
+    window.localStorage.removeItem('fsPriceMock')
+    vi.clearAllMocks()
+  })
+
+  it('answers false when the response still has no price', async () => {
+    mockRequest.mockResolvedValue(offerResponse(false))
+
+    const { result } = mount()
+
+    await waitFor(() => expect(mockRequest).toHaveBeenCalled())
+
+    await expect(result.current.retryPrice()).resolves.toBe(false)
+  })
+
+  it('answers true when the response brings the price', async () => {
+    mockRequest.mockResolvedValue(offerResponse(true))
+
+    const { result } = mount()
+
+    await waitFor(() => expect(mockRequest).toHaveBeenCalled())
+
+    await expect(result.current.retryPrice()).resolves.toBe(true)
+  })
+
+  it('answers false when the local mock keeps the failure', async () => {
+    window.localStorage.setItem('fsPriceMock', 'request-error')
+    mockRequest.mockResolvedValue(offerResponse(true))
+
+    const { result } = mount()
+
+    await waitFor(() => expect(mockRequest).toHaveBeenCalled())
+
+    await expect(result.current.retryPrice()).resolves.toBe(false)
+  })
+
+  it('sends one request per retry', async () => {
+    mockRequest.mockResolvedValue(offerResponse(true))
+
+    const { result } = mount()
+
+    await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(1))
+
+    await result.current.retryPrice()
+
+    expect(mockRequest).toHaveBeenCalledTimes(2)
+  })
+
+  it('forwards a failed retry instead of swallowing it', async () => {
+    mockRequest
+      .mockResolvedValueOnce(offerResponse(true))
+      .mockRejectedValueOnce({ status: 500, message: 'boom' })
+
+    const { result } = mount()
+
+    await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(1))
+
+    await expect(result.current.retryPrice()).rejects.toMatchObject({
+      status: 500,
+    })
+    expect(mockRequest).toHaveBeenCalledTimes(2)
   })
 })

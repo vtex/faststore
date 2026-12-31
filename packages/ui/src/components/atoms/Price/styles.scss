@@ -24,8 +24,46 @@
   }
 
   &[data-fs-price-variant="spot"] {
+    font-weight: var(--fs-price-spot-font-weight);
     line-height: 1.7;
     color: var(--fs-price-spot-color);
-    font-weight: var(--fs-price-spot-font-weight);
+  }
+
+  // Phrase that replaces the number. The spot rule above stays for the price.
+  &:has([data-fs-discovery-price-message]) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    font-weight: var(--fs-text-weight-regular);
+    line-height: 1.4;
+  }
+
+  [data-fs-discovery-price-message] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fs-spacing-1);
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 var(--fs-spacing-0) var(--fs-spacing-1);
+    margin: 0;
+    font-size: var(--fs-text-size-legend);
+    font-weight: var(--fs-text-weight-regular);
+    line-height: 1.4;
+    color: var(--fs-color-text-light);
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  [data-fs-discovery-price-message-text] {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    white-space: normal;
   }
 }

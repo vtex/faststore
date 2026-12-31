@@ -104,6 +104,20 @@ describe('cart price line', () => {
     ).toBe('Sign in to see the price')
   })
 
+  it('shows the request failure phrase', () => {
+    expect(
+      formatCartLinePrice(
+        {
+          priceState: {
+            available: false,
+            reasonKey: 'PRICE_REQUEST_FAILED',
+          },
+        },
+        'R$ 10'
+      )
+    ).toBe('Price temporarily unavailable')
+  })
+
   it('shows the generic phrase for an unknown reason', () => {
     expect(
       formatCartLinePrice(
