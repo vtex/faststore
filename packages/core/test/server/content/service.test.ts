@@ -9,6 +9,8 @@ import {
   ContentSourceType,
 } from '../../../src/server/content/types'
 import { contentSource } from '../../../discovery.config'
+import config from '../../../discovery.config'
+import MissingContentError from '../../../src/sdk/error/MissingContentError'
 
 type ContentSourceConfig = { type: string }
 type DiscoveryConfigModule = {
@@ -530,6 +532,89 @@ describe('ContentService', () => {
         expect(clientCP.listEntriesWithContent).not.toHaveBeenCalled()
         expect(page.sections).toEqual([{ name: 'Other' }])
       })
+    })
+  })
+
+  describe('Content Platform missing content', () => {
+    const contentPlatformSource = contentSource as ContentSourceConfig & {
+      project?: string
+    }
+
+    beforeEach(() => {
+      useContentPlatform()
+      contentPlatformSource.project = 'example-project'
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+    })
+
+    afterEach(() => {
+      useHeadlessCms()
+      delete contentPlatformSource.project
+      vi.restoreAllMocks()
+    })
+
+    const expectLookupInMessage = (error: unknown, contentType: string) => {
+      expect(error).toBeInstanceOf(MissingContentError)
+      const { message } = error as Error
+      expect(message).toContain(
+        `Missing content on the ${contentSource.type} for content type ${contentType}`
+      )
+      expect(message).toContain(
+        `account: ${config.api.storeId}, project: example-project, locale: pt-BR`
+      )
+      expect(message).toContain('api.storeId')
+      expect(message).toContain('contentSource.project')
+      expect(message).not.toContain('"slug"')
+    }
+
+    it('names the account, project and locale when a PLP has no template', async () => {
+      const { service } = createServiceWithClient([[]])
+
+      const error = await service
+        .getPlpContent({ slug: 'camisetas', locale: 'pt-BR' }, [])
+        .catch((err: unknown) => err)
+
+      expectLookupInMessage(error, 'plp')
+    })
+
+    it('names the account, project and locale when a PDP has no template', async () => {
+      const { service } = createServiceWithClient([[]])
+
+      const error = await service
+        .getPdpContent(toProduct('/camiseta-azul-123/p'), {
+          slug: 'camiseta-azul-123',
+          locale: 'pt-BR',
+        })
+        .catch((err: unknown) => err)
+
+      expectLookupInMessage(error, 'pdp')
+    })
+
+    it('falls back to the default project when contentSource.project is not set', async () => {
+      delete contentPlatformSource.project
+      const { service } = createServiceWithClient([[]])
+
+      const error = await service
+        .getPdpContent(toProduct('/camiseta-azul-123/p'), {
+          slug: 'camiseta-azul-123',
+        })
+        .catch((err: unknown) => err)
+
+      expect((error as Error).message).toContain(
+        `account: ${config.api.storeId}, project: faststore, locale: default`
+      )
+      expect((error as Error).message).toContain(
+        'defaults to faststore when unset'
+      )
+    })
+
+    it('keeps the Headless CMS message free of Content Platform fields', () => {
+      useHeadlessCms()
+      const { message } = new MissingContentError({ contentType: 'plp' })
+
+      expect(message).toContain(
+        `Missing content on the ${contentSource.type} for content type plp. Add content`
+      )
+      expect(message).not.toContain('contentSource.project')
     })
   })
 
