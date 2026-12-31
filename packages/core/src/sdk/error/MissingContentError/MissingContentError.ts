@@ -18,7 +18,7 @@ function describeContentPlatformLookup({
 }: EntryPathParams): string {
   return ` (account: ${accountName}, project: ${storeId}, locale: ${
     locale ?? 'default'
-  }). The account comes from api.storeId and the project from contentSource.project in discovery.config.js.`
+  }). The account comes from api.storeId and the project from contentSource.project in discovery.config.js, which defaults to faststore when unset.`
 }
 
 export default class MissingContentError extends Error {
