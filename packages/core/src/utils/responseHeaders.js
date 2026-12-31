@@ -168,6 +168,15 @@ function validateResponseHeaders(config) {
         return
       }
 
+      // Node refuses to send a header with other characters (ERR_INVALID_CHAR),
+      // which would fail every matching response at runtime, not at build.
+      if (/[^\t\x20-\x7e]/.test(header.value)) {
+        errors.push(
+          `${hat}.value of ${allowed.name} must use only printable ASCII characters (check for curly quotes like \u2018 \u2019 copied from a document)`
+        )
+        return
+      }
+
       const problem = allowed.check?.(header.value.trim())
       if (problem) {
         errors.push(`${hat}.value of ${allowed.name} ${problem}`)

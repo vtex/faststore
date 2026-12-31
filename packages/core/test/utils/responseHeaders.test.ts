@@ -166,6 +166,20 @@ describe('validateResponseHeaders', () => {
     ])
   })
 
+  it('rejects values with characters Node cannot send', () => {
+    for (const value of [
+      'frame-ancestors \u2018self\u2019',
+      'camera=()\u0000',
+      'max-age=300 \u00e9',
+    ]) {
+      expect(
+        validateResponseHeaders(
+          single({ key: 'Content-Security-Policy', value })
+        )
+      ).toEqual([expect.stringContaining('printable ASCII')])
+    }
+  })
+
   it('rejects a header repeated in the same entry', () => {
     expect(
       validateResponseHeaders([
