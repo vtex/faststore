@@ -11,22 +11,10 @@
 
 // @ts-ignore motivation: cannot find the draftjs-to-html package types.
 import draftToHtml from 'draftjs-to-html'
-import { $generateHtmlFromNodes } from '@lexical/html'
-import { createHeadlessEditor } from '@lexical/headless'
-import { LinkNode } from '@lexical/link'
-import { HeadingNode, QuoteNode } from '@lexical/rich-text'
-import { ListNode, ListItemNode } from '@lexical/list'
-import { CodeNode } from '@lexical/code'
-import { HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode'
-import {
-  ParagraphNode,
-  TextNode,
-  RootNode,
-  type SerializedEditorState,
-} from 'lexical'
+import type { SerializedEditorState } from 'lexical'
 import { RichText as UIRichText } from '@faststore/ui'
 import { isContentPlatformSource } from 'src/server/content/utils'
-import { RichTextImageNode } from './RichTextImageNode'
+import { serializedStateToHtml } from './lexicalToHtml'
 
 export interface RichTextProps {
   /**
@@ -113,36 +101,7 @@ function lexicalToHtml(content: string) {
     return ''
   }
 
-  const editor = createHeadlessEditor({
-    nodes: [
-      RootNode,
-      ParagraphNode,
-      TextNode,
-      LinkNode,
-      HeadingNode,
-      QuoteNode,
-      ListNode,
-      ListItemNode,
-      CodeNode,
-      HorizontalRuleNode,
-      RichTextImageNode,
-    ],
-    onError: (error) => {
-      throw error
-    },
-  })
-
-  let html = ''
-
-  editor.update(() => {
-    const editorState = editor.parseEditorState(lexicalState)
-    editor.setEditorState(editorState)
-  })
-
-  editor.read(() => {
-    html = $generateHtmlFromNodes(editor, null)
-  })
-
+  const html = serializedStateToHtml(lexicalState)
   const withLinks = replaceLinkElements(html)
   const withLists = replaceLists(withLinks)
   return fixNestedListStructure(withLists)
