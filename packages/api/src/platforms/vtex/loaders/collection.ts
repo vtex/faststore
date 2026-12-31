@@ -91,6 +91,15 @@ export const getCollectionLoader = (_: Options, clients: Clients) => {
             }
           }
 
+          // Brands and collections are always single-segment, so a multi-segment
+          // slug that is not a category cannot match them. Stop here instead of
+          // spending two more catalog calls (e.g. on invalid URLs from scrapers).
+          if (normalizedSlug.includes('/')) {
+            throw new NotFoundError(
+              `No catalog entity found for slug: ${key.slug}. Multi-segment slugs only resolve to categories.`
+            )
+          }
+
           // Step 2: brand (always single-segment)
           const brand = await clients.commerce.catalog.byLinkId.brand(
             normalizedSlug,

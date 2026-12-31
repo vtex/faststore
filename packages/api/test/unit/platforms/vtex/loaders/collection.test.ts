@@ -196,6 +196,31 @@ describe('getCollectionLoader', () => {
       // return only the category that is a direct child of "apparel".
       expect(mockCategory).toHaveBeenCalledWith('apparel/shirts', undefined)
     })
+
+    it('does not try brand or collection when the category lookup fails', async () => {
+      mockCategory.mockResolvedValueOnce(null)
+
+      await expect(
+        makeLoader().load({ slug: 'some-product-123/646' })
+      ).rejects.toBeInstanceOf(NotFoundError)
+
+      expect(mockCategory).toHaveBeenCalledTimes(1)
+      expect(mockBrand).not.toHaveBeenCalled()
+      expect(mockCollection).not.toHaveBeenCalled()
+    })
+
+    it('still tries brand and collection for a single-segment slug', async () => {
+      mockCategory.mockResolvedValueOnce(null)
+      mockBrand.mockResolvedValueOnce(null)
+      mockCollection.mockResolvedValueOnce(null)
+
+      await expect(
+        makeLoader().load({ slug: 'some-product-123' })
+      ).rejects.toBeInstanceOf(NotFoundError)
+
+      expect(mockBrand).toHaveBeenCalledTimes(1)
+      expect(mockCollection).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('locale forwarding', () => {
