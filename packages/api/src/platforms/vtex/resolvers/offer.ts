@@ -9,6 +9,7 @@ import {
   price,
   sellingPrice,
 } from '../utils/productStock'
+import { readPriceAffectingParamsStamp } from '../utils/priceAffectingParams'
 import { resolvePriceState } from '../utils/priceState'
 import { withTax } from '../utils/taxes'
 import type { StoreAggregateOffer } from './aggregateOffer'
@@ -78,7 +79,20 @@ export const StoreOffer: Record<string, GraphqlResolver<Root>> = {
 
     return null
   },
-  priceState: () => resolvePriceState(),
+  priceState: (root) => {
+    let stampSource: object | null = null
+
+    if (isSearchItem(root)) {
+      stampSource = root.product
+    } else if (isOrderFormItem(root)) {
+      stampSource = root
+    }
+
+    return {
+      ...resolvePriceState(root.priceState),
+      priceAffectingParams: readPriceAffectingParamsStamp(stampSource),
+    }
+  },
   price: (root) => {
     if (isSearchItem(root)) {
       return price(root)
