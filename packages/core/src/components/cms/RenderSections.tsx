@@ -44,6 +44,21 @@ type RenderSectionsBaseProps = Props & {
    * whose lazy loading is load-bearing, so it must not be opted out wholesale.
    */
   skipLazyLoading?: boolean
+  /**
+   * Sections of this pass that render without lazy loading, matched by
+   * identity. Computed once per page by `RenderSections`, so it still holds
+   * when the page sections are rendered in more than one pass.
+   */
+  eagerSections?: ReadonlySet<unknown>
+}
+
+type RenderSectionsProps = Props & {
+  /**
+   * The page supports `experimental.serverRenderFirstSections`: with the flag
+   * on, the header sections and the first page section render on the server.
+   * Set by home, landing page and PLP templates.
+   */
+  serverRenderFirstSections?: boolean
 }
 
 const REGION_SLIDER_SECTION_NAME = 'RegionSlider'
@@ -53,6 +68,40 @@ const SECTIONS_OUT_OF_VIEWPORT = [
   'RegionModal',
   REGION_SLIDER_SECTION_NAME,
 ]
+
+/**
+ * Never rendered on the server by `experimental.serverRenderFirstSections`.
+ * Server-rendering the product gallery makes React throw error #421 during
+ * hydration and discard its server HTML.
+ */
+const SECTIONS_KEPT_LAZY = ['ProductGallery']
+
+/**
+ * Sections that `experimental.serverRenderFirstSections` renders on the
+ * server: the header sections (global sections before `Children`) and the
+ * first page section, skipping sections that only open on demand. When the
+ * first page section is kept lazy (product gallery), no page section is
+ * rendered on the server, since the next one is further down the page.
+ */
+export function getServerRenderedSections(
+  headerSections: readonly Section[],
+  pageSections: readonly Section[]
+): ReadonlySet<Section> {
+  const eager = new Set<Section>(
+    headerSections.filter(
+      ({ name }) => !SECTIONS_OUT_OF_VIEWPORT.includes(name)
+    )
+  )
+  const firstPageSection = pageSections.find(
+    ({ name }) => !SECTIONS_OUT_OF_VIEWPORT.includes(name)
+  )
+
+  if (firstPageSection && !SECTIONS_KEPT_LAZY.includes(firstPageSection.name)) {
+    eager.add(firstPageSection)
+  }
+
+  return eager
+}
 
 /** Filter CMS metadata props so they are not passed to section components (and thus to the DOM). */
 function getSectionProps(data: Record<string, unknown>) {
@@ -175,10 +224,12 @@ export const RenderSectionsBase = ({
   components,
   isInteractive,
   skipLazyLoading,
+  eagerSections,
 }: RenderSectionsBaseProps) => {
   return (
     <>
-      {sections.map(({ name, data = {}, $componentKey }, index) => {
+      {sections.map((section, index) => {
+        const { name, data = {}, $componentKey } = section
         const key = $componentKey ?? name
         const Component = components[key]
 
@@ -195,7 +246,9 @@ export const RenderSectionsBase = ({
 
         return (
           <SectionBoundary key={`cms-section-${name}-${index}`} name={name}>
-            {skipLazyLoading || data.skipLazyLoadingSection ? (
+            {skipLazyLoading ||
+            data.skipLazyLoadingSection ||
+            eagerSections?.has(section) ? (
               <Component {...sectionProps} />
             ) : (
               <LazyLoadingSection
@@ -217,14 +270,30 @@ function RenderSections({
   globalSections,
   sections,
   components = COMPONENTS,
-}: PropsWithChildren<Props>) {
-  const { firstSections, lastSections } = useDividedSections(
+  serverRenderFirstSections = false,
+}: PropsWithChildren<RenderSectionsProps>) {
+  const { hasChildren, firstSections, lastSections } = useDividedSections(
     globalSections ?? sections
   )
 
   const augmentedSections = useMemo(
     () => withRegionSliderSection(sections, globalSections),
     [sections, globalSections]
+  )
+
+  const firstSectionsOnServer =
+    serverRenderFirstSections &&
+    storeConfig.experimental?.serverRenderFirstSections === true
+
+  const eagerSections = useMemo(
+    () =>
+      firstSectionsOnServer
+        ? getServerRenderedSections(
+            hasChildren ? firstSections : EMPTY_SECTIONS,
+            augmentedSections
+          )
+        : undefined,
+    [firstSectionsOnServer, hasChildren, firstSections, augmentedSections]
   )
 
   const hasNoSections = globalSections == null && sections == null
@@ -248,6 +317,7 @@ function RenderSections({
           sections={augmentedSections}
           components={components}
           isInteractive={isInteractive}
+          eagerSections={eagerSections}
         />
       )}
       {children}
@@ -269,6 +339,7 @@ function RenderSections({
           sections={firstSections}
           components={components}
           isInteractive={isInteractive}
+          eagerSections={eagerSections}
         />
       )}
       {mainLandmark ? (
