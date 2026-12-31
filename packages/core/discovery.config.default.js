@@ -153,7 +153,12 @@ module.exports = {
   // Cache-Control, fails the build with a validation error. The CMS preview
   // loads the store inside an iframe of the VTEX Admin, so the build warns
   // when X-Frame-Options or a CSP frame-ancestors with only 'self' or 'none'
-  // applies to pages. Headers change with a new build. Example:
+  // applies to pages. Headers change with a new build.
+  // Attention: a wrong Content-Security-Policy can break the store (scripts
+  // such as GTM, Partytown or checkout, images, API calls, or the CMS preview
+  // get blocked) and the build cannot catch it. Try it first as
+  // Content-Security-Policy-Report-Only in a preview, then switch it on.
+  // Example:
   //
   // headers: [
   //   {
