@@ -1,6 +1,7 @@
 import type { GetStaticProps } from 'next'
 import { NextSeo, OrganizationJsonLd } from 'next-seo'
 import Head from 'next/head'
+import type { ComponentProps } from 'react'
 import { useRouter } from 'next/router'
 
 import RenderSections from 'src/components/cms/RenderSections'
@@ -17,7 +18,11 @@ import { injectGlobalSections } from 'src/server/cms/global'
 import type { PreviewData } from 'src/server/content/types'
 import { contentService } from 'src/server/content/service'
 import { getDynamicContent } from 'src/utils/dynamicContent'
-import { serializeJsonLd } from 'src/utils/jsonLd'
+import {
+  hasJsonLdValue,
+  pickJsonLdValues,
+  serializeJsonLd,
+} from 'src/utils/jsonLd'
 import storeConfig from '../../discovery.config'
 
 type Props = {
@@ -40,23 +45,45 @@ function Page({
     globalSettings,
   }
 
-  const publisherId = settings?.seo?.publisherId || storeConfig.seo.publisherId
+  const organization = settings?.seo?.organization
+  // The Organization emitted below carries this ID as its `@id`, so falling
+  // back to it links WebSite to Organization by reference without filling
+  // the same value twice. An explicit Publisher ID still wins, since the
+  // publisher can be an organization described elsewhere on the page.
+  // Each value is trimmed so a blank field falls through to the next one.
+  const publisherId =
+    settings?.seo?.publisherId?.trim() ||
+    storeConfig.seo.publisherId?.trim() ||
+    organization?.id?.trim()
   const titleTemplate =
     settings?.seo?.titleTemplate ??
     storeConfig.seo.titleTemplate ??
     storeConfig.seo.title
 
-  const organizationAddress = Object.entries(
-    settings?.seo?.organization?.address ?? {}
-  ).reduce(
-    (acc, [key, value]) => {
-      if (value) {
-        acc[key] = value
-      }
-      return acc
-    },
-    {} as Record<string, string>
-  )
+  // Blank CMS values are left out, so a cleared field never reaches the
+  // structured data and an Organization with nothing to say isn't rendered.
+  // next-seo only maps `id` and `type` to `@id` and `@type` at the top
+  // level, so the nested image uses the JSON-LD keys directly.
+  const organizationImage = pickJsonLdValues({
+    '@id': organization?.image?.id,
+    url: organization?.image?.url,
+    caption: organization?.image?.caption,
+  })
+  const organizationJsonLd = pickJsonLdValues({
+    // Trimmed like the `publisher` fallback above, so both carry the same ID.
+    id: organization?.id?.trim(),
+    url: organization?.url,
+    sameAs: organization?.sameAs?.filter(hasJsonLdValue),
+    logo: organization?.logo,
+    name: organization?.name,
+    legalName: organization?.legalName,
+    email: organization?.email,
+    telephone: organization?.telephone,
+    image: hasJsonLdValue(organizationImage)
+      ? { '@type': 'ImageObject', ...organizationImage }
+      : undefined,
+    address: pickJsonLdValues({ ...organization?.address }),
+  })
 
   const storeUrl = getStoreURL(router.locale)
 
@@ -105,50 +132,18 @@ function Page({
         />
       </Head>
 
-      {settings?.seo?.organization && (
+      {/*
+        Only emit Organization when one of the fields it renders has a value.
+        A cleared Organization is kept as an object with empty fields, which
+        would otherwise render a bare `{"@type":"Organization"}` next to a
+        store's own markup.
+      */}
+      {hasJsonLdValue(organizationJsonLd) && (
         <OrganizationJsonLd
           type="Organization"
-          {...(settings?.seo?.organization?.id && {
-            id: settings.seo.organization.id,
-          })}
-          {...(settings?.seo?.organization?.url && {
-            url: settings.seo.organization.url,
-          })}
-          {...(settings?.seo?.organization?.sameAs?.length && {
-            sameAs: settings.seo.organization.sameAs,
-          })}
-          {...(settings?.seo?.organization?.logo && {
-            logo: settings.seo.organization.logo,
-          })}
-          {...(settings?.seo?.organization?.name && {
-            name: settings.seo.organization.name,
-          })}
-          {...(settings?.seo?.organization?.legalName && {
-            legalName: settings.seo.organization.legalName,
-          })}
-          {...(settings?.seo?.organization?.email && {
-            email: settings.seo.organization.email,
-          })}
-          {...(settings?.seo?.organization?.telephone && {
-            telephone: settings.seo.organization.telephone,
-          })}
-          {...(settings?.seo?.organization?.image && {
-            image: {
-              type: 'ImageObject',
-              ...(settings.seo.organization.image.url && {
-                url: settings.seo.organization.image.url,
-              }),
-              ...(settings.seo.organization.image.caption && {
-                caption: settings.seo.organization.image.caption,
-              }),
-              ...(settings.seo.organization.image.id && {
-                id: settings.seo.organization.image.id,
-              }),
-            },
-          })}
-          {...(Object.keys(organizationAddress).length !== 0 && {
-            address: organizationAddress,
-          })}
+          // next-seo types `name` and `url` as required, but every
+          // Organization property is optional in schema.org and the CMS.
+          {...(organizationJsonLd as ComponentProps<typeof OrganizationJsonLd>)}
         />
       )}
 
