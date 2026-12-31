@@ -14,7 +14,11 @@ const { router, applySearchState, rendered } = vi.hoisted(() => ({
     locale: undefined as string | undefined,
   },
   applySearchState: vi.fn(),
-  rendered: { sort: '', pages: [] as number[] },
+  rendered: {
+    sort: '',
+    pages: [] as number[],
+    setState: undefined as undefined | ((state: { sort: string }) => void),
+  },
 }))
 
 vi.mock('next/router', () => ({ useRouter: () => router }))
@@ -49,9 +53,10 @@ vi.mock(
     const { default: Sort } = await import('src/components/search/Sort')
 
     function Listing() {
-      const { state, pages } = useSearch()
+      const { state, pages, setState } = useSearch()
       rendered.sort = state.sort
       rendered.pages = pages
+      rendered.setState = setState as typeof rendered.setState
 
       return <Sort />
     }
@@ -130,13 +135,17 @@ async function openStaticPlp(query: string) {
     dom: select.value,
     sort: rendered.sort,
     pages: rendered.pages,
-    url: applySearchState.mock.lastCall?.[0] as URL | undefined,
+    urlWrites: applySearchState.mock.calls.length,
   }
+
+  // A change made by the shopper is still written to the URL.
+  act(() => rendered.setState?.({ sort: 'name_asc' }))
+  const urlAfterChange = applySearchState.mock.lastCall?.[0] as URL | undefined
 
   act(() => root?.unmount())
   container.remove()
 
-  return { recoverableErrors, beforeReady, afterReady }
+  return { recoverableErrors, beforeReady, afterReady, urlAfterChange }
 }
 
 describe('static PLP opened with search params in the URL', () => {
@@ -148,7 +157,7 @@ describe('static PLP opened with search params in the URL', () => {
   })
 
   it('shows the sort from the URL once the router is ready', async () => {
-    const { recoverableErrors, beforeReady, afterReady } =
+    const { recoverableErrors, beforeReady, afterReady, urlAfterChange } =
       await openStaticPlp('sort=price_asc')
 
     expect(recoverableErrors).toEqual([])
@@ -156,11 +165,12 @@ describe('static PLP opened with search params in the URL', () => {
     // client render differs from the server HTML, the DOM keeps the server
     // value until the select's props change again.
     expect(beforeReady.dom).toBe(beforeReady.sort)
-    // Writing the server sort to the URL would drop the shopper's one.
+    // Opening the page leaves the URL as the shopper opened it.
     expect(beforeReady.urlWrites).toBe(0)
+    expect(afterReady.urlWrites).toBe(0)
     expect(afterReady.dom).toBe('price_asc')
     expect(afterReady.sort).toBe('price_asc')
-    expect(afterReady.url?.searchParams.get('sort')).toBe('price_asc')
+    expect(urlAfterChange?.searchParams.get('sort')).toBe('name_asc')
   })
 
   it('starts the gallery at the page from the URL', async () => {
@@ -168,6 +178,6 @@ describe('static PLP opened with search params in the URL', () => {
 
     expect(recoverableErrors).toEqual([])
     expect(afterReady.pages).toEqual([2])
-    expect(afterReady.url?.searchParams.get('page')).toBe('2')
+    expect(afterReady.urlWrites).toBe(0)
   })
 })
