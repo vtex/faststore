@@ -52,15 +52,15 @@ export default function ProductListing({
   const itemsPerPage = settings?.productGallery?.itemsPerPage ?? ITEMS_PER_PAGE
 
   const applySearchState = useApplySearchState()
-  // Wait for the router: before it is ready the search state ignores the
-  // query string (see `useSearchParams`), and writing it would drop it.
   useEffect(() => {
+    // Before the router is ready the search state ignores the query string
+    // (see `useSearchParams`), and Next resets the URL once it is ready anyway.
     if (!router.isReady) return
 
     if (!isContentPlatformSource() || !router.isPreview) {
       applySearchState(serializedState())
     }
-  }, [router.isReady])
+  }, [])
 
   const { data: pageProductGalleryData } = useProductGalleryQuery({
     term,

@@ -7,7 +7,7 @@ import {
 import { BreadcrumbJsonLd, NextSeo } from 'next-seo'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import type {
   ServerCollectionPageQueryQuery,
@@ -94,6 +94,24 @@ export default function ProductListingPage({
   const collection = server.collection
   const router = useRouter()
   const applySearchState = useApplySearchState()
+  // Opening a PLP must not write to the URL: Next resets a static page's URL
+  // to the one the shopper opened once the router is ready, and the search
+  // state catches up with the query string in that same render. Changes are
+  // written only after that, so the URL changes only when the shopper does.
+  const searchStateMatchesUrl = useRef(false)
+  useEffect(() => {
+    if (router.isReady) {
+      searchStateMatchesUrl.current = true
+    }
+  }, [router.isReady])
+  const handleSearchStateChange = useCallback(
+    (url: URL) => {
+      if (searchStateMatchesUrl.current) {
+        applySearchState(url)
+      }
+    },
+    [applySearchState]
+  )
   const searchParams = useSearchParams({
     collection,
     sort: settings?.productGallery?.sortBySelection as SearchState['sort'],
@@ -164,11 +182,10 @@ export default function ProductListingPage({
   return (
     <LocalizedProductProvider otherLocales={otherLocales} urlSuffix="">
       <SearchProvider
-        // Until the router is ready the search state ignores the query string,
-        // so writing it to the URL would drop the shopper's params, and the
-        // gallery would start at page 0 instead of the `?page=` one.
-        onChange={router.isReady ? applySearchState : undefined}
+        onChange={handleSearchStateChange}
         itemsPerPage={itemsPerPage}
+        // Until the router is ready the search state ignores the query string,
+        // so the gallery would start at page 0 instead of the `?page=` one.
         shouldResetInfiniteScroll={
           router.isReady && !storeConfig.experimental?.scrollRestoration
         }
