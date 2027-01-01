@@ -5,6 +5,7 @@ import ClientCP from '@vtex/client-cp'
 import MissingContentError from 'src/sdk/error/MissingContentError'
 import MultipleContentError from 'src/sdk/error/MultipleContentError'
 import { getCMSPage, getPage, type PageContentType } from 'src/server/cms'
+import { getContentPlatformPair } from 'src/utils/contentPlatformBuildCheck'
 import {
   findBestPDPTemplate,
   findBestPLPTemplate,
@@ -309,10 +310,7 @@ export class ContentService {
   private convertOptionsToParams(options: ContentOptions): EntryPathParams {
     const { cmsOptions } = options
     const params: Partial<EntryPathParams> = {
-      accountName: config.api.storeId,
-      storeId:
-        (config.contentSource as Record<string, string>)?.project ??
-        'faststore',
+      ...getContentPlatformPair(config),
       contentType: cmsOptions.contentType,
       locale: options.locale,
       slug: options.slug,
