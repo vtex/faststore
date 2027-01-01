@@ -96,7 +96,8 @@ export default class Build extends Command {
 
     // After generate-i18n, so discovery.config.js is final. Only warns: its
     // exit status is ignored, and the timeout kills it if a request hangs.
-    spawnSync('node', [binCli, 'check-cp-content', basePath], {
+    // process.execPath, not a PATH lookup: runs the same Node as this CLI.
+    spawnSync(process.execPath, [binCli, 'check-cp-content', basePath], {
       stdio: 'inherit',
       timeout: CHECK_CP_CONTENT_TIMEOUT_MS,
     })

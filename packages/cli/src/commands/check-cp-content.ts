@@ -10,9 +10,9 @@ import { getBasePath } from '../utils/directory'
  * a connection and never answers would otherwise keep the build process alive.
  */
 export default class CheckCpContent extends Command {
-  static hidden = true
+  static readonly hidden = true
 
-  static args = {
+  static readonly args = {
     path: Args.string({
       name: 'path',
       description:
