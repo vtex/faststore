@@ -1,9 +1,6 @@
 import { Args, Command } from '@oclif/core'
 
-import {
-  failsOnMissingContent,
-  reportContentPlatformContent,
-} from '../utils/contentPlatformCheck'
+import { reportContentPlatformContent } from '../utils/contentPlatformCheck'
 import { getBasePath } from '../utils/directory'
 
 /**
@@ -26,10 +23,8 @@ export default class CheckCpContent extends Command {
   async run() {
     const { args } = await this.parse(CheckCpContent)
 
-    const exitCode = await reportContentPlatformContent(
-      getBasePath(args.path),
-      { failOnMissing: failsOnMissingContent() }
-    )
+    // Reads FASTSTORE_FAIL_ON_MISSING_CP_CONTENT after the build env files load.
+    const exitCode = await reportContentPlatformContent(getBasePath(args.path))
 
     // Exits even if a timed-out request still holds a socket open.
     process.exit(exitCode)

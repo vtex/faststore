@@ -150,15 +150,20 @@ const couldNotCheck = (reason: string) =>
  * Build step (SO-741, phase 1): reports missing Content Platform content and
  * returns the exit code for `check-cp-content`. Missing content only warns,
  * unless `failOnMissing` is set; then it returns MISSING_CONTENT_EXIT_CODE.
+ * Without an explicit `failOnMissing`, it reads FASTSTORE_FAIL_ON_MISSING_CP_CONTENT
+ * after loading the build env files, so the opt-in can live in them too.
  * Anything that keeps the check from running returns 0.
  */
 export async function reportContentPlatformContent(
   basePath: string,
-  { failOnMissing = false }: { failOnMissing?: boolean } = {}
+  { failOnMissing }: { failOnMissing?: boolean } = {}
 ): Promise<number> {
+  let failsBuild = failOnMissing ?? false
+
   try {
     const { tmpDir, coreDir } = withBasePath(basePath)
     loadNextBuildEnv(tmpDir, coreDir)
+    failsBuild = failOnMissing ?? failsOnMissingContent()
 
     const { missing, warnings, info } = await runContentPlatformCheck({
       config: (await getDiscoveryConfig(basePath)) as StoreConfig,
@@ -172,7 +177,7 @@ export async function reportContentPlatformContent(
       logger.info(`${chalk.blue('info')} - ${message}`)
     }
 
-    if (failOnMissing && missing.length > 0) {
+    if (failsBuild && missing.length > 0) {
       logger.error(
         `${chalk.red('error')} - Required Content Platform content is missing (${missing.join(', ')}), and ${FAIL_ON_MISSING_CONTENT_ENV}=true fails the build on it.`
       )

@@ -244,6 +244,7 @@ describe('reportContentPlatformContent', () => {
     globalThis.__fakeBuildEnv = undefined
     globalThis.__loadEnvConfigCalls = undefined
     delete process.env.FS_TEST_CP_PROJECT
+    delete process.env[FAIL_ON_MISSING_CONTENT_ENV]
     fs.rmSync(root, { recursive: true, force: true })
     vi.restoreAllMocks()
   })
@@ -294,6 +295,18 @@ describe('reportContentPlatformContent', () => {
 
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0][0]).toContain('Missing content types')
+  })
+
+  it('reads the opt-in from the build env files', async () => {
+    mockStore(storeConfig('new-project'), coreTree(root))
+    globalThis.__fakeBuildEnv = { [FAIL_ON_MISSING_CONTENT_ENV]: 'true' }
+    globalThis.__fakeListEntries = publishedIn({})
+    vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    vi.spyOn(logger, 'error').mockImplementation(() => {})
+
+    await expect(reportContentPlatformContent(root)).resolves.toBe(
+      MISSING_CONTENT_EXIT_CODE
+    )
   })
 
   it('fails on missing content when the store opted in', async () => {
