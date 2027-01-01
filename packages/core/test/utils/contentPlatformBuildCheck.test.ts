@@ -83,7 +83,8 @@ describe('checkContentPlatformContent', () => {
         'Content Platform content check passed for account "storeaccount" (api.storeId) and project "my-project" (contentSource.project).',
       ],
     })
-    expect(client.listEntries).toHaveBeenCalledTimes(5)
+    // The five required types, plus the header and footer fallbacks.
+    expect(client.listEntries).toHaveBeenCalledTimes(7)
     expect(client.listEntries).toHaveBeenCalledWith({
       accountName: 'storeaccount',
       storeId: 'my-project',
@@ -212,6 +213,46 @@ describe('checkContentPlatformContent', () => {
       'home',
     ])
     expect(result.messages).toHaveLength(2)
+  })
+
+  it('accepts the header or footer types in place of globalSections', async () => {
+    const result = await checkContentPlatformContent({
+      config: cpConfig('my-project'),
+      client: createClient({
+        'storeaccount/my-project': [
+          'plp',
+          'pdp',
+          'home',
+          'search',
+          'globalHeaderSections',
+        ],
+      }),
+    })
+
+    expect(result.missing).toEqual([])
+    expect(result.failed).toEqual([])
+  })
+
+  it('cannot confirm globalSections is missing when a fallback request fails', async () => {
+    const result = await checkContentPlatformContent({
+      config: cpConfig('my-project'),
+      client: createClient(
+        { 'storeaccount/my-project': ['plp', 'pdp', 'home', 'search'] },
+        {
+          globalFooterSections: new Error(
+            'Request failed with status 503: https://cp'
+          ),
+        }
+      ),
+    })
+
+    expect(result.missing).toEqual([])
+    expect(result.failed).toEqual([
+      {
+        contentType: 'globalSections',
+        reason: 'Request failed with status 503: https://cp',
+      },
+    ])
   })
 
   it('stops waiting for the Content Platform after the timeout', async () => {

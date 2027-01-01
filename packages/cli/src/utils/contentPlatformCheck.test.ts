@@ -8,6 +8,7 @@ import * as config from './config'
 import {
   runContentPlatformCheck,
   FAIL_ON_MISSING_CONTENT_ENV,
+  checkCpContentEnv,
   MISSING_CONTENT_EXIT_CODE,
   failsOnMissingContent,
   readContentPlatformCheckResult,
@@ -31,6 +32,8 @@ type ListEntries = (params: ListParams) => Promise<{ entries: unknown[] }>
 declare global {
   // The fake client reads its behaviour from here.
   var __fakeListEntries: ListEntries | undefined
+  var __fakeBuildEnv: Record<string, string> | undefined
+  var __loadEnvConfigCalls: Array<{ dir: string; dev: boolean }> | undefined
 }
 
 const write = (file: string, content: string) => {
@@ -63,6 +66,25 @@ function coreTree(root: string) {
     `exports.default = class ClientCP {
       constructor(options) { this.options = options }
       listEntries(params) { return globalThis.__fakeListEntries(params) }
+    }\n`
+  )
+
+  // A fake Next whose @next/env applies globalThis.__fakeBuildEnv.
+  const nextDir = path.join(coreDir, 'node_modules', 'next')
+  write(
+    path.join(nextDir, 'package.json'),
+    JSON.stringify({ name: 'next', main: 'index.js' })
+  )
+  const nextEnvDir = path.join(nextDir, 'node_modules', '@next', 'env')
+  write(
+    path.join(nextEnvDir, 'package.json'),
+    JSON.stringify({ name: '@next/env', main: 'index.js' })
+  )
+  write(
+    path.join(nextEnvDir, 'index.js'),
+    `exports.loadEnvConfig = (dir, dev) => {
+      globalThis.__loadEnvConfigCalls = [...(globalThis.__loadEnvConfigCalls ?? []), { dir, dev }]
+      Object.assign(process.env, globalThis.__fakeBuildEnv ?? {})
     }\n`
   )
 
@@ -112,7 +134,7 @@ describe('runContentPlatformCheck', () => {
         'Content Platform content check passed for account "storeaccount" (api.storeId) and project "my-project" (contentSource.project).',
       ],
     })
-    expect(globalThis.__fakeListEntries).toHaveBeenCalledTimes(5)
+    expect(globalThis.__fakeListEntries).toHaveBeenCalledTimes(7)
   })
 
   it('reports the pair the runtime reads when only the project was changed', async () => {
@@ -200,7 +222,7 @@ describe('runContentPlatformCheck', () => {
       coreDir,
     })
 
-    expect(globalThis.__fakeListEntries).toHaveBeenCalledTimes(5)
+    expect(globalThis.__fakeListEntries).toHaveBeenCalledTimes(7)
   })
 
   it('does nothing when the store config cannot be read', async () => {
@@ -219,6 +241,9 @@ describe('reportContentPlatformContent', () => {
 
   afterEach(() => {
     globalThis.__fakeListEntries = undefined
+    globalThis.__fakeBuildEnv = undefined
+    globalThis.__loadEnvConfigCalls = undefined
+    delete process.env.FS_TEST_CP_PROJECT
     fs.rmSync(root, { recursive: true, force: true })
     vi.restoreAllMocks()
   })
@@ -229,8 +254,36 @@ describe('reportContentPlatformContent', () => {
     )
     vi.spyOn(directory, 'withBasePath').mockReturnValue({
       coreDir,
+      tmpDir: path.join(root, '.faststore'),
     } as ReturnType<typeof directory.withBasePath>)
   }
+
+  it('loads the build env files before reading the store config', async () => {
+    const coreDir = coreTree(root)
+    mockStore(null, coreDir)
+    // A config that picks its project from the environment.
+    vi.spyOn(config, 'getDiscoveryConfig').mockImplementation(
+      async () =>
+        storeConfig(process.env.FS_TEST_CP_PROJECT ?? 'unset') as Awaited<
+          ReturnType<typeof config.getDiscoveryConfig>
+        >
+    )
+    globalThis.__fakeBuildEnv = { FS_TEST_CP_PROJECT: 'env-project' }
+    globalThis.__fakeListEntries = vi.fn(
+      publishedIn({ 'storeaccount/env-project': REQUIRED })
+    )
+    vi.spyOn(logger, 'info').mockImplementation(() => {})
+
+    await expect(
+      reportContentPlatformContent(root, { failOnMissing: true })
+    ).resolves.toBe(0)
+    expect(globalThis.__loadEnvConfigCalls).toEqual([
+      { dir: path.join(root, '.faststore'), dev: false },
+    ])
+    expect(globalThis.__fakeListEntries).toHaveBeenCalledWith(
+      expect.objectContaining({ storeId: 'env-project' })
+    )
+  })
 
   it('warns with the missing content', async () => {
     mockStore(storeConfig('new-project'), coreTree(root))
@@ -365,5 +418,13 @@ describe('readContentPlatformCheckResult', () => {
       fail: false,
       warning: expect.stringContaining('ETIMEDOUT'),
     })
+  })
+})
+
+describe('checkCpContentEnv', () => {
+  it('runs the check with NODE_ENV=production, as next build does', () => {
+    expect(
+      checkCpContentEnv({ NODE_ENV: 'development', CUSTOM: 'kept' })
+    ).toEqual({ NODE_ENV: 'production', CUSTOM: 'kept' })
   })
 })

@@ -7,7 +7,10 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { withNodeModulesBins } from '../utils/binPaths'
 import { getPreferredPackageManager } from '../utils/commands'
-import { readContentPlatformCheckResult } from '../utils/contentPlatformCheck'
+import {
+  checkCpContentEnv,
+  readContentPlatformCheckResult,
+} from '../utils/contentPlatformCheck'
 import { checkDeprecatedSecretFiles } from '../utils/deprecations'
 import { getBasePath, withBasePath } from '../utils/directory'
 import { logger } from '../utils/logger'
@@ -99,10 +102,12 @@ export default class Build extends Command {
     // only on missing content with FASTSTORE_FAIL_ON_MISSING_CP_CONTENT=true;
     // anything else only warns, and the timeout kills it if a request hangs.
     // process.execPath, not a PATH lookup: runs the same Node as this CLI.
+    // NODE_ENV=production, as in next build, which the config may read.
     const cpCheck = readContentPlatformCheckResult(
       spawnSync(process.execPath, [binCli, 'check-cp-content', basePath], {
         stdio: 'inherit',
         timeout: CHECK_CP_CONTENT_TIMEOUT_MS,
+        env: checkCpContentEnv(),
       })
     )
 

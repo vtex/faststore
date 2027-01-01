@@ -117,6 +117,32 @@ export async function runContentPlatformCheck({
   return { missing, warnings: messages, info }
 }
 
+/**
+ * Loads the `.env*` files of the generated project the way `next build` does
+ * (production mode, existing variables win), with the `@next/env` of the
+ * installed Next, so a discovery.config.js that reads `process.env` resolves
+ * the same pair as the build. Does nothing if Next cannot be resolved.
+ */
+export function loadNextBuildEnv(tmpDir: string, coreDir: string) {
+  try {
+    const requireFromCore = createRequire(path.join(coreDir, 'package.json'))
+    const requireFromNext = createRequire(
+      requireFromCore.resolve('next/package.json')
+    )
+    const { loadEnvConfig } = requireFromNext('@next/env')
+    loadEnvConfig(tmpDir, false, { info: () => {}, error: () => {} })
+  } catch {
+    // The check still runs with the environment the build was started with.
+  }
+}
+
+/** The environment `check-cp-content` runs with: the one `next build` sets. */
+export function checkCpContentEnv(
+  env: NodeJS.ProcessEnv = process.env
+): NodeJS.ProcessEnv {
+  return { ...env, NODE_ENV: 'production' }
+}
+
 const couldNotCheck = (reason: string) =>
   `${chalk.yellow('warning')} - Could not check the Content Platform content: ${reason}. The build continues without this check.`
 
@@ -131,9 +157,12 @@ export async function reportContentPlatformContent(
   { failOnMissing = false }: { failOnMissing?: boolean } = {}
 ): Promise<number> {
   try {
+    const { tmpDir, coreDir } = withBasePath(basePath)
+    loadNextBuildEnv(tmpDir, coreDir)
+
     const { missing, warnings, info } = await runContentPlatformCheck({
       config: (await getDiscoveryConfig(basePath)) as StoreConfig,
-      coreDir: withBasePath(basePath).coreDir,
+      coreDir,
     })
 
     for (const message of warnings) {
