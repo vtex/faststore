@@ -30,7 +30,6 @@ type ContentPlatformCheckReport = {
 const NOTHING_TO_REPORT: ContentPlatformCheckReport = { warnings: [], info: [] }
 
 type ContentPlatformCheckModule = {
-  isContentPlatformConfig: (config: unknown) => boolean
   checkContentPlatformContent: (args: {
     config: unknown
     client: unknown
@@ -38,7 +37,23 @@ type ContentPlatformCheckModule = {
   }) => Promise<ContentPlatformCheckResult>
 }
 
-type StoreConfig = { api?: { storeId?: string } } | null | undefined
+type StoreConfig =
+  | {
+      api?: { storeId?: string }
+      contentSource?: { type?: unknown }
+    }
+  | null
+  | undefined
+
+/**
+ * Whether the store reads its content from the Content Platform, compared
+ * ignoring case. Checked here, before anything is loaded from core, so a store
+ * that is not on the Content Platform never depends on the core module.
+ */
+export function isContentPlatformStore(config: StoreConfig) {
+  const type = config?.contentSource?.type
+  return typeof type === 'string' && type.toLowerCase() === 'cp'
+}
 
 /**
  * Checks that the store's Content Platform account/project pair has the
@@ -58,20 +73,18 @@ export async function runContentPlatformCheck({
   coreDir: string
   timeoutMs?: number
 }): Promise<ContentPlatformCheckReport> {
-  if (!config) return NOTHING_TO_REPORT
+  if (!isContentPlatformStore(config)) return NOTHING_TO_REPORT
 
   const requireFromCore = createRequire(path.join(coreDir, 'package.json'))
   const check: ContentPlatformCheckModule = requireFromCore(
     path.join(coreDir, CHECK_MODULE_PATH)
   )
 
-  if (!check.isContentPlatformConfig(config)) return NOTHING_TO_REPORT
-
   const clientModule = requireFromCore('@vtex/client-cp')
   const ClientCP = clientModule.default ?? clientModule
   const { messages, info = [] } = await check.checkContentPlatformContent({
     config,
-    client: new ClientCP({ tenant: config.api?.storeId }),
+    client: new ClientCP({ tenant: config?.api?.storeId }),
     timeoutMs,
   })
 

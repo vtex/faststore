@@ -175,6 +175,29 @@ describe('runContentPlatformCheck', () => {
     expect(globalThis.__fakeListEntries).not.toHaveBeenCalled()
   })
 
+  it('loads nothing from core for a store that is not on the Content Platform', async () => {
+    // A core without the rule: loading it would throw.
+    await expect(
+      runContentPlatformCheck({
+        config: storeConfig('my-project', 'CMS'),
+        coreDir: path.join(root, 'no-core'),
+      })
+    ).resolves.toEqual({ warnings: [], info: [] })
+  })
+
+  it('matches the content source type ignoring case', async () => {
+    globalThis.__fakeListEntries = vi.fn(
+      publishedIn({ 'storeaccount/my-project': REQUIRED })
+    )
+
+    await runContentPlatformCheck({
+      config: storeConfig('my-project', 'cp'),
+      coreDir,
+    })
+
+    expect(globalThis.__fakeListEntries).toHaveBeenCalledTimes(5)
+  })
+
   it('does nothing when the store config cannot be read', async () => {
     await expect(
       runContentPlatformCheck({ config: null, coreDir })
