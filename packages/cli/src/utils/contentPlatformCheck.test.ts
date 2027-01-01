@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import nodeModule from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -37,6 +38,37 @@ const write = (file: string, content: string) => {
  */
 function coreTree(root: string, { withRule = true } = {}) {
   const coreDir = path.join(root, 'node_modules', '@faststore', 'core')
+  writeCore(coreDir, { withRule })
+  writeClient(path.join(coreDir, 'node_modules', '@vtex', 'client-cp'))
+
+  return coreDir
+}
+
+/**
+ * An isolated pnpm install: `node_modules/@faststore/core` is a symlink into
+ * `.pnpm`, and `@vtex/client-cp` sits beside the real core package there, out
+ * of reach of the symlinked path.
+ */
+function pnpmCoreTree(root: string) {
+  const virtualStore = path.join(
+    root,
+    'node_modules',
+    '.pnpm',
+    '@faststore+core@3.0.0',
+    'node_modules'
+  )
+  const realCoreDir = path.join(virtualStore, '@faststore', 'core')
+  writeCore(realCoreDir)
+  writeClient(path.join(virtualStore, '@vtex', 'client-cp'))
+
+  const coreDir = path.join(root, 'node_modules', '@faststore', 'core')
+  fs.mkdirSync(path.dirname(coreDir), { recursive: true })
+  fs.symlinkSync(realCoreDir, coreDir, 'junction')
+
+  return coreDir
+}
+
+function writeCore(coreDir: string, { withRule = true } = {}) {
   write(
     path.join(coreDir, 'package.json'),
     JSON.stringify({ name: '@faststore/core', main: 'index.js' })
@@ -47,8 +79,9 @@ function coreTree(root: string, { withRule = true } = {}) {
       fs.readFileSync(CORE_CHECK_MODULE, 'utf8')
     )
   }
+}
 
-  const clientDir = path.join(coreDir, 'node_modules', '@vtex', 'client-cp')
+function writeClient(clientDir: string) {
   write(
     path.join(clientDir, 'package.json'),
     JSON.stringify({ name: '@vtex/client-cp', main: 'index.js' })
@@ -60,8 +93,6 @@ function coreTree(root: string, { withRule = true } = {}) {
       listEntries(params) { return globalThis.__fakeListEntries(params) }
     }\n`
   )
-
-  return coreDir
 }
 
 const storeConfig = (project: string, type = 'CP') => ({
@@ -190,6 +221,27 @@ describe('runContentPlatformCheck', () => {
         coreDir: path.join(root, 'no-core'),
       })
     ).resolves.toEqual({ warnings: [], info: [] })
+  })
+
+  it('loads the client from beside core when core is a pnpm symlink', async () => {
+    // Jest's own createRequire resolves real paths, which hides the bug in
+    // Node's: check that core's real path is what reaches createRequire.
+    const createRequire = jest.spyOn(nodeModule, 'createRequire')
+    const coreDir = pnpmCoreTree(path.join(root, 'pnpm-store'))
+    globalThis.__fakeListEntries = jest.fn(publishedIn({}))
+
+    const { warnings } = await runContentPlatformCheck({
+      config: storeConfig('my-project'),
+      coreDir,
+    })
+
+    expect(createRequire).toHaveBeenCalledWith(
+      path.join(fs.realpathSync(coreDir), 'package.json')
+    )
+    expect(fs.realpathSync(coreDir)).not.toBe(coreDir)
+    expect(globalThis.__fakeListEntries).toHaveBeenCalledTimes(5)
+    expect(warnings[0]).toContain('Missing content types')
+    createRequire.mockRestore()
   })
 
   it('does nothing when the store config cannot be read', async () => {

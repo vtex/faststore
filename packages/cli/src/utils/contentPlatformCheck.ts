@@ -1,5 +1,5 @@
 import chalk from 'chalk'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
@@ -84,9 +84,13 @@ export async function runContentPlatformCheck({
 }): Promise<ContentPlatformCheckReport> {
   if (!isContentPlatformStore(config)) return { warnings: [], info: [] }
 
-  const requireFromCore = createRequire(path.join(coreDir, 'package.json'))
+  // The real path: createRequire does not follow symlinks, and in an isolated
+  // pnpm install core's dependencies sit beside the real package, where the
+  // symlinked node_modules/@faststore/core cannot see them.
+  const realCoreDir = realpathSync(coreDir)
+  const requireFromCore = createRequire(path.join(realCoreDir, 'package.json'))
   const check: ContentPlatformCheckModule = requireFromCore(
-    path.join(coreDir, CHECK_MODULE_PATH)
+    path.join(realCoreDir, CHECK_MODULE_PATH)
   )
 
   const clientModule = requireFromCore('@vtex/client-cp')
