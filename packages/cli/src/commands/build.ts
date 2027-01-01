@@ -7,11 +7,18 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { withNodeModulesBins } from '../utils/binPaths'
 import { getPreferredPackageManager } from '../utils/commands'
+import {
+  checkCpContentEnv,
+  readContentPlatformCheckResult,
+} from '../utils/contentPlatformCheck'
 import { checkDeprecatedSecretFiles } from '../utils/deprecations'
 import { getBasePath, withBasePath } from '../utils/directory'
 import { logger } from '../utils/logger'
 
 const { copySync, moveSync, readdirSync, removeSync } = fsExtra
+
+/** Each Content Platform request times out at 10 s; this bounds the whole step. */
+const CHECK_CP_CONTENT_TIMEOUT_MS = 30_000
 
 export default class Build extends Command {
   static args = {
@@ -90,6 +97,22 @@ export default class Build extends Command {
         (scriptResult.error?.message ?? '')
       )
     }
+
+    // After generate-i18n, so discovery.config.js is final. It fails the build
+    // only on missing content with FASTSTORE_FAIL_ON_MISSING_CP_CONTENT=true;
+    // anything else only warns, and the timeout kills it if a request hangs.
+    // process.execPath, not a PATH lookup: runs the same Node as this CLI.
+    // NODE_ENV=production, as in next build, which the config may read.
+    const cpCheck = readContentPlatformCheckResult(
+      spawnSync(process.execPath, [binCli, 'check-cp-content', basePath], {
+        stdio: 'inherit',
+        timeout: CHECK_CP_CONTENT_TIMEOUT_MS,
+        env: checkCpContentEnv(),
+      })
+    )
+
+    if (cpCheck.fail) process.exit(1)
+    if (cpCheck.warning) logger.warn(cpCheck.warning)
 
     scriptResult = spawnSync(`${packageManager} run build`, {
       shell: true,
