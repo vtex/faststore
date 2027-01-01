@@ -1,5 +1,7 @@
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'path'
-import { withBasePath } from './directory'
+import { findCoreDir, withBasePath } from './directory'
 
 const pathsToMatch = (expected: string, desired: string) => {
   const expectedResolved = path.resolve(expected)
@@ -319,5 +321,31 @@ describe('withBasePath as an arbitrary dir', () => {
         )
       ).toBe(true)
     })
+  })
+})
+
+describe('findCoreDir', () => {
+  let root: string
+
+  beforeEach(() => {
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fs-core-')))
+    // An absolute base path, as getBasePath returns, joined to a cwd of /.
+    process.cwd = () => '/'
+  })
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  it('finds core in the nearest ancestor of the base path', () => {
+    const coreDir = path.join(root, 'node_modules', '@faststore', 'core')
+    fs.mkdirSync(coreDir, { recursive: true })
+    fs.mkdirSync(path.join(root, 'store', 'src'), { recursive: true })
+
+    expect(findCoreDir(path.join(root, 'store', 'src'))).toBe(coreDir)
+  })
+
+  it('returns null at the filesystem root when there is no core', () => {
+    expect(findCoreDir(root)).toBeNull()
   })
 })

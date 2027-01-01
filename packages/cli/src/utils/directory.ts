@@ -14,6 +14,23 @@ const tmpFolderName = '.faststore'
 /** Where `generate` writes the merged project: `.faststore` in the cwd. */
 export const getTmpDir = () => path.join(process.cwd(), tmpFolderName)
 
+/**
+ * The same search as withBasePath's coreDir, over the same directories, but it
+ * returns null at the filesystem root instead of looking forever.
+ */
+export const findCoreDir = (basepath: string): string | null => {
+  let dir = path.join(path.resolve(process.cwd()), basepath)
+
+  for (;;) {
+    const coreDir = path.join(dir, 'node_modules', '@faststore', 'core')
+    if (fs.existsSync(coreDir)) return coreDir
+
+    const parent = path.dirname(dir)
+    if (parent === dir) return null
+    dir = parent
+  }
+}
+
 export const withBasePath = (basepath: string) => {
   // The basepath is where the discovery code is. It's either . or the path configured on faststore.json
   const getRoot = () => basepath

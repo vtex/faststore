@@ -3,7 +3,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
-import { getTmpDir, withBasePath } from './directory'
+import { findCoreDir, getTmpDir } from './directory'
 import { logger } from './logger'
 
 /** Where @faststore/core keeps the rule, relative to the package root. */
@@ -105,20 +105,54 @@ export async function runContentPlatformCheck({
 }
 
 /**
+ * Loads the `.env*` files of the generated project the way `next build` does
+ * (production mode, existing variables win), with the `@next/env` of the
+ * installed Next, so a discovery.config.js that reads `process.env` resolves
+ * the same pair as the build. Does nothing if Next cannot be resolved.
+ */
+export function loadNextBuildEnv(tmpDir: string, coreDir: string) {
+  try {
+    const requireFromCore = createRequire(
+      path.join(realpathSync(coreDir), 'package.json')
+    )
+    const requireFromNext = createRequire(
+      requireFromCore.resolve('next/package.json')
+    )
+    const { loadEnvConfig } = requireFromNext('@next/env')
+    loadEnvConfig(tmpDir, false, { info: () => {}, error: () => {} })
+  } catch {
+    // The check still runs with the environment the build was started with.
+  }
+}
+
+/** The environment `check-cp-content` runs with: the one `next build` sets. */
+export function checkCpContentEnv(
+  env: NodeJS.ProcessEnv = process.env
+): NodeJS.ProcessEnv {
+  return { ...env, NODE_ENV: 'production' }
+}
+
+/**
  * Build step (SO-741, phase 1): warns when required Content Platform content
  * is missing. It never fails the build, whatever goes wrong.
  */
 export async function warnOnMissingContentPlatformContent(basePath: string) {
   try {
-    const config = readStoreConfig(getTmpDir())
-    // Before withBasePath: it looks for @faststore/core right away and does
-    // not return when there is none, so stores off the Content Platform never
-    // depend on it.
+    const tmpDir = getTmpDir()
+    // findCoreDir, not withBasePath: withBasePath does not return when there
+    // is no core. The env files load before the config is read, since the
+    // config may read them; only @next/env is loaded for that, and silently,
+    // so stores off the Content Platform still see nothing.
+    const coreDir = findCoreDir(basePath)
+    if (coreDir) loadNextBuildEnv(tmpDir, coreDir)
+
+    const config = readStoreConfig(tmpDir)
     if (!isContentPlatformStore(config)) return
+    if (!coreDir) throw new Error('@faststore/core is not installed')
 
     const { warnings, info } = await runContentPlatformCheck({
       config,
-      coreDir: withBasePath(basePath).coreDir,
+      coreDir,
     })
 
     for (const message of warnings) {

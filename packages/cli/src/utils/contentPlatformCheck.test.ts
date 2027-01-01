@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import {
+  checkCpContentEnv,
   runContentPlatformCheck,
   warnOnMissingContentPlatformContent,
 } from './contentPlatformCheck'
@@ -24,6 +25,10 @@ declare global {
   // The fake client reads its behaviour from here.
   // eslint-disable-next-line no-var
   var __fakeListEntries: ListEntries | undefined
+  // eslint-disable-next-line no-var
+  var __fakeBuildEnv: Record<string, string> | undefined
+  // eslint-disable-next-line no-var
+  var __loadEnvConfigCalls: Array<{ dir: string; dev: boolean }> | undefined
 }
 
 const write = (file: string, content: string) => {
@@ -40,8 +45,29 @@ function coreTree(root: string, { withRule = true } = {}) {
   const coreDir = path.join(root, 'node_modules', '@faststore', 'core')
   writeCore(coreDir, { withRule })
   writeClient(path.join(coreDir, 'node_modules', '@vtex', 'client-cp'))
+  writeNext(path.join(coreDir, 'node_modules', 'next'))
 
   return coreDir
+}
+
+/** A fake Next whose @next/env applies globalThis.__fakeBuildEnv. */
+function writeNext(nextDir: string) {
+  write(
+    path.join(nextDir, 'package.json'),
+    JSON.stringify({ name: 'next', main: 'index.js' })
+  )
+  const nextEnvDir = path.join(nextDir, 'node_modules', '@next', 'env')
+  write(
+    path.join(nextEnvDir, 'package.json'),
+    JSON.stringify({ name: '@next/env', main: 'index.js' })
+  )
+  write(
+    path.join(nextEnvDir, 'index.js'),
+    `exports.loadEnvConfig = (dir, dev) => {
+      globalThis.__loadEnvConfigCalls = [...(globalThis.__loadEnvConfigCalls ?? []), { dir, dev }]
+      Object.assign(process.env, globalThis.__fakeBuildEnv ?? {})
+    }\n`
+  )
 }
 
 /**
@@ -275,23 +301,77 @@ describe('warnOnMissingContentPlatformContent', () => {
 
   afterEach(() => {
     globalThis.__fakeListEntries = undefined
+    globalThis.__fakeBuildEnv = undefined
+    globalThis.__loadEnvConfigCalls = undefined
+    delete process.env.FS_TEST_CP_PROJECT
     fs.rmSync(root, { recursive: true, force: true })
     jest.restoreAllMocks()
   })
 
-  /** A store whose merged `.faststore/discovery.config.js` is `config`. */
-  const mockStore = (config: unknown, coreDir: string) => {
+  /**
+   * A store whose merged `.faststore/discovery.config.js` is `config` (a
+   * string is written as the file's source), with core at `coreDir`.
+   */
+  const mockStore = (config: unknown, coreDir: string | null) => {
     if (config !== undefined) {
       write(
         path.join(tmpDir, 'discovery.config.js'),
-        `module.exports = ${JSON.stringify(config)}\n`
+        typeof config === 'string'
+          ? config
+          : `module.exports = ${JSON.stringify(config)}\n`
       )
     }
     jest.spyOn(directory, 'getTmpDir').mockReturnValue(tmpDir)
-    return jest.spyOn(directory, 'withBasePath').mockReturnValue({
-      coreDir,
-    } as ReturnType<typeof directory.withBasePath>)
+    jest.spyOn(directory, 'findCoreDir').mockReturnValue(coreDir)
   }
+
+  it('loads the build env files before reading the store config', async () => {
+    // A config that picks its project from the environment.
+    mockStore(
+      `module.exports = ${JSON.stringify(storeConfig('unset'))}
+module.exports.contentSource.project = process.env.FS_TEST_CP_PROJECT ?? 'unset'\n`,
+      coreTree(root)
+    )
+    globalThis.__fakeBuildEnv = { FS_TEST_CP_PROJECT: 'env-project' }
+    globalThis.__fakeListEntries = jest.fn(
+      publishedIn({ 'storeaccount/env-project': REQUIRED })
+    )
+    const warn = spyWarn()
+    const info = jest.spyOn(logger, 'info').mockImplementation(() => undefined)
+
+    await warnOnMissingContentPlatformContent(root)
+
+    expect(globalThis.__loadEnvConfigCalls).toEqual([
+      { dir: tmpDir, dev: false },
+    ])
+    expect(globalThis.__fakeListEntries).toHaveBeenCalledWith(
+      expect.objectContaining({ storeId: 'env-project' })
+    )
+    expect(warn).not.toHaveBeenCalled()
+    expect(info.mock.calls[0][0]).toContain('project "env-project"')
+  })
+
+  it('warns instead of failing when no core is installed', async () => {
+    mockStore(storeConfig('my-project'), null)
+    const warn = spyWarn()
+
+    await expect(
+      warnOnMissingContentPlatformContent(root)
+    ).resolves.toBeUndefined()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain(
+      'Could not check the Content Platform content: @faststore/core is not installed'
+    )
+  })
+
+  it('prints nothing for a store off the Content Platform with no core', async () => {
+    mockStore(storeConfig('my-project', 'CMS'), null)
+    const warn = spyWarn()
+
+    await warnOnMissingContentPlatformContent(root)
+
+    expect(warn).not.toHaveBeenCalled()
+  })
 
   const spyWarn = () =>
     jest.spyOn(logger, 'warn').mockImplementation(() => undefined)
@@ -327,7 +407,7 @@ describe('warnOnMissingContentPlatformContent', () => {
   })
 
   it('prints nothing when generate wrote no store config', async () => {
-    const withBasePath = mockStore(undefined, coreTree(root))
+    mockStore(undefined, coreTree(root))
     globalThis.__fakeListEntries = jest.fn(publishedIn({}))
     const warn = spyWarn()
 
@@ -335,7 +415,6 @@ describe('warnOnMissingContentPlatformContent', () => {
 
     expect(warn).not.toHaveBeenCalled()
     expect(globalThis.__fakeListEntries).not.toHaveBeenCalled()
-    expect(withBasePath).not.toHaveBeenCalled()
   })
 
   it('warns instead of failing when the check itself breaks', async () => {
@@ -368,16 +447,24 @@ describe('warnOnMissingContentPlatformContent', () => {
   })
 
   it('prints nothing for a store off the Content Platform on a core that predates the rule', async () => {
-    const withBasePath = mockStore(
+    mockStore(
       storeConfig('my-project', 'CMS'),
       coreTree(root, { withRule: false })
     )
+    globalThis.__fakeListEntries = jest.fn(publishedIn({}))
     const warn = spyWarn()
 
     await warnOnMissingContentPlatformContent(root)
 
     expect(warn).not.toHaveBeenCalled()
-    // Core is not even looked up for a store off the Content Platform.
-    expect(withBasePath).not.toHaveBeenCalled()
+    expect(globalThis.__fakeListEntries).not.toHaveBeenCalled()
+  })
+})
+
+describe('checkCpContentEnv', () => {
+  it('runs the check with NODE_ENV=production, as next build does', () => {
+    expect(
+      checkCpContentEnv({ NODE_ENV: 'development', CUSTOM: 'kept' })
+    ).toEqual({ NODE_ENV: 'production', CUSTOM: 'kept' })
   })
 })
