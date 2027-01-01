@@ -217,6 +217,35 @@ describe('checkContentPlatformContent', () => {
     expect(result.messages).toHaveLength(2)
   })
 
+  it('keeps globalSections required even when the header and footer are published', async () => {
+    // 3.x only: do not port the 4.x rule (vtex/faststore#3673) that counts
+    // globalSections as present when globalHeaderSections or
+    // globalFooterSections has entries. The 3.x runtime has no such fallback:
+    // an empty globalSections breaks every page.
+    const client = createClient({
+      'storeaccount/my-project': [
+        'plp',
+        'pdp',
+        'home',
+        'search',
+        'globalHeaderSections',
+        'globalFooterSections',
+      ],
+    })
+
+    const result = await checkContentPlatformContent({
+      config: cpConfig('my-project'),
+      client,
+    })
+
+    expect(result.missing).toEqual(['globalSections'])
+    expect(result.info).toEqual([])
+    expect(client.listEntries).toHaveBeenCalledTimes(5)
+    expect(
+      client.listEntries.mock.calls.map(([{ contentType }]) => contentType)
+    ).toEqual([...REQUIRED_CONTENT_TYPES])
+  })
+
   it('stops waiting for the Content Platform after the timeout', async () => {
     const result = await checkContentPlatformContent({
       config: cpConfig('my-project'),
