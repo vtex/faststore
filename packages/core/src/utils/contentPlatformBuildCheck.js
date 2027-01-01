@@ -62,11 +62,16 @@ function missingContentMessage(pair, missing) {
   )
 }
 
+function describeFailure({ contentType, reason }) {
+  return `${contentType} (${reason})`
+}
+
 function failedCheckMessage(pair, failed) {
+  const failures = failed.map(describeFailure).join('; ')
+
   return (
     `Could not check the Content Platform content for ${describePair(pair)}: ` +
-    `${failed.map(({ contentType, reason }) => `${contentType} (${reason})`).join('; ')}. ` +
-    'The build continues without this check.'
+    `${failures}. The build continues without this check.`
   )
 }
 

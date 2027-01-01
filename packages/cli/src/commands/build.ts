@@ -7,12 +7,14 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { withNodeModulesBins } from '../utils/binPaths'
 import { getPreferredPackageManager } from '../utils/commands'
-import { warnOnMissingContentPlatformContent } from '../utils/contentPlatformCheck'
 import { checkDeprecatedSecretFiles } from '../utils/deprecations'
 import { getBasePath, withBasePath } from '../utils/directory'
 import { logger } from '../utils/logger'
 
 const { copySync, moveSync, readdirSync, removeSync } = fsExtra
+
+/** Each Content Platform request times out at 10 s; this bounds the whole step. */
+const CHECK_CP_CONTENT_TIMEOUT_MS = 30_000
 
 export default class Build extends Command {
   static args = {
@@ -92,8 +94,12 @@ export default class Build extends Command {
       )
     }
 
-    // After generate-i18n, so discovery.config.js is final.
-    await warnOnMissingContentPlatformContent(basePath)
+    // After generate-i18n, so discovery.config.js is final. Only warns: its
+    // exit status is ignored, and the timeout kills it if a request hangs.
+    spawnSync('node', [binCli, 'check-cp-content', basePath], {
+      stdio: 'inherit',
+      timeout: CHECK_CP_CONTENT_TIMEOUT_MS,
+    })
 
     scriptResult = spawnSync(`${packageManager} run build`, {
       shell: true,
