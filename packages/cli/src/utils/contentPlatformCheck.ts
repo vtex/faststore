@@ -158,12 +158,10 @@ export async function reportContentPlatformContent(
   basePath: string,
   { failOnMissing }: { failOnMissing?: boolean } = {}
 ): Promise<number> {
-  let failsBuild = failOnMissing ?? false
-
   try {
     const { tmpDir, coreDir } = withBasePath(basePath)
     loadNextBuildEnv(tmpDir, coreDir)
-    failsBuild = failOnMissing ?? failsOnMissingContent()
+    const failsBuild = failOnMissing ?? failsOnMissingContent()
 
     const { missing, warnings, info } = await runContentPlatformCheck({
       config: (await getDiscoveryConfig(basePath)) as StoreConfig,
