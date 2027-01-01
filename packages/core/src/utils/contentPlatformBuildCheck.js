@@ -5,8 +5,8 @@
 
 /**
  * Content types a Content Platform store cannot render without: their absence
- * fails PLP/PDP with a 500, or ships home, search or every page's navbar and
- * footer empty with a 200.
+ * fails PLP/PDP with a 500, ships home or search empty with a 200, or, for
+ * globalSections, fails every page (3.x has no fallback for it).
  */
 const REQUIRED_CONTENT_TYPES = [
   'plp',
@@ -56,7 +56,7 @@ function missingContentMessage(pair, missing) {
   return (
     `No published content on the Content Platform for ${describePair(pair)}. ` +
     `Missing content types: ${missing.join(', ')}. ` +
-    'Pages that need them will render empty or fail with MissingContentError. ' +
+    'Pages that need them will render empty or fail. ' +
     'Check api.storeId and contentSource.project in discovery.config.js, ' +
     'and that the content is published in that account and project.'
   )
