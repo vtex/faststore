@@ -1,5 +1,4 @@
 const path = require('node:path')
-const { PHASE_PRODUCTION_BUILD } = require('next/constants')
 const storeConfig = require('./discovery.config')
 const {
   getSubDomainPrefixWarning,
@@ -131,6 +130,11 @@ const nextConfig = {
     },
   },
 }
+
+// Same value as PHASE_PRODUCTION_BUILD from 'next/constants'. It is not
+// required from there because, in the .faststore copy, `next` may be installed
+// only under @faststore/core/node_modules and not resolve from this file.
+const PHASE_PRODUCTION_BUILD = 'phase-production-build'
 
 // Next.js loads this file more than once per build (e.g. in build workers),
 // so the Content Platform check runs only in the first process.
