@@ -1,4 +1,5 @@
 import chalk from 'chalk'
+import type { SpawnSyncReturns } from 'node:child_process'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
@@ -21,13 +22,34 @@ type ContentPlatformCheckResult = {
 }
 
 type ContentPlatformCheckReport = {
+  /** Required content types the pair has no entries for. */
+  missing: string[]
   /** Missing content or a failed check, logged as warnings. */
   warnings: string[]
   /** The line logged when every required type has content. */
   info: string[]
 }
 
-const NOTHING_TO_REPORT: ContentPlatformCheckReport = { warnings: [], info: [] }
+const NOTHING_TO_REPORT: ContentPlatformCheckReport = {
+  missing: [],
+  warnings: [],
+  info: [],
+}
+
+/** Setting it to `true` makes missing Content Platform content fail the build. */
+export const FAIL_ON_MISSING_CONTENT_ENV =
+  'FASTSTORE_FAIL_ON_MISSING_CP_CONTENT'
+
+/**
+ * Exit code of `check-cp-content` when required content is missing and the
+ * store opted in to failing. Node uses 1 and 3-14, oclif's CLIError 2, and a
+ * signal 128 + n, so no tooling failure can produce it.
+ */
+export const MISSING_CONTENT_EXIT_CODE = 42
+
+export function failsOnMissingContent(env: NodeJS.ProcessEnv = process.env) {
+  return env[FAIL_ON_MISSING_CONTENT_ENV] === 'true'
+}
 
 type ContentPlatformCheckModule = {
   checkContentPlatformContent: (args: {
@@ -82,22 +104,34 @@ export async function runContentPlatformCheck({
 
   const clientModule = requireFromCore('@vtex/client-cp')
   const ClientCP = clientModule.default ?? clientModule
-  const { messages, info = [] } = await check.checkContentPlatformContent({
+  const {
+    missing = [],
+    messages,
+    info = [],
+  } = await check.checkContentPlatformContent({
     config,
     client: new ClientCP({ tenant: config?.api?.storeId }),
     timeoutMs,
   })
 
-  return { warnings: messages, info }
+  return { missing, warnings: messages, info }
 }
 
+const couldNotCheck = (reason: string) =>
+  `${chalk.yellow('warning')} - Could not check the Content Platform content: ${reason}. The build continues without this check.`
+
 /**
- * Build step (SO-741, phase 1): warns when required Content Platform content
- * is missing. It never fails the build, whatever goes wrong.
+ * Build step (SO-741, phase 1): reports missing Content Platform content and
+ * returns the exit code for `check-cp-content`. Missing content only warns,
+ * unless `failOnMissing` is set; then it returns MISSING_CONTENT_EXIT_CODE.
+ * Anything that keeps the check from running returns 0.
  */
-export async function warnOnMissingContentPlatformContent(basePath: string) {
+export async function reportContentPlatformContent(
+  basePath: string,
+  { failOnMissing = false }: { failOnMissing?: boolean } = {}
+): Promise<number> {
   try {
-    const { warnings, info } = await runContentPlatformCheck({
+    const { missing, warnings, info } = await runContentPlatformCheck({
       config: (await getDiscoveryConfig(basePath)) as StoreConfig,
       coreDir: withBasePath(basePath).coreDir,
     })
@@ -108,11 +142,47 @@ export async function warnOnMissingContentPlatformContent(basePath: string) {
     for (const message of info) {
       logger.info(`${chalk.blue('info')} - ${message}`)
     }
+
+    if (failOnMissing && missing.length > 0) {
+      logger.error(
+        `${chalk.red('error')} - Required Content Platform content is missing (${missing.join(', ')}), and ${FAIL_ON_MISSING_CONTENT_ENV}=true fails the build on it.`
+      )
+      return MISSING_CONTENT_EXIT_CODE
+    }
   } catch (error) {
     logger.warn(
-      `${chalk.yellow('warning')} - Could not check the Content Platform content: ${
-        error instanceof Error ? error.message : String(error)
-      }. The build continues without this check.`
+      couldNotCheck(error instanceof Error ? error.message : String(error))
     )
   }
+
+  return 0
+}
+
+/**
+ * How `faststore build` reads the `check-cp-content` subprocess. Only
+ * MISSING_CONTENT_EXIT_CODE fails the build. Any other exit code, a signal,
+ * the timeout or a failure to start only warns, because a subprocess that
+ * was killed may have printed nothing.
+ */
+export function readContentPlatformCheckResult(
+  result: Pick<SpawnSyncReturns<unknown>, 'status' | 'signal' | 'error'>
+): { fail: boolean; warning?: string } {
+  if (result.status === MISSING_CONTENT_EXIT_CODE) return { fail: true }
+  if (result.error) {
+    return { fail: false, warning: couldNotCheck(result.error.message) }
+  }
+  if (result.signal) {
+    return {
+      fail: false,
+      warning: couldNotCheck(`the check was stopped by ${result.signal}`),
+    }
+  }
+  if (result.status !== 0) {
+    return {
+      fail: false,
+      warning: couldNotCheck(`the check exited with code ${result.status}`),
+    }
+  }
+
+  return { fail: false }
 }

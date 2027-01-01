@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as config from './config'
 import {
   runContentPlatformCheck,
-  warnOnMissingContentPlatformContent,
+  FAIL_ON_MISSING_CONTENT_ENV,
+  MISSING_CONTENT_EXIT_CODE,
+  failsOnMissingContent,
+  readContentPlatformCheckResult,
+  reportContentPlatformContent,
 } from './contentPlatformCheck'
 import * as directory from './directory'
 import { logger } from './logger'
@@ -102,6 +106,7 @@ describe('runContentPlatformCheck', () => {
     await expect(
       runContentPlatformCheck({ config: storeConfig('my-project'), coreDir })
     ).resolves.toEqual({
+      missing: [],
       warnings: [],
       info: [
         'Content Platform content check passed for account "storeaccount" (api.storeId) and project "my-project" (contentSource.project).',
@@ -171,7 +176,7 @@ describe('runContentPlatformCheck', () => {
         config: storeConfig('my-project', 'CMS'),
         coreDir,
       })
-    ).resolves.toEqual({ warnings: [], info: [] })
+    ).resolves.toEqual({ missing: [], warnings: [], info: [] })
     expect(globalThis.__fakeListEntries).not.toHaveBeenCalled()
   })
 
@@ -182,7 +187,7 @@ describe('runContentPlatformCheck', () => {
         config: storeConfig('my-project', 'CMS'),
         coreDir: path.join(root, 'no-core'),
       })
-    ).resolves.toEqual({ warnings: [], info: [] })
+    ).resolves.toEqual({ missing: [], warnings: [], info: [] })
   })
 
   it('matches the content source type ignoring case', async () => {
@@ -201,11 +206,11 @@ describe('runContentPlatformCheck', () => {
   it('does nothing when the store config cannot be read', async () => {
     await expect(
       runContentPlatformCheck({ config: null, coreDir })
-    ).resolves.toEqual({ warnings: [], info: [] })
+    ).resolves.toEqual({ missing: [], warnings: [], info: [] })
   })
 })
 
-describe('warnOnMissingContentPlatformContent', () => {
+describe('reportContentPlatformContent', () => {
   let root: string
 
   beforeEach(() => {
@@ -232,10 +237,53 @@ describe('warnOnMissingContentPlatformContent', () => {
     globalThis.__fakeListEntries = publishedIn({})
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
 
-    await warnOnMissingContentPlatformContent(root)
+    await expect(reportContentPlatformContent(root)).resolves.toBe(0)
 
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0][0]).toContain('Missing content types')
+  })
+
+  it('fails on missing content when the store opted in', async () => {
+    mockStore(storeConfig('new-project'), coreTree(root))
+    globalThis.__fakeListEntries = publishedIn({})
+    vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {})
+
+    await expect(
+      reportContentPlatformContent(root, { failOnMissing: true })
+    ).resolves.toBe(MISSING_CONTENT_EXIT_CODE)
+    expect(error.mock.calls[0][0]).toContain(
+      'FASTSTORE_FAIL_ON_MISSING_CP_CONTENT=true'
+    )
+  })
+
+  it('fails when one type is missing and another could not be checked', async () => {
+    mockStore(storeConfig('my-project'), coreTree(root))
+    globalThis.__fakeListEntries = async ({ contentType }) => {
+      if (contentType === 'home') throw new Error('timed out after 10000ms')
+      return {
+        entries: contentType === 'plp' ? [] : [{ id: contentType }],
+      }
+    }
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    vi.spyOn(logger, 'error').mockImplementation(() => {})
+
+    await expect(
+      reportContentPlatformContent(root, { failOnMissing: true })
+    ).resolves.toBe(MISSING_CONTENT_EXIT_CODE)
+    expect(warn).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not fail on a Content Platform failure, even when opted in', async () => {
+    mockStore(storeConfig('my-project'), coreTree(root))
+    globalThis.__fakeListEntries = async () => {
+      throw new Error('Request failed with status 503: https://cp')
+    }
+    vi.spyOn(logger, 'warn').mockImplementation(() => {})
+
+    await expect(
+      reportContentPlatformContent(root, { failOnMissing: true })
+    ).resolves.toBe(0)
   })
 
   it('logs the passed line as info', async () => {
@@ -246,7 +294,9 @@ describe('warnOnMissingContentPlatformContent', () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const info = vi.spyOn(logger, 'info').mockImplementation(() => {})
 
-    await warnOnMissingContentPlatformContent(root)
+    await expect(
+      reportContentPlatformContent(root, { failOnMissing: true })
+    ).resolves.toBe(0)
 
     expect(warn).not.toHaveBeenCalled()
     expect(info).toHaveBeenCalledTimes(1)
@@ -261,10 +311,59 @@ describe('warnOnMissingContentPlatformContent', () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
 
     await expect(
-      warnOnMissingContentPlatformContent(root)
-    ).resolves.toBeUndefined()
+      reportContentPlatformContent(root, { failOnMissing: true })
+    ).resolves.toBe(0)
     expect(warn.mock.calls[0][0]).toContain(
       'Could not check the Content Platform content'
     )
+  })
+})
+
+describe('failsOnMissingContent', () => {
+  it('is on only when the variable is "true"', () => {
+    expect(
+      failsOnMissingContent({ [FAIL_ON_MISSING_CONTENT_ENV]: 'true' })
+    ).toBe(true)
+    expect(failsOnMissingContent({ [FAIL_ON_MISSING_CONTENT_ENV]: '1' })).toBe(
+      false
+    )
+    expect(failsOnMissingContent({})).toBe(false)
+  })
+})
+
+describe('readContentPlatformCheckResult', () => {
+  const result = (
+    overrides: Partial<Parameters<typeof readContentPlatformCheckResult>[0]>
+  ) =>
+    readContentPlatformCheckResult({
+      status: 0,
+      signal: null,
+      error: undefined,
+      ...overrides,
+    })
+
+  it('fails only on the missing-content exit code', () => {
+    expect(result({ status: MISSING_CONTENT_EXIT_CODE })).toEqual({
+      fail: true,
+    })
+    expect(result({ status: 0 })).toEqual({ fail: false })
+  })
+
+  it('warns when the check could not run', () => {
+    // 2 is what an oclif error exits with.
+    expect(result({ status: 2 })).toEqual({
+      fail: false,
+      warning: expect.stringContaining('the check exited with code 2'),
+    })
+    expect(result({ status: null, signal: 'SIGTERM' })).toEqual({
+      fail: false,
+      warning: expect.stringContaining('stopped by SIGTERM'),
+    })
+    expect(
+      result({ status: null, error: new Error('spawnSync node ETIMEDOUT') })
+    ).toEqual({
+      fail: false,
+      warning: expect.stringContaining('ETIMEDOUT'),
+    })
   })
 })
