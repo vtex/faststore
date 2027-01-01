@@ -17,7 +17,17 @@ type ContentPlatformCheckResult = {
   missing: string[]
   failed: Array<{ contentType: string; reason: string }>
   messages: string[]
+  info?: string[]
 }
+
+type ContentPlatformCheckReport = {
+  /** Missing content or a failed check, logged as warnings. */
+  warnings: string[]
+  /** The line logged when every required type has content. */
+  info: string[]
+}
+
+const NOTHING_TO_REPORT: ContentPlatformCheckReport = { warnings: [], info: [] }
 
 type ContentPlatformCheckModule = {
   isContentPlatformConfig: (config: unknown) => boolean
@@ -36,8 +46,8 @@ type StoreConfig = { api?: { storeId?: string } } | null | undefined
  * from the installed @faststore/core, which the CLI pins to its own version,
  * so the check reads the same pair as the runtime and adds no dependency here.
  *
- * Returns the messages to report, empty when there is nothing to report or the
- * store is not on the Content Platform.
+ * Returns the lines to report, both empty when the store is not on the Content
+ * Platform.
  */
 export async function runContentPlatformCheck({
   config,
@@ -47,25 +57,25 @@ export async function runContentPlatformCheck({
   config: StoreConfig
   coreDir: string
   timeoutMs?: number
-}): Promise<string[]> {
-  if (!config) return []
+}): Promise<ContentPlatformCheckReport> {
+  if (!config) return NOTHING_TO_REPORT
 
   const requireFromCore = createRequire(path.join(coreDir, 'package.json'))
   const check: ContentPlatformCheckModule = requireFromCore(
     path.join(coreDir, CHECK_MODULE_PATH)
   )
 
-  if (!check.isContentPlatformConfig(config)) return []
+  if (!check.isContentPlatformConfig(config)) return NOTHING_TO_REPORT
 
   const clientModule = requireFromCore('@vtex/client-cp')
   const ClientCP = clientModule.default ?? clientModule
-  const { messages } = await check.checkContentPlatformContent({
+  const { messages, info = [] } = await check.checkContentPlatformContent({
     config,
     client: new ClientCP({ tenant: config.api?.storeId }),
     timeoutMs,
   })
 
-  return messages
+  return { warnings: messages, info }
 }
 
 /**
@@ -74,13 +84,16 @@ export async function runContentPlatformCheck({
  */
 export async function warnOnMissingContentPlatformContent(basePath: string) {
   try {
-    const messages = await runContentPlatformCheck({
+    const { warnings, info } = await runContentPlatformCheck({
       config: (await getDiscoveryConfig(basePath)) as StoreConfig,
       coreDir: withBasePath(basePath).coreDir,
     })
 
-    for (const message of messages) {
+    for (const message of warnings) {
       logger.warn(`${chalk.yellow('warning')} - ${message}`)
+    }
+    for (const message of info) {
+      logger.info(`${chalk.blue('info')} - ${message}`)
     }
   } catch (error) {
     logger.warn(
