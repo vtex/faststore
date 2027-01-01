@@ -2,12 +2,17 @@ import { Command, Flags } from '@oclif/core'
 import chalk from 'chalk'
 import { spawnSync } from 'child_process'
 import { existsSync } from 'fs'
+import path from 'path'
 import { copySync, moveSync, readdirSync, removeSync } from 'fs-extra'
 import { getPreferredPackageManager } from '../utils/commands'
 import { checkDeprecatedSecretFiles } from '../utils/deprecations'
 import { getBasePath, withBasePath } from '../utils/directory'
+import { checkCpContentEnv } from '../utils/contentPlatformCheck'
 import { generate } from '../utils/generate'
 import { logger } from '../utils/logger'
+
+/** Each Content Platform request times out at 10 s; this bounds the whole step. */
+const CHECK_CP_CONTENT_TIMEOUT_MS = 30_000
 
 export default class Build extends Command {
   static args = [
@@ -52,6 +57,25 @@ export default class Build extends Command {
     const { tmpDir } = withBasePath(basePath)
 
     await generate({ setup: true, basePath })
+
+    // After generate, so .faststore/discovery.config.js is final. Only warns:
+    // its exit status is ignored, and the timeout kills it if a request hangs.
+    // process.execPath and this CLI's own bin/run (not process.argv[1], which
+    // may be another binary that wraps this command) run the same CLI and Node.
+    // NODE_ENV=production, as in next build, which the config may read.
+    spawnSync(
+      process.execPath,
+      [
+        path.resolve(__dirname, '..', '..', 'bin', 'run'),
+        'check-cp-content',
+        basePath,
+      ],
+      {
+        stdio: 'inherit',
+        timeout: CHECK_CP_CONTENT_TIMEOUT_MS,
+        env: checkCpContentEnv(),
+      }
+    )
 
     const packageManager = getPreferredPackageManager()
 
