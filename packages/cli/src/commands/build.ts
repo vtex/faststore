@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { withNodeModulesBins } from '../utils/binPaths'
 import { getPreferredPackageManager } from '../utils/commands'
+import { warnOnMissingContentPlatformContent } from '../utils/contentPlatformCheck'
 import { checkDeprecatedSecretFiles } from '../utils/deprecations'
 import { getBasePath, withBasePath } from '../utils/directory'
 import { logger } from '../utils/logger'
@@ -90,6 +91,9 @@ export default class Build extends Command {
         (scriptResult.error?.message ?? '')
       )
     }
+
+    // After generate-i18n, so discovery.config.js is final.
+    await warnOnMissingContentPlatformContent(basePath)
 
     scriptResult = spawnSync(`${packageManager} run build`, {
       shell: true,

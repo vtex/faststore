@@ -1,9 +1,20 @@
-// CommonJS on purpose: next.config.js requires this file directly, before any
-// TypeScript is compiled. ContentService imports getContentPlatformPair too, so
-// the build check and the runtime always read the same account/project pair.
+// CommonJS with no dependencies on purpose: `faststore build` (@faststore/cli)
+// loads this file from the installed core before `next build` runs. Keeping the
+// rule here lets ContentService and the build check share getContentPlatformPair,
+// so both always read the same account/project pair.
 
-/** Content types a store cannot render without. See SO-741. */
-const REQUIRED_CONTENT_TYPES = ['plp', 'pdp', 'home', 'globalSections']
+/**
+ * Content types a Content Platform store cannot render without: their absence
+ * fails PLP/PDP with a 500, or ships home, search or every page's navbar and
+ * footer empty with a 200.
+ */
+const REQUIRED_CONTENT_TYPES = [
+  'plp',
+  'pdp',
+  'home',
+  'globalSections',
+  'search',
+]
 
 const DEFAULT_TIMEOUT_MS = 10_000
 
@@ -41,21 +52,41 @@ function describePair({ accountName, storeId }) {
   return `account "${accountName}" (api.storeId) and project "${storeId}" (contentSource.project)`
 }
 
+function missingContentMessage(pair, missing) {
+  return (
+    `No published content on the Content Platform for ${describePair(pair)}. ` +
+    `Missing content types: ${missing.join(', ')}. ` +
+    'Pages that need them will render empty or fail with MissingContentError. ' +
+    'Check api.storeId and contentSource.project in discovery.config.js, ' +
+    'and that the content is published in that account and project.'
+  )
+}
+
+function failedCheckMessage(pair, failed) {
+  return (
+    `Could not check the Content Platform content for ${describePair(pair)}: ` +
+    `${failed.map(({ contentType, reason }) => `${contentType} (${reason})`).join('; ')}. ` +
+    'The build continues without this check.'
+  )
+}
+
 /**
- * Lists each required content type on the Content Platform and returns a
- * warning when any of them has no published entry, or `undefined` when all of
- * them have one. Only warns: a Content Platform outage must not block deploys.
+ * Lists each required content type on the Content Platform, without a locale:
+ * the Data Plane projects every published entry to every active locale and
+ * resolves a missing locale to the store default, so whether a type has any
+ * entry does not depend on the locale.
  *
- * Entries are listed without a locale, so any published entry counts,
- * whatever its locale.
+ * A successful empty list is missing content. A network error, timeout or 5XX
+ * is reported apart, so a Content Platform outage never reads as missing
+ * content.
+ *
+ * @returns {Promise<{ missing: string[], failed: Array<{ contentType: string, reason: string }>, messages: string[] }>}
  */
 async function checkContentPlatformContent({
   config,
   client,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 }) {
-  if (!isContentPlatformConfig(config)) return undefined
-
   const pair = getContentPlatformPair(config)
   const results = await Promise.allSettled(
     REQUIRED_CONTENT_TYPES.map((contentType) =>
@@ -69,32 +100,20 @@ async function checkContentPlatformContent({
   results.forEach((result, index) => {
     const contentType = REQUIRED_CONTENT_TYPES[index]
     if (result.status === 'rejected') {
-      failed.push(`${contentType} (${result.reason?.message ?? result.reason})`)
+      failed.push({
+        contentType,
+        reason: String(result.reason?.message ?? result.reason),
+      })
     } else if (!result.value?.entries?.length) {
       missing.push(contentType)
     }
   })
 
   const messages = []
+  if (missing.length > 0) messages.push(missingContentMessage(pair, missing))
+  if (failed.length > 0) messages.push(failedCheckMessage(pair, failed))
 
-  if (missing.length > 0) {
-    messages.push(
-      `[FastStore] No published content on the Content Platform for ${describePair(pair)}. ` +
-        `Missing content types: ${missing.join(', ')}. ` +
-        'Pages that need them will render empty or fail with MissingContentError. ' +
-        'Check api.storeId and contentSource.project in discovery.config.js, ' +
-        'and that the content is published in that account and project.'
-    )
-  }
-
-  if (failed.length > 0) {
-    messages.push(
-      `[FastStore] Could not check the Content Platform content for ${describePair(pair)}: ` +
-        `${failed.join('; ')}. The build continues without this check.`
-    )
-  }
-
-  return messages.length > 0 ? messages.join('\n') : undefined
+  return { missing, failed, messages }
 }
 
 module.exports = {

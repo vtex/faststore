@@ -3,6 +3,7 @@ import {
   REQUIRED_CONTENT_TYPES,
   checkContentPlatformContent,
   getContentPlatformPair,
+  isContentPlatformConfig,
 } from '../../src/utils/contentPlatformBuildCheck'
 
 type ListParams = { accountName: string; storeId: string; contentType: string }
@@ -43,16 +44,39 @@ describe('getContentPlatformPair', () => {
   })
 })
 
+describe('isContentPlatformConfig', () => {
+  it('matches the content source type case-insensitively', () => {
+    expect(isContentPlatformConfig(cpConfig('p', 'CP'))).toBe(true)
+    expect(isContentPlatformConfig(cpConfig('p', 'cp'))).toBe(true)
+  })
+
+  it('is false for the Headless CMS or a missing content source', () => {
+    expect(isContentPlatformConfig(cpConfig('p', 'CMS'))).toBe(false)
+    expect(isContentPlatformConfig({})).toBe(false)
+    expect(isContentPlatformConfig(undefined)).toBe(false)
+  })
+})
+
 describe('checkContentPlatformContent', () => {
-  it('does not warn when every required content type has an entry', async () => {
+  it('requires the five content types a store cannot render without', () => {
+    expect(REQUIRED_CONTENT_TYPES).toEqual([
+      'plp',
+      'pdp',
+      'home',
+      'globalSections',
+      'search',
+    ])
+  })
+
+  it('reports nothing when every required content type has an entry', async () => {
     const client = createClient({
       'storeaccount/my-project': [...REQUIRED_CONTENT_TYPES],
     })
 
     await expect(
       checkContentPlatformContent({ config: cpConfig('my-project'), client })
-    ).resolves.toBeUndefined()
-    expect(client.listEntries).toHaveBeenCalledTimes(4)
+    ).resolves.toEqual({ missing: [], failed: [], messages: [] })
+    expect(client.listEntries).toHaveBeenCalledTimes(5)
     expect(client.listEntries).toHaveBeenCalledWith({
       accountName: 'storeaccount',
       storeId: 'my-project',
@@ -60,104 +84,88 @@ describe('checkContentPlatformContent', () => {
     })
   })
 
-  it('warns with the account, the project and all four types when the pair is empty', async () => {
-    const client = createClient({})
-
-    const warning = await checkContentPlatformContent({
+  it('names the account, the project and every type when the pair is empty', async () => {
+    const result = await checkContentPlatformContent({
       config: cpConfig('my-project'),
-      client,
+      client: createClient({}),
     })
 
-    expect(warning).toContain('account "storeaccount" (api.storeId)')
-    expect(warning).toContain('project "my-project" (contentSource.project)')
-    expect(warning).toContain(
-      'Missing content types: plp, pdp, home, globalSections'
+    expect(result.missing).toEqual([...REQUIRED_CONTENT_TYPES])
+    expect(result.messages).toHaveLength(1)
+    expect(result.messages[0]).toContain('account "storeaccount" (api.storeId)')
+    expect(result.messages[0]).toContain(
+      'project "my-project" (contentSource.project)'
     )
-    expect(warning).toContain('discovery.config.js')
+    expect(result.messages[0]).toContain(
+      'Missing content types: plp, pdp, home, globalSections, search.'
+    )
+    expect(result.messages[0]).toContain('discovery.config.js')
   })
 
   it('names only the missing types when content is partially published', async () => {
-    const client = createClient({
-      'storeaccount/my-project': ['home', 'globalSections'],
-    })
-
-    const warning = await checkContentPlatformContent({
+    const result = await checkContentPlatformContent({
       config: cpConfig('my-project'),
-      client,
+      client: createClient({
+        'storeaccount/my-project': ['home', 'globalSections', 'search'],
+      }),
     })
 
-    expect(warning).toContain('Missing content types: plp, pdp.')
+    expect(result.missing).toEqual(['plp', 'pdp'])
+    expect(result.messages[0]).toContain('Missing content types: plp, pdp.')
   })
 
-  it('warns about the pair the runtime reads when only the project was changed', async () => {
+  it('reports the pair the runtime reads when only the project was changed', async () => {
     // Content lives in the old project of the deploy account and in the new
     // project of another account; the deploy reads the new project with the
     // old account, which is empty.
-    const client = createClient({
-      'storeaccount/old-project': [...REQUIRED_CONTENT_TYPES],
-      'otheraccount/new-project': [...REQUIRED_CONTENT_TYPES],
-    })
-
-    const warning = await checkContentPlatformContent({
+    const result = await checkContentPlatformContent({
       config: cpConfig('new-project'),
-      client,
+      client: createClient({
+        'storeaccount/old-project': [...REQUIRED_CONTENT_TYPES],
+        'otheraccount/new-project': [...REQUIRED_CONTENT_TYPES],
+      }),
     })
 
-    expect(warning).toContain('account "storeaccount"')
-    expect(warning).toContain('project "new-project"')
-    expect(warning).toContain(
-      'Missing content types: plp, pdp, home, globalSections'
-    )
+    expect(result.missing).toEqual([...REQUIRED_CONTENT_TYPES])
+    expect(result.messages[0]).toContain('account "storeaccount"')
+    expect(result.messages[0]).toContain('project "new-project"')
   })
 
-  it('only warns when the Content Platform fails', async () => {
-    const client = createClient(
-      { 'storeaccount/my-project': [...REQUIRED_CONTENT_TYPES] },
-      {
-        plp: new Error('Request failed with status 503: https://cp'),
-        pdp: new Error('No response received from server: https://cp'),
-      }
-    )
-
-    const warning = await checkContentPlatformContent({
+  it('reports Content Platform failures apart from missing content', async () => {
+    const result = await checkContentPlatformContent({
       config: cpConfig('my-project'),
-      client,
+      client: createClient(
+        { 'storeaccount/my-project': [...REQUIRED_CONTENT_TYPES] },
+        {
+          plp: new Error('Request failed with status 503: https://cp'),
+          pdp: new Error('No response received from server: https://cp'),
+        }
+      ),
     })
 
-    expect(warning).toContain('Could not check the Content Platform content')
-    expect(warning).toContain('plp (Request failed with status 503')
-    expect(warning).toContain('pdp (No response received')
-    expect(warning).not.toContain('Missing content types')
+    expect(result.missing).toEqual([])
+    expect(result.failed.map(({ contentType }) => contentType)).toEqual([
+      'plp',
+      'pdp',
+    ])
+    expect(result.messages).toHaveLength(1)
+    expect(result.messages[0]).toContain(
+      'Could not check the Content Platform content'
+    )
+    expect(result.messages[0]).toContain('plp (Request failed with status 503')
+    expect(result.messages[0]).toContain('pdp (No response received')
   })
 
   it('stops waiting for the Content Platform after the timeout', async () => {
-    const client = {
-      listEntries: vi.fn(() => new Promise(() => {})),
-    }
-
-    const warning = await checkContentPlatformContent({
+    const result = await checkContentPlatformContent({
       config: cpConfig('my-project'),
-      client,
+      client: { listEntries: vi.fn(() => new Promise(() => {})) },
       timeoutMs: 10,
     })
 
-    expect(warning).toContain('home (timed out after 10ms)')
-  })
-
-  it('matches the content source type case-insensitively', async () => {
-    const client = createClient({})
-
-    await expect(
-      checkContentPlatformContent({ config: cpConfig('p', 'cp'), client })
-    ).resolves.toContain('Missing content types')
-  })
-
-  it('does not query anything for stores that are not on the Content Platform', async () => {
-    const client = createClient({})
-
-    await expect(
-      checkContentPlatformContent({ config: cpConfig('p', 'CMS'), client })
-    ).resolves.toBeUndefined()
-    expect(client.listEntries).not.toHaveBeenCalled()
+    expect(result.failed).toContainEqual({
+      contentType: 'home',
+      reason: 'timed out after 10ms',
+    })
   })
 })

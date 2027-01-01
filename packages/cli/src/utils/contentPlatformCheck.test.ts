@@ -1,0 +1,220 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import * as config from './config'
+import {
+  runContentPlatformCheck,
+  warnOnMissingContentPlatformContent,
+} from './contentPlatformCheck'
+import * as directory from './directory'
+import { logger } from './logger'
+
+const CORE_CHECK_MODULE = fileURLToPath(
+  new URL(
+    '../../../core/src/utils/contentPlatformBuildCheck.js',
+    import.meta.url
+  )
+)
+
+const REQUIRED = ['plp', 'pdp', 'home', 'globalSections', 'search']
+
+type ListParams = { accountName: string; storeId: string; contentType: string }
+type ListEntries = (params: ListParams) => Promise<{ entries: unknown[] }>
+
+declare global {
+  // The fake client reads its behaviour from here.
+  var __fakeListEntries: ListEntries | undefined
+}
+
+const write = (file: string, content: string) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, content)
+}
+
+/**
+ * An installed @faststore/core with the real rule, and a fake
+ * @vtex/client-cp visible only from core, as in a store with a strict layout.
+ */
+function coreTree(root: string) {
+  const coreDir = path.join(root, 'node_modules', '@faststore', 'core')
+  write(
+    path.join(coreDir, 'package.json'),
+    JSON.stringify({ name: '@faststore/core', main: 'index.js' })
+  )
+  write(
+    path.join(coreDir, 'src', 'utils', 'contentPlatformBuildCheck.js'),
+    fs.readFileSync(CORE_CHECK_MODULE, 'utf8')
+  )
+
+  const clientDir = path.join(coreDir, 'node_modules', '@vtex', 'client-cp')
+  write(
+    path.join(clientDir, 'package.json'),
+    JSON.stringify({ name: '@vtex/client-cp', main: 'index.js' })
+  )
+  write(
+    path.join(clientDir, 'index.js'),
+    `exports.default = class ClientCP {
+      constructor(options) { this.options = options }
+      listEntries(params) { return globalThis.__fakeListEntries(params) }
+    }\n`
+  )
+
+  return coreDir
+}
+
+const storeConfig = (project: string, type = 'CP') => ({
+  api: { storeId: 'storeaccount' },
+  contentSource: { type, project },
+})
+
+const publishedIn =
+  (published: Record<string, string[]>): ListEntries =>
+  async ({ accountName, storeId, contentType }) => ({
+    entries: (published[`${accountName}/${storeId}`] ?? []).includes(
+      contentType
+    )
+      ? [{ id: contentType }]
+      : [],
+  })
+
+describe('runContentPlatformCheck', () => {
+  let root: string
+  let coreDir: string
+
+  beforeEach(() => {
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fs-cp-')))
+    coreDir = coreTree(root)
+  })
+
+  afterEach(() => {
+    globalThis.__fakeListEntries = undefined
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  it('reports nothing when every required type has content', async () => {
+    globalThis.__fakeListEntries = vi.fn(
+      publishedIn({ 'storeaccount/my-project': REQUIRED })
+    )
+
+    await expect(
+      runContentPlatformCheck({ config: storeConfig('my-project'), coreDir })
+    ).resolves.toEqual([])
+    expect(globalThis.__fakeListEntries).toHaveBeenCalledTimes(5)
+  })
+
+  it('reports the pair the runtime reads when only the project was changed', async () => {
+    globalThis.__fakeListEntries = publishedIn({
+      'storeaccount/old-project': REQUIRED,
+      'otheraccount/new-project': REQUIRED,
+    })
+
+    const [message] = await runContentPlatformCheck({
+      config: storeConfig('new-project'),
+      coreDir,
+    })
+
+    expect(message).toContain('account "storeaccount" (api.storeId)')
+    expect(message).toContain('project "new-project" (contentSource.project)')
+    expect(message).toContain(
+      'Missing content types: plp, pdp, home, globalSections, search.'
+    )
+  })
+
+  it('names only the missing types when content is partially published', async () => {
+    globalThis.__fakeListEntries = publishedIn({
+      'storeaccount/my-project': ['home', 'globalSections', 'search'],
+    })
+
+    const [message] = await runContentPlatformCheck({
+      config: storeConfig('my-project'),
+      coreDir,
+    })
+
+    expect(message).toContain('Missing content types: plp, pdp.')
+  })
+
+  it('reports a Content Platform error apart from missing content', async () => {
+    globalThis.__fakeListEntries = async () => {
+      throw new Error('Request failed with status 503: https://cp')
+    }
+
+    const messages = await runContentPlatformCheck({
+      config: storeConfig('my-project'),
+      coreDir,
+    })
+
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toContain(
+      'Could not check the Content Platform content'
+    )
+    expect(messages[0]).toContain('503')
+  })
+
+  it('queries nothing for a store that is not on the Content Platform', async () => {
+    globalThis.__fakeListEntries = vi.fn(publishedIn({}))
+
+    await expect(
+      runContentPlatformCheck({
+        config: storeConfig('my-project', 'CMS'),
+        coreDir,
+      })
+    ).resolves.toEqual([])
+    expect(globalThis.__fakeListEntries).not.toHaveBeenCalled()
+  })
+
+  it('does nothing when the store config cannot be read', async () => {
+    await expect(
+      runContentPlatformCheck({ config: null, coreDir })
+    ).resolves.toEqual([])
+  })
+})
+
+describe('warnOnMissingContentPlatformContent', () => {
+  let root: string
+
+  beforeEach(() => {
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fs-cp-')))
+  })
+
+  afterEach(() => {
+    globalThis.__fakeListEntries = undefined
+    fs.rmSync(root, { recursive: true, force: true })
+    vi.restoreAllMocks()
+  })
+
+  const mockStore = (storeConfigValue: unknown, coreDir: string) => {
+    vi.spyOn(config, 'getDiscoveryConfig').mockResolvedValue(
+      storeConfigValue as Awaited<ReturnType<typeof config.getDiscoveryConfig>>
+    )
+    vi.spyOn(directory, 'withBasePath').mockReturnValue({
+      coreDir,
+    } as ReturnType<typeof directory.withBasePath>)
+  }
+
+  it('warns with the missing content', async () => {
+    mockStore(storeConfig('new-project'), coreTree(root))
+    globalThis.__fakeListEntries = publishedIn({})
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+
+    await warnOnMissingContentPlatformContent(root)
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain('Missing content types')
+  })
+
+  it('warns instead of failing when the check itself breaks', async () => {
+    // A core without the rule: loading it throws.
+    mockStore(storeConfig('my-project'), path.join(root, 'no-core'))
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+
+    await expect(
+      warnOnMissingContentPlatformContent(root)
+    ).resolves.toBeUndefined()
+    expect(warn.mock.calls[0][0]).toContain(
+      'Could not check the Content Platform content'
+    )
+  })
+})

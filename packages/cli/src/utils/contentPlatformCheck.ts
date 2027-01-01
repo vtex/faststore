@@ -1,0 +1,92 @@
+import chalk from 'chalk'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+
+import { getDiscoveryConfig } from './config'
+import { withBasePath } from './directory'
+import { logger } from './logger'
+
+/** Where @faststore/core keeps the rule, relative to the package root. */
+const CHECK_MODULE_PATH = path.join(
+  'src',
+  'utils',
+  'contentPlatformBuildCheck.js'
+)
+
+type ContentPlatformCheckResult = {
+  missing: string[]
+  failed: Array<{ contentType: string; reason: string }>
+  messages: string[]
+}
+
+type ContentPlatformCheckModule = {
+  isContentPlatformConfig: (config: unknown) => boolean
+  checkContentPlatformContent: (args: {
+    config: unknown
+    client: unknown
+    timeoutMs?: number
+  }) => Promise<ContentPlatformCheckResult>
+}
+
+type StoreConfig = { api?: { storeId?: string } } | null | undefined
+
+/**
+ * Checks that the store's Content Platform account/project pair has the
+ * content types it cannot render without. The rule and `@vtex/client-cp` come
+ * from the installed @faststore/core, which the CLI pins to its own version,
+ * so the check reads the same pair as the runtime and adds no dependency here.
+ *
+ * Returns the messages to report, empty when there is nothing to report or the
+ * store is not on the Content Platform.
+ */
+export async function runContentPlatformCheck({
+  config,
+  coreDir,
+  timeoutMs,
+}: {
+  config: StoreConfig
+  coreDir: string
+  timeoutMs?: number
+}): Promise<string[]> {
+  if (!config) return []
+
+  const requireFromCore = createRequire(path.join(coreDir, 'package.json'))
+  const check: ContentPlatformCheckModule = requireFromCore(
+    path.join(coreDir, CHECK_MODULE_PATH)
+  )
+
+  if (!check.isContentPlatformConfig(config)) return []
+
+  const clientModule = requireFromCore('@vtex/client-cp')
+  const ClientCP = clientModule.default ?? clientModule
+  const { messages } = await check.checkContentPlatformContent({
+    config,
+    client: new ClientCP({ tenant: config.api?.storeId }),
+    timeoutMs,
+  })
+
+  return messages
+}
+
+/**
+ * Build step (SO-741, phase 1): warns when required Content Platform content
+ * is missing. It never fails the build, whatever goes wrong.
+ */
+export async function warnOnMissingContentPlatformContent(basePath: string) {
+  try {
+    const messages = await runContentPlatformCheck({
+      config: (await getDiscoveryConfig(basePath)) as StoreConfig,
+      coreDir: withBasePath(basePath).coreDir,
+    })
+
+    for (const message of messages) {
+      logger.warn(`${chalk.yellow('warning')} - ${message}`)
+    }
+  } catch (error) {
+    logger.warn(
+      `${chalk.yellow('warning')} - Could not check the Content Platform content: ${
+        error instanceof Error ? error.message : String(error)
+      }. The build continues without this check.`
+    )
+  }
+}
