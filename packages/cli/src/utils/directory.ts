@@ -9,9 +9,12 @@ export const getBasePath = (basePath?: string) => {
   return process.cwd()
 }
 
-export const withBasePath = (basepath: string) => {
-  const tmpFolderName = '.faststore'
+const tmpFolderName = '.faststore'
 
+/** Where `generate` writes the merged project: `.faststore` in the cwd. */
+export const getTmpDir = () => path.join(process.cwd(), tmpFolderName)
+
+export const withBasePath = (basepath: string) => {
   // The basepath is where the discovery code is. It's either . or the path configured on faststore.json
   const getRoot = () => basepath
 
@@ -53,7 +56,7 @@ export const withBasePath = (basepath: string) => {
   }
 
   const customizationsDir = getRoot()
-  const tmpDir = path.join(process.cwd(), tmpFolderName)
+  const tmpDir = getTmpDir()
   const userSrcDir = path.join(customizationsDir, 'src')
   const getPackagePath = (...packagePath: string[]) =>
     path.join(customizationsDir, 'node_modules', ...packagePath)

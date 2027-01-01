@@ -1,0 +1,299 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+import {
+  runContentPlatformCheck,
+  warnOnMissingContentPlatformContent,
+} from './contentPlatformCheck'
+import * as directory from './directory'
+import { logger } from './logger'
+
+const CORE_CHECK_MODULE = path.resolve(
+  __dirname,
+  '../../../core/src/utils/contentPlatformBuildCheck.js'
+)
+
+const REQUIRED = ['plp', 'pdp', 'home', 'globalSections', 'search']
+
+type ListParams = { accountName: string; storeId: string; contentType: string }
+type ListEntries = (params: ListParams) => Promise<{ entries: unknown[] }>
+
+declare global {
+  // The fake client reads its behaviour from here.
+  // eslint-disable-next-line no-var
+  var __fakeListEntries: ListEntries | undefined
+}
+
+const write = (file: string, content: string) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, content)
+}
+
+/**
+ * An installed @faststore/core with a fake @vtex/client-cp visible only from
+ * core, as in a store with a strict layout. With `withRule`, core has the real
+ * rule; without it, core is an older 3.x release that predates the rule.
+ */
+function coreTree(root: string, { withRule = true } = {}) {
+  const coreDir = path.join(root, 'node_modules', '@faststore', 'core')
+  write(
+    path.join(coreDir, 'package.json'),
+    JSON.stringify({ name: '@faststore/core', main: 'index.js' })
+  )
+  if (withRule) {
+    write(
+      path.join(coreDir, 'src', 'utils', 'contentPlatformBuildCheck.js'),
+      fs.readFileSync(CORE_CHECK_MODULE, 'utf8')
+    )
+  }
+
+  const clientDir = path.join(coreDir, 'node_modules', '@vtex', 'client-cp')
+  write(
+    path.join(clientDir, 'package.json'),
+    JSON.stringify({ name: '@vtex/client-cp', main: 'index.js' })
+  )
+  write(
+    path.join(clientDir, 'index.js'),
+    `exports.default = class ClientCP {
+      constructor(options) { this.options = options }
+      listEntries(params) { return globalThis.__fakeListEntries(params) }
+    }\n`
+  )
+
+  return coreDir
+}
+
+const storeConfig = (project: string, type = 'CP') => ({
+  api: { storeId: 'storeaccount' },
+  contentSource: { type, project },
+})
+
+const publishedIn =
+  (published: Record<string, string[]>): ListEntries =>
+  async ({ accountName, storeId, contentType }) => ({
+    entries: (published[`${accountName}/${storeId}`] ?? []).includes(
+      contentType
+    )
+      ? [{ id: contentType }]
+      : [],
+  })
+
+const makeTmpRoot = () =>
+  fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fs-cp-')))
+
+describe('runContentPlatformCheck', () => {
+  let root: string
+  let coreDir: string
+
+  beforeEach(() => {
+    root = makeTmpRoot()
+    coreDir = coreTree(root)
+  })
+
+  afterEach(() => {
+    globalThis.__fakeListEntries = undefined
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  it('reports nothing when every required type has content', async () => {
+    globalThis.__fakeListEntries = jest.fn(
+      publishedIn({ 'storeaccount/my-project': REQUIRED })
+    )
+
+    await expect(
+      runContentPlatformCheck({ config: storeConfig('my-project'), coreDir })
+    ).resolves.toEqual([])
+    expect(globalThis.__fakeListEntries).toHaveBeenCalledTimes(5)
+  })
+
+  it('reports the pair the runtime reads when that pair is empty', async () => {
+    // Content lives in the old project of the deploy account and in the new
+    // project of another account; the deploy reads the new project with the
+    // old account, which is empty.
+    globalThis.__fakeListEntries = publishedIn({
+      'storeaccount/old-project': REQUIRED,
+      'otheraccount/new-project': REQUIRED,
+    })
+
+    const [message] = await runContentPlatformCheck({
+      config: storeConfig('new-project'),
+      coreDir,
+    })
+
+    expect(message).toContain('account "storeaccount" (api.storeId)')
+    expect(message).toContain('project "new-project" (contentSource.project)')
+    expect(message).toContain(
+      'Missing content types: plp, pdp, home, globalSections, search.'
+    )
+  })
+
+  it('names only the missing types when content is partially published', async () => {
+    globalThis.__fakeListEntries = publishedIn({
+      'storeaccount/my-project': ['home', 'globalSections', 'search'],
+    })
+
+    const [message] = await runContentPlatformCheck({
+      config: storeConfig('my-project'),
+      coreDir,
+    })
+
+    expect(message).toContain('Missing content types: plp, pdp.')
+  })
+
+  it('reports a Content Platform error apart from missing content', async () => {
+    globalThis.__fakeListEntries = async () => {
+      throw new Error('Request failed with status 503: https://cp')
+    }
+
+    const messages = await runContentPlatformCheck({
+      config: storeConfig('my-project'),
+      coreDir,
+    })
+
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toContain(
+      'Could not check the Content Platform content'
+    )
+    expect(messages[0]).toContain('503')
+  })
+
+  it('queries nothing for a store that is not on the Content Platform', async () => {
+    globalThis.__fakeListEntries = jest.fn(publishedIn({}))
+
+    await expect(
+      runContentPlatformCheck({
+        config: storeConfig('my-project', 'CMS'),
+        coreDir,
+      })
+    ).resolves.toEqual([])
+    expect(globalThis.__fakeListEntries).not.toHaveBeenCalled()
+  })
+
+  it('loads nothing from core for a store that is not on the Content Platform', async () => {
+    // Loading anything from this core would throw: it does not exist.
+    await expect(
+      runContentPlatformCheck({
+        config: storeConfig('my-project', 'CMS'),
+        coreDir: path.join(root, 'no-core'),
+      })
+    ).resolves.toEqual([])
+  })
+
+  it('does nothing when the store config cannot be read', async () => {
+    await expect(
+      runContentPlatformCheck({ config: null, coreDir })
+    ).resolves.toEqual([])
+  })
+})
+
+describe('warnOnMissingContentPlatformContent', () => {
+  let root: string
+  let tmpDir: string
+
+  beforeEach(() => {
+    root = makeTmpRoot()
+    tmpDir = path.join(root, '.faststore')
+  })
+
+  afterEach(() => {
+    globalThis.__fakeListEntries = undefined
+    fs.rmSync(root, { recursive: true, force: true })
+    jest.restoreAllMocks()
+  })
+
+  /** A store whose merged `.faststore/discovery.config.js` is `config`. */
+  const mockStore = (config: unknown, coreDir: string) => {
+    if (config !== undefined) {
+      write(
+        path.join(tmpDir, 'discovery.config.js'),
+        `module.exports = ${JSON.stringify(config)}\n`
+      )
+    }
+    jest.spyOn(directory, 'getTmpDir').mockReturnValue(tmpDir)
+    return jest.spyOn(directory, 'withBasePath').mockReturnValue({
+      coreDir,
+    } as ReturnType<typeof directory.withBasePath>)
+  }
+
+  const spyWarn = () =>
+    jest.spyOn(logger, 'warn').mockImplementation(() => undefined)
+
+  it('warns with the missing content', async () => {
+    mockStore(storeConfig('new-project'), coreTree(root))
+    globalThis.__fakeListEntries = publishedIn({})
+    const warn = spyWarn()
+
+    await warnOnMissingContentPlatformContent(root)
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain('Missing content types')
+  })
+
+  it('prints nothing when every required type has content', async () => {
+    mockStore(storeConfig('my-project'), coreTree(root))
+    globalThis.__fakeListEntries = publishedIn({
+      'storeaccount/my-project': REQUIRED,
+    })
+    const warn = spyWarn()
+
+    await warnOnMissingContentPlatformContent(root)
+
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('prints nothing when generate wrote no store config', async () => {
+    const withBasePath = mockStore(undefined, coreTree(root))
+    globalThis.__fakeListEntries = jest.fn(publishedIn({}))
+    const warn = spyWarn()
+
+    await warnOnMissingContentPlatformContent(root)
+
+    expect(warn).not.toHaveBeenCalled()
+    expect(globalThis.__fakeListEntries).not.toHaveBeenCalled()
+    expect(withBasePath).not.toHaveBeenCalled()
+  })
+
+  it('warns instead of failing when the check itself breaks', async () => {
+    // No core at all: loading the rule throws.
+    mockStore(storeConfig('my-project'), path.join(root, 'no-core'))
+    const warn = spyWarn()
+
+    await expect(
+      warnOnMissingContentPlatformContent(root)
+    ).resolves.toBeUndefined()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain(
+      'Could not check the Content Platform content'
+    )
+  })
+
+  it('warns instead of failing when core predates the rule', async () => {
+    mockStore(storeConfig('my-project'), coreTree(root, { withRule: false }))
+    globalThis.__fakeListEntries = jest.fn(publishedIn({}))
+    const warn = spyWarn()
+
+    await expect(
+      warnOnMissingContentPlatformContent(root)
+    ).resolves.toBeUndefined()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain(
+      'Could not check the Content Platform content'
+    )
+    expect(globalThis.__fakeListEntries).not.toHaveBeenCalled()
+  })
+
+  it('prints nothing for a store off the Content Platform on a core that predates the rule', async () => {
+    const withBasePath = mockStore(
+      storeConfig('my-project', 'CMS'),
+      coreTree(root, { withRule: false })
+    )
+    const warn = spyWarn()
+
+    await warnOnMissingContentPlatformContent(root)
+
+    expect(warn).not.toHaveBeenCalled()
+    // Core is not even looked up for a store off the Content Platform.
+    expect(withBasePath).not.toHaveBeenCalled()
+  })
+})

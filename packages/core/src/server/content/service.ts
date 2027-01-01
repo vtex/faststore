@@ -12,6 +12,7 @@ import {
   type RewritesConfig,
 } from 'src/utils/multipleTemplates'
 import MissingContentError from 'src/sdk/error/MissingContentError'
+import { getContentPlatformPair } from 'src/utils/contentPlatformBuildCheck'
 import { getPDP, type PDPContentType } from '../cms/pdp'
 import MultipleContentError from 'src/sdk/error/MultipleContentError'
 import type { ServerProductQueryQuery } from '@generated/graphql'
@@ -263,10 +264,7 @@ export class ContentService {
   private convertOptionsToParams(options: ContentOptions): EntryPathParams {
     const { cmsOptions } = options
     const params: Partial<EntryPathParams> = {
-      accountName: config.api.storeId,
-      storeId:
-        (config.contentSource as Record<string, string>)?.project ??
-        'faststore',
+      ...getContentPlatformPair(config),
       contentType: cmsOptions.contentType,
       slug: options.slug,
     }

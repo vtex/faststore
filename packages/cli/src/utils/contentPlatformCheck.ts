@@ -1,0 +1,123 @@
+import chalk from 'chalk'
+import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+
+import { getTmpDir, withBasePath } from './directory'
+import { logger } from './logger'
+
+/** Where @faststore/core keeps the rule, relative to the package root. */
+const CHECK_MODULE_PATH = path.join(
+  'src',
+  'utils',
+  'contentPlatformBuildCheck.js'
+)
+
+type ContentPlatformCheckResult = {
+  missing: string[]
+  failed: Array<{ contentType: string; reason: string }>
+  messages: string[]
+}
+
+type ContentPlatformCheckModule = {
+  checkContentPlatformContent: (args: {
+    config: unknown
+    client: unknown
+    timeoutMs?: number
+  }) => Promise<ContentPlatformCheckResult>
+}
+
+export type StoreConfig =
+  | {
+      api?: { storeId?: string }
+      contentSource?: { type?: unknown; project?: string }
+    }
+  | null
+  | undefined
+
+/**
+ * Whether the store reads its content from the Content Platform. Checked here,
+ * before anything is loaded from core: the CLI accepts any 3.x core, and an
+ * older one has no rule to load, which must not warn stores that are not on
+ * the Content Platform.
+ */
+export function isContentPlatformStore(config: StoreConfig) {
+  const type = config?.contentSource?.type
+  return typeof type === 'string' && type.toLowerCase() === 'cp'
+}
+
+/**
+ * Reads the merged store config (`.faststore/discovery.config.js`), the same
+ * file `next.config.js` loads. Returns null when `generate` did not write it.
+ */
+export function readStoreConfig(tmpDir: string): StoreConfig {
+  const configPath = path.join(tmpDir, 'discovery.config.js')
+  if (!existsSync(configPath)) return null
+
+  return createRequire(configPath)(configPath)
+}
+
+/**
+ * Checks that the store's Content Platform account/project pair has the
+ * content types it cannot render without. The rule and `@vtex/client-cp` come
+ * from the installed @faststore/core, so the check reads the same pair as the
+ * runtime and adds no dependency here.
+ *
+ * Returns the messages to report, empty when there is nothing to report or the
+ * store is not on the Content Platform.
+ */
+export async function runContentPlatformCheck({
+  config,
+  coreDir,
+  timeoutMs,
+}: {
+  config: StoreConfig
+  coreDir: string
+  timeoutMs?: number
+}): Promise<string[]> {
+  if (!isContentPlatformStore(config)) return []
+
+  const requireFromCore = createRequire(path.join(coreDir, 'package.json'))
+  const check: ContentPlatformCheckModule = requireFromCore(
+    path.join(coreDir, CHECK_MODULE_PATH)
+  )
+
+  const clientModule = requireFromCore('@vtex/client-cp')
+  const ClientCP = clientModule.default ?? clientModule
+  const { messages } = await check.checkContentPlatformContent({
+    config,
+    client: new ClientCP({ tenant: config?.api?.storeId }),
+    timeoutMs,
+  })
+
+  return messages
+}
+
+/**
+ * Build step (SO-741, phase 1): warns when required Content Platform content
+ * is missing. It never fails the build, whatever goes wrong.
+ */
+export async function warnOnMissingContentPlatformContent(basePath: string) {
+  try {
+    const config = readStoreConfig(getTmpDir())
+    // Before withBasePath: it looks for @faststore/core right away and does
+    // not return when there is none, so stores off the Content Platform never
+    // depend on it.
+    if (!isContentPlatformStore(config)) return
+
+    const messages = await runContentPlatformCheck({
+      config,
+      coreDir: withBasePath(basePath).coreDir,
+    })
+
+    for (const message of messages) {
+      logger.warn(`${chalk.yellow('warning')} - ${message}`)
+    }
+  } catch (error) {
+    logger.warn(
+      `${chalk.yellow('warning')} - Could not check the Content Platform content: ${
+        error instanceof Error ? error.message : String(error)
+      }. The build continues without this check.`
+    )
+  }
+}
