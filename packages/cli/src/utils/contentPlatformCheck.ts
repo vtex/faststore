@@ -17,6 +17,13 @@ type ContentPlatformCheckResult = {
   missing: string[]
   failed: Array<{ contentType: string; reason: string }>
   messages: string[]
+  /** Absent from cores that predate the passed line. */
+  info?: string[]
+}
+
+export type ContentPlatformCheckReport = {
+  warnings: string[]
+  info: string[]
 }
 
 type ContentPlatformCheckModule = {
@@ -63,8 +70,8 @@ export function readStoreConfig(tmpDir: string): StoreConfig {
  * from the installed @faststore/core, so the check reads the same pair as the
  * runtime and adds no dependency here.
  *
- * Returns the messages to report, empty when there is nothing to report or the
- * store is not on the Content Platform.
+ * Returns the warnings and info lines to report, both empty when the store is
+ * not on the Content Platform or its config cannot be read.
  */
 export async function runContentPlatformCheck({
   config,
@@ -74,8 +81,8 @@ export async function runContentPlatformCheck({
   config: StoreConfig
   coreDir: string
   timeoutMs?: number
-}): Promise<string[]> {
-  if (!isContentPlatformStore(config)) return []
+}): Promise<ContentPlatformCheckReport> {
+  if (!isContentPlatformStore(config)) return { warnings: [], info: [] }
 
   const requireFromCore = createRequire(path.join(coreDir, 'package.json'))
   const check: ContentPlatformCheckModule = requireFromCore(
@@ -84,13 +91,13 @@ export async function runContentPlatformCheck({
 
   const clientModule = requireFromCore('@vtex/client-cp')
   const ClientCP = clientModule.default ?? clientModule
-  const { messages } = await check.checkContentPlatformContent({
+  const { messages, info } = await check.checkContentPlatformContent({
     config,
     client: new ClientCP({ tenant: config?.api?.storeId }),
     timeoutMs,
   })
 
-  return messages
+  return { warnings: messages, info: info ?? [] }
 }
 
 /**
@@ -105,13 +112,16 @@ export async function warnOnMissingContentPlatformContent(basePath: string) {
     // depend on it.
     if (!isContentPlatformStore(config)) return
 
-    const messages = await runContentPlatformCheck({
+    const { warnings, info } = await runContentPlatformCheck({
       config,
       coreDir: withBasePath(basePath).coreDir,
     })
 
-    for (const message of messages) {
+    for (const message of warnings) {
       logger.warn(`${chalk.yellow('warning')} - ${message}`)
+    }
+    for (const message of info) {
+      logger.info(`${chalk.blue('info')} - ${message}`)
     }
   } catch (error) {
     logger.warn(

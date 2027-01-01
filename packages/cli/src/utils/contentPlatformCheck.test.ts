@@ -103,7 +103,12 @@ describe('runContentPlatformCheck', () => {
 
     await expect(
       runContentPlatformCheck({ config: storeConfig('my-project'), coreDir })
-    ).resolves.toEqual([])
+    ).resolves.toEqual({
+      warnings: [],
+      info: [
+        'Content Platform content check passed for account "storeaccount" (api.storeId) and project "my-project" (contentSource.project).',
+      ],
+    })
     expect(globalThis.__fakeListEntries).toHaveBeenCalledTimes(5)
   })
 
@@ -116,11 +121,15 @@ describe('runContentPlatformCheck', () => {
       'otheraccount/new-project': REQUIRED,
     })
 
-    const [message] = await runContentPlatformCheck({
+    const {
+      warnings: [message],
+      info,
+    } = await runContentPlatformCheck({
       config: storeConfig('new-project'),
       coreDir,
     })
 
+    expect(info).toEqual([])
     expect(message).toContain('account "storeaccount" (api.storeId)')
     expect(message).toContain('project "new-project" (contentSource.project)')
     expect(message).toContain(
@@ -133,7 +142,9 @@ describe('runContentPlatformCheck', () => {
       'storeaccount/my-project': ['home', 'globalSections', 'search'],
     })
 
-    const [message] = await runContentPlatformCheck({
+    const {
+      warnings: [message],
+    } = await runContentPlatformCheck({
       config: storeConfig('my-project'),
       coreDir,
     })
@@ -146,11 +157,12 @@ describe('runContentPlatformCheck', () => {
       throw new Error('Request failed with status 503: https://cp')
     }
 
-    const messages = await runContentPlatformCheck({
+    const { warnings: messages, info } = await runContentPlatformCheck({
       config: storeConfig('my-project'),
       coreDir,
     })
 
+    expect(info).toEqual([])
     expect(messages).toHaveLength(1)
     expect(messages[0]).toContain(
       'Could not check the Content Platform content'
@@ -166,7 +178,7 @@ describe('runContentPlatformCheck', () => {
         config: storeConfig('my-project', 'CMS'),
         coreDir,
       })
-    ).resolves.toEqual([])
+    ).resolves.toEqual({ warnings: [], info: [] })
     expect(globalThis.__fakeListEntries).not.toHaveBeenCalled()
   })
 
@@ -177,13 +189,26 @@ describe('runContentPlatformCheck', () => {
         config: storeConfig('my-project', 'CMS'),
         coreDir: path.join(root, 'no-core'),
       })
-    ).resolves.toEqual([])
+    ).resolves.toEqual({ warnings: [], info: [] })
   })
 
   it('does nothing when the store config cannot be read', async () => {
     await expect(
       runContentPlatformCheck({ config: null, coreDir })
-    ).resolves.toEqual([])
+    ).resolves.toEqual({ warnings: [], info: [] })
+  })
+
+  it('reports no info line from a core whose rule predates it', async () => {
+    write(
+      path.join(coreDir, 'src', 'utils', 'contentPlatformBuildCheck.js'),
+      `exports.checkContentPlatformContent = async () => ({
+        missing: [], failed: [], messages: [],
+      })\n`
+    )
+
+    await expect(
+      runContentPlatformCheck({ config: storeConfig('my-project'), coreDir })
+    ).resolves.toEqual({ warnings: [], info: [] })
   })
 })
 
@@ -223,23 +248,30 @@ describe('warnOnMissingContentPlatformContent', () => {
     mockStore(storeConfig('new-project'), coreTree(root))
     globalThis.__fakeListEntries = publishedIn({})
     const warn = spyWarn()
+    const info = jest.spyOn(logger, 'info').mockImplementation(() => undefined)
 
     await warnOnMissingContentPlatformContent(root)
 
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0][0]).toContain('Missing content types')
+    expect(info).not.toHaveBeenCalled()
   })
 
-  it('prints nothing when every required type has content', async () => {
+  it('logs the passed line when every required type has content', async () => {
     mockStore(storeConfig('my-project'), coreTree(root))
     globalThis.__fakeListEntries = publishedIn({
       'storeaccount/my-project': REQUIRED,
     })
     const warn = spyWarn()
+    const info = jest.spyOn(logger, 'info').mockImplementation(() => undefined)
 
     await warnOnMissingContentPlatformContent(root)
 
     expect(warn).not.toHaveBeenCalled()
+    expect(info).toHaveBeenCalledTimes(1)
+    expect(info.mock.calls[0][0]).toContain(
+      'Content Platform content check passed for account "storeaccount"'
+    )
   })
 
   it('prints nothing when generate wrote no store config', async () => {

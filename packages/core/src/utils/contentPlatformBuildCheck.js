@@ -18,6 +18,9 @@ const REQUIRED_CONTENT_TYPES = [
 
 const DEFAULT_TIMEOUT_MS = 10_000
 
+// @vtex/client-cp rethrows HTTP errors as a plain Error with this message.
+const NOT_FOUND_ERROR = /^Request failed with status 404\b/
+
 /**
  * The account/project pair the Content Platform is queried with. client-cp
  * calls the project `storeId`, which is not `api.storeId`.
@@ -62,6 +65,19 @@ function missingContentMessage(pair, missing) {
   )
 }
 
+function passedMessage(pair) {
+  return `Content Platform content check passed for ${describePair(pair)}.`
+}
+
+/**
+ * A 404 on the entries list means the pair has no such content: the Data Plane
+ * answers 200 with an empty list today, but a 404 for a project that does not
+ * exist in the account must still read as missing content.
+ */
+function isNotFound(reason) {
+  return NOT_FOUND_ERROR.test(String(reason?.message ?? reason))
+}
+
 function describeFailure({ contentType, reason }) {
   return `${contentType} (${reason})`
 }
@@ -81,11 +97,14 @@ function failedCheckMessage(pair, failed) {
  * resolves a missing locale to the store default, so whether a type has any
  * entry does not depend on the locale.
  *
- * A successful empty list is missing content. A network error, timeout or 5XX
- * is reported apart, so a Content Platform outage never reads as missing
- * content.
+ * A successful empty list, or a 404, is missing content. Any other error
+ * (network, timeout, 5XX, 401, 403, 429) is reported apart, so a Content
+ * Platform outage never reads as missing content.
  *
- * @returns {Promise<{ missing: string[], failed: Array<{ contentType: string, reason: string }>, messages: string[] }>}
+ * `messages` are warnings; `info` holds the line logged when every required
+ * type has content, so build logs show which stores ran the check.
+ *
+ * @returns {Promise<{ missing: string[], failed: Array<{ contentType: string, reason: string }>, messages: string[], info: string[] }>}
  */
 async function checkContentPlatformContent({
   config,
@@ -104,7 +123,9 @@ async function checkContentPlatformContent({
 
   results.forEach((result, index) => {
     const contentType = REQUIRED_CONTENT_TYPES[index]
-    if (result.status === 'rejected') {
+    if (result.status === 'rejected' && isNotFound(result.reason)) {
+      missing.push(contentType)
+    } else if (result.status === 'rejected') {
       failed.push({
         contentType,
         reason: String(result.reason?.message ?? result.reason),
@@ -118,7 +139,10 @@ async function checkContentPlatformContent({
   if (missing.length > 0) messages.push(missingContentMessage(pair, missing))
   if (failed.length > 0) messages.push(failedCheckMessage(pair, failed))
 
-  return { missing, failed, messages }
+  const info =
+    missing.length === 0 && failed.length === 0 ? [passedMessage(pair)] : []
+
+  return { missing, failed, messages, info }
 }
 
 module.exports = {

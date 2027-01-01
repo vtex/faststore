@@ -74,7 +74,14 @@ describe('checkContentPlatformContent', () => {
 
     await expect(
       checkContentPlatformContent({ config: cpConfig('my-project'), client })
-    ).resolves.toEqual({ missing: [], failed: [], messages: [] })
+    ).resolves.toEqual({
+      missing: [],
+      failed: [],
+      messages: [],
+      info: [
+        'Content Platform content check passed for account "storeaccount" (api.storeId) and project "my-project" (contentSource.project).',
+      ],
+    })
     expect(client.listEntries).toHaveBeenCalledTimes(5)
     expect(client.listEntries).toHaveBeenCalledWith({
       accountName: 'storeaccount',
@@ -90,6 +97,7 @@ describe('checkContentPlatformContent', () => {
     })
 
     expect(result.missing).toEqual([...REQUIRED_CONTENT_TYPES])
+    expect(result.info).toEqual([])
     expect(result.messages).toHaveLength(1)
     expect(result.messages[0]).toContain('account "storeaccount" (api.storeId)')
     expect(result.messages[0]).toContain(
@@ -110,7 +118,24 @@ describe('checkContentPlatformContent', () => {
     })
 
     expect(result.missing).toEqual(['plp', 'pdp'])
+    expect(result.info).toEqual([])
     expect(result.messages[0]).toContain('Missing content types: plp, pdp.')
+  })
+
+  it('counts a 404 as missing content, not as a failed check', async () => {
+    const result = await checkContentPlatformContent({
+      config: cpConfig('my-project'),
+      client: createClient(
+        { 'storeaccount/my-project': [...REQUIRED_CONTENT_TYPES] },
+        { pdp: new Error('Request failed with status 404: https://cp') }
+      ),
+    })
+
+    expect(result.missing).toEqual(['pdp'])
+    expect(result.failed).toEqual([])
+    expect(result.info).toEqual([])
+    expect(result.messages).toHaveLength(1)
+    expect(result.messages[0]).toContain('Missing content types: pdp.')
   })
 
   it('reports the pair the runtime reads when only the project was changed', async () => {
@@ -143,6 +168,7 @@ describe('checkContentPlatformContent', () => {
     })
 
     expect(result.missing).toEqual([])
+    expect(result.info).toEqual([])
     expect(result.failed.map(({ contentType }) => contentType)).toEqual([
       'plp',
       'pdp',
@@ -153,6 +179,42 @@ describe('checkContentPlatformContent', () => {
     )
     expect(result.messages[0]).toContain('plp (Request failed with status 503')
     expect(result.messages[0]).toContain('pdp (No response received')
+  })
+
+  it('keeps other client errors apart from missing content', async () => {
+    const result = await checkContentPlatformContent({
+      config: cpConfig('my-project'),
+      client: createClient(
+        { 'storeaccount/my-project': [...REQUIRED_CONTENT_TYPES] },
+        {
+          plp: new Error('Request failed with status 403: https://cp'),
+          pdp: new Error('Request failed with status 4040: https://cp'),
+        }
+      ),
+    })
+
+    expect(result.missing).toEqual([])
+    expect(result.failed.map(({ contentType }) => contentType)).toEqual([
+      'plp',
+      'pdp',
+    ])
+    expect(result.info).toEqual([])
+  })
+
+  it('reports missing and failed types together', async () => {
+    const result = await checkContentPlatformContent({
+      config: cpConfig('my-project'),
+      client: createClient(
+        { 'storeaccount/my-project': ['pdp', 'globalSections', 'search'] },
+        { home: new Error('No response received from server: https://cp') }
+      ),
+    })
+
+    expect(result.missing).toEqual(['plp'])
+    expect(result.failed.map(({ contentType }) => contentType)).toEqual([
+      'home',
+    ])
+    expect(result.messages).toHaveLength(2)
   })
 
   it('stops waiting for the Content Platform after the timeout', async () => {
@@ -166,5 +228,6 @@ describe('checkContentPlatformContent', () => {
       contentType: 'home',
       reason: 'timed out after 10ms',
     })
+    expect(result.info).toEqual([])
   })
 })
